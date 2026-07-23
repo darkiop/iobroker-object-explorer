@@ -1,5 +1,4 @@
 import { useState, useCallback } from 'react';
-import { createPortal } from 'react-dom';
 import LanguageDropdown from '../LanguageDropdown';
 import { X, ChevronDown, Check, Loader2, AlertCircle, Trash2, ExternalLink, Plus, Pencil, Server } from 'lucide-react';
 import type { DateFormatSetting } from '../statelist/StateListColumns';
@@ -1220,11 +1219,15 @@ function ClearLocalStorageButton({ isEn }: { isEn: boolean }) {
       >
         {isEn ? 'Clear local storage' : 'Local Storage löschen'}
       </button>
-      {open && createPortal(
-        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50" onClick={() => setOpen(false)}>
-          <div className="w-80 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 shadow-xl p-5 flex flex-col gap-4" onClick={(e) => e.stopPropagation()}>
+      {open && (
+        <Modal
+          onClose={() => setOpen(false)}
+          panelClassName="w-80 p-5 flex flex-col gap-4"
+          layer="nested"
+          titleId="clear-storage-title"
+        >
             <div className="flex flex-col gap-1">
-              <span className="text-sm font-semibold text-gray-800 dark:text-gray-100">
+              <span id="clear-storage-title" className="text-sm font-semibold text-gray-800 dark:text-gray-100">
                 {isEn ? 'Clear local storage?' : 'Local Storage löschen?'}
               </span>
               <span className="text-xs text-gray-500 dark:text-gray-400">
@@ -1247,9 +1250,7 @@ function ClearLocalStorageButton({ isEn }: { isEn: boolean }) {
                 {isEn ? 'Delete & reload' : 'Löschen & neu laden'}
               </button>
             </div>
-          </div>
-        </div>,
-        document.body
+        </Modal>
       )}
     </>
   );
