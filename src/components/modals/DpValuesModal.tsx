@@ -468,14 +468,6 @@ export default function DpValuesModal({ id, type, language, onClose }: Props) {
               <Rows3 size={12} />
               {isEn ? 'Dedupe' : 'Dedupe'}
             </button>
-            <button
-              onClick={copySql}
-              title={isEn ? 'Copy underlying SQL query' : 'Zugrundeliegende SQL-Abfrage kopieren'}
-              className="flex items-center gap-1 px-2 py-1 text-xs rounded border border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700"
-            >
-              <Copy size={12} />
-              SQL
-            </button>
           </div>
         </div>
 
@@ -700,6 +692,14 @@ export default function DpValuesModal({ id, type, language, onClose }: Props) {
             >
               {isEn ? 'Next' : 'Weiter'}
               <ChevronRight size={14} />
+            </button>
+            <button
+              onClick={copySql}
+              title={isEn ? 'Copy underlying SQL query' : 'Zugrundeliegende SQL-Abfrage kopieren'}
+              className="flex items-center gap-1 px-2 py-1 text-xs rounded border border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700"
+            >
+              <Copy size={12} />
+              SQL
             </button>
           </div>
         </div>

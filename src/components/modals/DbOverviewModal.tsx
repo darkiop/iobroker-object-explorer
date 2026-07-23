@@ -398,14 +398,6 @@ export default function DbOverviewModal({ onClose, language }: Props) {
               {isEn ? 'Raw ts' : 'Roh-ts'}
             </label>
             <button
-              onClick={copySql}
-              title={isEn ? 'Copy equivalent SQL query' : 'Äquivalente SQL-Abfrage kopieren'}
-              className="flex items-center gap-1 px-2 py-1 text-xs rounded border border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700"
-            >
-              <Copy size={12} />
-              SQL
-            </button>
-            <button
               onClick={() => countAllVisible(sorted)}
               disabled={countingAll || sorted.length === 0}
               title={isEn ? 'Count values for all shown datapoints (may take a while)' : 'Werte aller angezeigten Datenpunkte zählen (kann dauern)'}
@@ -871,6 +863,18 @@ export default function DbOverviewModal({ onClose, language }: Props) {
             </button>
           </div>
         )}
+
+        {/* Footer */}
+        <div className="shrink-0 border-t border-gray-200 dark:border-gray-700 px-5 py-2 flex items-center justify-end">
+          <button
+            onClick={copySql}
+            title={isEn ? 'Copy equivalent SQL query' : 'Äquivalente SQL-Abfrage kopieren'}
+            className="flex items-center gap-1 px-2 py-1 text-xs rounded border border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700"
+          >
+            <Copy size={12} />
+            SQL
+          </button>
+        </div>
       </div>
 
       {orphansOpen && (
