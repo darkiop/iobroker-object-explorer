@@ -12,6 +12,7 @@ import RenameDatapointModal from './RenameDatapointModal';
 import MoveDatapointModal from './MoveDatapointModal';
 const HistoryModal = lazy(() => import('./HistoryModal'));
 import ConfirmDialog from './ConfirmDialog';
+import DeleteGroupDialog from './DeleteGroupDialog';
 import MultiDeleteDialog from './MultiDeleteDialog';
 import ValueEditModal from './ValueEditModal';
 import TreeStatsModal from './TreeStatsModal';
@@ -243,24 +244,16 @@ export default function StateListModals({
           language={language}
         />
       )}
-      {deletingGroupPrefix !== null && (() => {
-        const groupIds = filteredIds.filter((id) => {
-          const p = id.split('.');
-          return (p.length > 1 ? p.slice(0, -1).join('.') : '') === deletingGroupPrefix;
-        });
-        const prefixObjType = allObjects[deletingGroupPrefix]?.type;
-        const prefixIsContainer = prefixObjType === 'channel' || prefixObjType === 'device' || prefixObjType === 'folder';
-        const idsToDelete = prefixIsContainer ? [...groupIds, deletingGroupPrefix] : groupIds;
-        return (
-          <ConfirmDialog
-            title={isEn ? `Delete group (${idsToDelete.length})` : `Gruppe löschen (${idsToDelete.length})`}
-            message={deletingGroupPrefix || 'root'}
-            onConfirm={() => { onDeleteAll(idsToDelete); onCancelDeleteId(); }}
-            onCancel={onCancelDeleteId}
-            language={language}
-          />
-        );
-      })()}
+      {deletingGroupPrefix !== null && (
+        <DeleteGroupDialog
+          prefix={deletingGroupPrefix}
+          filteredIds={filteredIds}
+          allObjects={allObjects}
+          language={language}
+          onConfirm={(ids) => { onDeleteAll(ids); onCancelDeleteId(); }}
+          onCancel={onCancelDeleteId}
+        />
+      )}
       {confirmResetLs && (
         <ConfirmDialog
           title={isEn ? 'Reset local settings' : 'Lokale Einstellungen zurücksetzen'}

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { getThresholdStatus, getObjectName, resolveI18n } from './StateListUtils'
+import { getThresholdStatus, getObjectName, resolveI18n, collectGroupDeleteIds } from './StateListUtils'
 import type { IoBrokerObject } from '../../types/iobroker'
 
 function obj(name: IoBrokerObject['common']['name']): IoBrokerObject {
@@ -108,5 +108,46 @@ describe('resolveI18n', () => {
 
   it('empty object → undefined', () => {
     expect(resolveI18n({})).toBeUndefined()
+  })
+})
+
+describe('collectGroupDeleteIds', () => {
+  const allObjects: Record<string, IoBrokerObject> = {
+    'alias.0.test1': { _id: 'alias.0.test1', type: 'folder', common: { name: 'test1' }, native: {} },
+    'alias.0.test1.a': { _id: 'alias.0.test1.a', type: 'state', common: { name: 'a' }, native: {} },
+    'alias.0.test1.sub': { _id: 'alias.0.test1.sub', type: 'channel', common: { name: 'sub' }, native: {} },
+    'alias.0.test1.sub.b': { _id: 'alias.0.test1.sub.b', type: 'state', common: { name: 'b' }, native: {} },
+    'alias.0.other': { _id: 'alias.0.other', type: 'state', common: { name: 'other' }, native: {} },
+  }
+
+  it('recursive → all descendants plus the prefix itself, filter-independent', () => {
+    expect(collectGroupDeleteIds('alias.0.test1', [], allObjects, true)).toEqual([
+      'alias.0.test1',
+      'alias.0.test1.a',
+      'alias.0.test1.sub',
+      'alias.0.test1.sub.b',
+    ])
+  })
+
+  it('recursive ignores siblings sharing a name prefix', () => {
+    const objs = { ...allObjects, 'alias.0.test10': { _id: 'alias.0.test10', type: 'state', common: {}, native: {} } as IoBrokerObject }
+    expect(collectGroupDeleteIds('alias.0.test1', [], objs, true)).not.toContain('alias.0.test10')
+  })
+
+  it('non-recursive → only direct children from filteredIds plus container prefix', () => {
+    const filtered = ['alias.0.test1.a', 'alias.0.test1.sub.b', 'alias.0.other']
+    expect(collectGroupDeleteIds('alias.0.test1', filtered, allObjects, false)).toEqual([
+      'alias.0.test1.a',
+      'alias.0.test1',
+    ])
+  })
+
+  it('non-recursive → state prefix is not deleted itself', () => {
+    const objs: Record<string, IoBrokerObject> = { 'a.0.x': { _id: 'a.0.x', type: 'state', common: {}, native: {} } }
+    expect(collectGroupDeleteIds('a.0.x', ['a.0.x.child'], objs, false)).toEqual(['a.0.x.child'])
+  })
+
+  it('root prefix never goes recursive', () => {
+    expect(collectGroupDeleteIds('', ['top'], allObjects, true)).toEqual(['top'])
   })
 })
