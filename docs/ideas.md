@@ -48,5 +48,5 @@ Wire the existing toast system into all mutations (rename, move, delete, batch e
 Treat **A + C** as one project: C is the groundwork, A is the visible win, and B follows as a consequence of A. F is a good low-risk companion. E deserves a separate design later.
 
 Planned in:
-- `superpowers/specs/2026-07-21-modal-shell.md` — idea C
-- `superpowers/specs/2026-07-21-command-palette.md` — ideas A and B (depends on the shell)
+- [superpowers/plans/2026-07-21-modal-shell.md](superpowers/plans/2026-07-21-modal-shell.md) — idea C
+- [superpowers/plans/2026-07-21-command-palette.md](superpowers/plans/2026-07-21-command-palette.md) — ideas A and B, B in full as Task 9 (depends on the shell)

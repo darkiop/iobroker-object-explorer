@@ -13,11 +13,11 @@ Legend: ✅ done · ⚠️ partial · ❌ open
 | Plan | Status | Evidence |
 |---|---|---|
 | [specs/2026-07-05-dropdown-flip.md](specs/2026-07-05-dropdown-flip.md) | ❌ open | `src/hooks/useDropdownPosition.ts` missing |
-| [specs/2026-07-05-optimization-cleanup.md](specs/2026-07-05-optimization-cleanup.md) | ⚠️ partial | 1 of 3 tasks fully done, 1 partial (see below) |
-| [specs/2026-07-20-db-backup-restore.md](specs/2026-07-20-db-backup-restore.md) | ❌ open | none of the 5 new files exist |
-| [specs/2026-07-20-db-backup-restore-design.md](specs/2026-07-20-db-backup-restore-design.md) | ❌ open | design document for the plan above |
-| [specs/2026-07-21-command-palette.md](specs/2026-07-21-command-palette.md) | ❌ open | `CommandPalette.tsx`, `CommandContext.tsx`, `commandMatch.ts`, `useRegisterCommands.ts` — all missing |
-| [specs/2026-07-21-modal-shell.md](specs/2026-07-21-modal-shell.md) | ❌ open | `ui/Modal.tsx`, `useFocusTrap.ts`, `useModalStack.ts` missing; only `useEscapeKey.ts` exists (pre-existing) |
+| [plans/2026-07-05-optimization-cleanup.md](plans/2026-07-05-optimization-cleanup.md) | ⚠️ partial | 1 of 3 tasks fully done, 1 partial (see below) |
+| [done/2026-07-20-db-backup-restore.md](done/2026-07-20-db-backup-restore.md) | ✅ done | `src/api/dbBackup.ts`, `src/hooks/useDbBackup.ts`, `src/components/modals/DbBackupModal.tsx` exist; merged in `39968e2` |
+| [done/2026-07-20-db-backup-restore-design.md](done/2026-07-20-db-backup-restore-design.md) | ✅ done | design document for the plan above |
+| [plans/2026-07-21-command-palette.md](plans/2026-07-21-command-palette.md) | ❌ open | `CommandPalette.tsx`, `CommandContext.tsx`, `commandMatch.ts`, `useRegisterCommands.ts` — all missing. Task 9 covers idea B of `docs/ideas.md` (toolbar grouping + overflow + reset moved to Settings) |
+| [plans/2026-07-21-modal-shell.md](plans/2026-07-21-modal-shell.md) | ❌ open | `ui/Modal.tsx`, `useFocusTrap.ts`, `useModalStack.ts` missing; only `useEscapeKey.ts` exists (pre-existing) |
 | [specs/2026-07-21-optimization-performance.md](specs/2026-07-21-optimization-performance.md) | ⚠️ partial | merge of optimization-plan + performance-analysis, verified against the code; see the measures table below |
 
 ### Moved to `done/` (2026-07-21)
@@ -53,22 +53,17 @@ downwards unconditionally, without a viewport check:
 
 Fully open. Small effort (1 new hook + 3 call sites).
 
-### ❌ 2026-07-20-db-backup-restore.md — DB backup/restore
+### ✅ 2026-07-20-db-backup-restore.md — DB backup/restore
 
-None of the planned files exist:
+Implemented and merged in `39968e2`; plan and design moved to `done/`:
 
-- `src/api/dbBackup.ts` — missing
-- `src/api/dbBackup.test.ts` — missing
-- `src/hooks/useDbBackup.ts` — missing
-- `src/hooks/useDbBackup.test.ts` — missing
-- `src/components/modals/DbBackupModal.tsx` — missing
+- `src/api/dbBackup.ts` + `dbBackup.test.ts` — ✅
+- `src/hooks/useDbBackup.ts` + `useDbBackup.test.ts` — ✅
+- `src/components/modals/DbBackupModal.tsx` — ✅
 
-Consequently there is no `dbBackupBeforeDelete` in `AppSettings` and no export ahead of the four
-destructive actions (delete-all, 3M purge, dedupe, orphan delete). The accompanying design document
-[2026-07-20-db-backup-restore-design.md](specs/2026-07-20-db-backup-restore-design.md)
-is unimplemented as well.
-
-Largest open item. Affects data safety: all four delete paths still run without a net.
+`dbBackupBeforeDelete` is in `AppSettings` and the four destructive actions (delete-all, 3M purge,
+dedupe, orphan delete) export first. Design document:
+[2026-07-20-db-backup-restore-design.md](done/2026-07-20-db-backup-restore-design.md).
 
 ### ❌ 2026-07-21-command-palette.md — command palette
 

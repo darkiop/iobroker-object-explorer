@@ -439,6 +439,24 @@ describe('CommandContext', () => {
     const ids = screen.getByTestId('out').textContent!.split('|')[0].split(',');
     expect(ids.filter((i) => i === 'import')).toHaveLength(1);
   });
+
+  it('omits hidden commands from the visible list but still finds them by id', () => {
+    const run = vi.fn();
+    function Trigger() {
+      const { findCommand, dispatch } = useCommands();
+      return <button onClick={() => dispatch(findCommand('reset-ls')!)}>reset</button>;
+    }
+    render(
+      <CommandProvider>
+        <Registrar cmds={[{ ...cmd('reset-ls'), hidden: true, run }]} />
+        <Trigger />
+        <Readout />
+      </CommandProvider>
+    );
+    expect(screen.getByTestId('out').textContent).not.toContain('reset-ls');
+    act(() => { screen.getByText('reset').click(); });
+    expect(run).toHaveBeenCalledTimes(1);
+  });
 });
 ```
 
@@ -472,6 +490,9 @@ export interface Command {
   run: () => void;
   /** Omit for global commands. Set for commands that act on one panel. */
   panelId?: 1 | 2;
+  /** Dispatchable but never listed in the palette — used for destructive actions
+   *  that other UI (e.g. the SettingsModal reset in Task 9) triggers directly. */
+  hidden?: boolean;
 }
 
 interface CommandContextValue {
@@ -481,6 +502,8 @@ interface CommandContextValue {
   setFocusedPanel: (panel: 1 | 2) => void;
   /** Runs the focused panel's copy of a panel-scoped command. */
   dispatch: (command: Command) => void;
+  /** Finds a command by id, hidden ones included. */
+  findCommand: (id: string) => Command | undefined;
 }
 
 const CommandContext = createContext<CommandContextValue | null>(null);
@@ -520,11 +543,19 @@ export function CommandProvider({ children }: { children: ReactNode }) {
   const commands = useMemo(() => {
     const seen = new Set<string>();
     return all.filter((c) => {
+      if (c.hidden) return false;
       if (seen.has(c.id)) return false;
       seen.add(c.id);
       return true;
     });
   }, [all]);
+
+  /** Looks up any registered command including hidden ones — the only way to
+   *  reach a `hidden: true` command, since `commands` omits them. */
+  const findCommand = useCallback(
+    (id: string) => Object.values(registryRef.current).flat().find((c) => c.id === id),
+    []
+  );
 
   const dispatch = useCallback((command: Command) => {
     if (command.panelId === undefined) {
@@ -539,8 +570,8 @@ export function CommandProvider({ children }: { children: ReactNode }) {
 
   const registryApi = useMemo(() => ({ register, unregister }), [register, unregister]);
   const value = useMemo(
-    () => ({ commands, focusedPanel, setFocusedPanel, dispatch }),
-    [commands, focusedPanel, dispatch]
+    () => ({ commands, focusedPanel, setFocusedPanel, dispatch, findCommand }),
+    [commands, focusedPanel, dispatch, findCommand]
   );
 
   return (
@@ -1031,10 +1062,14 @@ git commit -m "feat(palette): mount command palette on Ctrl+K"
 
 ## Task 9: Thin the toolbar
 
-With the palette carrying discovery, the toolbar keeps only frequent actions.
+With the palette carrying discovery, the toolbar keeps only frequent actions. This task covers idea **B** of `docs/ideas.md` in full: grouping, overflow, icon deduplication, and moving the destructive reset out of the toolbar.
 
 **Files:**
 - Modify: `src/components/statelist/StateListToolbar.tsx`
+- Modify: `src/hooks/useStateListModals.ts` (overflow menu open state + click-outside ref)
+- Modify: `src/components/modals/SettingsModal.tsx` (new home for the reset action)
+- Modify: `src/App.tsx` (pass the reset handler to `SettingsModal` at line 936)
+- Modify: `src/components/statelist/StateList.tsx` (reset handler moves out of the toolbar prop set)
 
 - [ ] **Step 1: Move the rare actions behind an overflow menu**
 
@@ -1042,20 +1077,56 @@ Keep as direct buttons: New, Export, Import, History, and the right-hand view to
 
 Add a palette hint as the overflow menu's last row: `{isEn ? 'More… (Ctrl K)' : 'Mehr… (Strg K)'}`.
 
-- [ ] **Step 2: Fix the duplicated icon**
+- [ ] **Step 2: Group the remaining buttons**
 
-`RotateCcw` currently means both "refresh script index" (line 191) and "reset settings" (line 352). Change the reset button to `Trash2`, matching the destructive styling it already carries.
+The left cluster is currently one flat `flex items-center gap-2` row. Split it into four labelled groups separated by a thin divider, so the ordering carries meaning even in icon-only mode:
 
-- [ ] **Step 3: Verify**
+| Group | Buttons |
+|---|---|
+| Create | New (menu), Auto Alias, Alias Replace (conditional) |
+| Data | Export (menu), Import, History, Delete N (conditional) |
+| Analyze | the overflow button from Step 1 (Enums, Statistics, Script Index, Optimize, Virtual Folders, Database) |
+| View | the existing right-hand cluster (show description, hide alias sub-rows, group by path, shorten paths, fit columns, page size, `ColPicker`) |
+
+Implementation: wrap each group in `<div className="flex items-center gap-1">` and put a divider between them:
+
+```tsx
+<div className="w-px h-5 bg-gray-200 dark:bg-gray-700 mx-1" aria-hidden />
+```
+
+The conditional buttons (`hasAliasChecked`, `checkedIds.size > 0`) stay conditional — a group that renders empty must not leave a stray divider, so render each divider only when the group after it has at least one visible button.
+
+The View group keeps its position on the right of the flex row; only the left three groups gain dividers among themselves.
+
+- [ ] **Step 3: Fix the duplicated icon**
+
+`RotateCcw` currently means both "refresh script index" (line 191) and "reset settings" (line 352). After Step 4 the reset button is gone from the toolbar, so `RotateCcw` is left with a single meaning — verify no second use remains and drop the now-unused import only if the reset button is fully removed. If Step 4 is deferred for any reason, change the reset button to `Trash2` instead, matching the destructive styling it already carries.
+
+- [ ] **Step 4: Move the settings reset into SettingsModal**
+
+The reset button at `StateListToolbar.tsx:344-352` is destructive and sits next to the harmless "Fit columns to container". Remove it from the toolbar (drop the `onResetLs` prop from `StateListToolbarProps` at line 57 and the destructure at line 76) and rebuild it as a "Danger zone" block at the bottom of the SettingsModal **Table** tab (`settingsTab === 'columns'`, line 567), where the column widths it resets are configured.
+
+The confirm dialog stays as it is: `ConfirmDialog` in `StateListModals.tsx:264-274` with title "Reset local settings" / message `iobroker-col-widths`. The reset body currently lives in `StateList.tsx:1453-1459` and touches `StateList`-local state (`setVisibleCols`, `setColWidths`, `setDraftAndPropagate`), so it cannot simply move into `SettingsModal`. Two options, pick the first:
+
+1. Keep the state ownership where it is: `StateList` registers the reset via `useRegisterCommands` (Task 6) with `hidden: true`, and `SettingsModal` triggers it with `dispatch(findCommand('reset-ls')!)`. This reuses the registry built by this plan and needs no new prop drilling. `hidden` keeps it out of the palette list — a fuzzy match plus Enter is too short a path to a settings wipe — while `findCommand` still reaches it. Guard the `SettingsModal` button with `findCommand('reset-ls')` being defined, so it disappears rather than throwing if no `StateList` is mounted.
+2. If option 1 turns out to be circular, lift `confirmResetLs` and the reset body to `App.tsx` and pass a handler down to `SettingsModal` at line 936.
+
+Whichever route, `useStateListModals`'s `confirmResetLs` state moves with the trigger — it must not stay orphaned in a hook whose toolbar no longer opens it.
+
+- [ ] **Step 5: Verify**
 
 Run: `npx tsc --noEmit && npm run lint && npm test`
-Expected: clean. Then run `npm run dev` and confirm every moved action is still reachable from both the overflow menu and the palette.
+Expected: clean. Then run `npm run dev` and confirm:
+- every moved action is still reachable from both the overflow menu and the palette
+- the group dividers do not double up when Alias Replace / Delete N are hidden
+- the reset in Settings → Table still clears `iobroker-col-widths` and restores default columns and widths
+- both `showToolbarLabels` modes still fit at a narrow window width
 
-- [ ] **Step 4: Commit**
+- [ ] **Step 6: Commit**
 
 ```bash
-git add src/components/statelist/StateListToolbar.tsx src/hooks/useStateListModals.ts
-git commit -m "refactor(toolbar): move rare actions into overflow menu"
+git add src/components/statelist/StateListToolbar.tsx src/components/statelist/StateList.tsx src/hooks/useStateListModals.ts src/components/modals/SettingsModal.tsx src/App.tsx
+git commit -m "refactor(toolbar): group actions, add overflow menu, move reset to settings"
 ```
 
 ---
@@ -1070,7 +1141,7 @@ git commit -m "refactor(toolbar): move rare actions into overflow menu"
 Add to "Key Patterns":
 
 ```markdown
-- **Command registry**: `src/context/CommandContext.tsx` holds every palette-reachable action. Components register via `useRegisterCommands`, tagging panel-scoped commands with `panelId`. `StateList` reports focus, so `dispatch` runs the focused panel's copy. Commands are deduplicated by `id` for display. Destructive actions (delete selected, reset localStorage) are deliberately excluded — a fuzzy match plus Enter is too short a path to data loss.
+- **Command registry**: `src/context/CommandContext.tsx` holds every palette-reachable action. Components register via `useRegisterCommands`, tagging panel-scoped commands with `panelId`. `StateList` reports focus, so `dispatch` runs the focused panel's copy. Commands are deduplicated by `id` for display. Destructive actions are kept out of the palette list — a fuzzy match plus Enter is too short a path to data loss: delete-selected is not registered at all, and the settings reset is registered with `hidden: true` so only the SettingsModal button reaches it via `findCommand`.
 ```
 
 Add to "Key Components":
