@@ -542,25 +542,7 @@ function StateTree({ stateIds, allObjects, historyIds, smartIds, onCreateAtPath,
     <>
     <div className="flex flex-col h-full overflow-hidden">
       <div className="px-3 pt-2 pb-5 shrink-0">
-        <div className="relative">
-          <Filter size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500 pointer-events-none" />
-          <input
-            type="text"
-            value={treeSearch}
-            onChange={(e) => setTreeSearch(e.target.value)}
-            placeholder={isEn ? 'Filter tree…' : 'Baum filtern…'}
-            className="w-full pl-7 pr-6 py-1 text-xs rounded bg-gray-100 dark:bg-gray-800 border border-gray-300/60 dark:border-gray-600/60 text-gray-700 dark:text-gray-300 placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none focus:ring-1 focus:ring-blue-400 dark:focus:ring-blue-500"
-          />
-          {treeSearch && (
-            <button
-              onClick={() => setTreeSearch('')}
-              className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
-            >
-              ×
-            </button>
-          )}
-        </div>
-        <div className="flex gap-1 mt-2">
+        <div className="flex gap-1">
           <button
             onClick={() => setExpandSignal(s => ({ depth: 9999, seq: s.seq + 1 }))}
             className="flex items-center justify-center px-2 py-0.5 text-xs rounded border transition-colors bg-gray-200/50 text-gray-500 border-gray-300/50 hover:bg-gray-200 dark:bg-gray-700/50 dark:text-gray-300 dark:border-gray-600/50 dark:hover:bg-gray-700"
@@ -643,6 +625,26 @@ function StateTree({ stateIds, allObjects, historyIds, smartIds, onCreateAtPath,
             />
           ))
         )}
+      </div>
+      <div className="px-3 py-2 shrink-0 border-t border-gray-200 dark:border-gray-700">
+        <div className="relative">
+          <Filter size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500 pointer-events-none" />
+          <input
+            type="text"
+            value={treeSearch}
+            onChange={(e) => setTreeSearch(e.target.value)}
+            placeholder={isEn ? 'Filter tree…' : 'Baum filtern…'}
+            className="w-full pl-7 pr-6 py-1 text-xs rounded bg-gray-100 dark:bg-gray-800 border border-gray-300/60 dark:border-gray-600/60 text-gray-700 dark:text-gray-300 placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none focus:ring-1 focus:ring-blue-400 dark:focus:ring-blue-500"
+          />
+          {treeSearch && (
+            <button
+              onClick={() => setTreeSearch('')}
+              className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
+            >
+              ×
+            </button>
+          )}
+        </div>
       </div>
       <div className="flex items-center justify-center gap-3 px-3 py-1.5 border-t border-gray-200 dark:border-gray-700 shrink-0 bg-gray-50/50 dark:bg-gray-800/30">
         <span className="text-xs text-gray-500 dark:text-gray-400">
