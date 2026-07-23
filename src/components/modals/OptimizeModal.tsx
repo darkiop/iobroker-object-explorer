@@ -239,7 +239,7 @@ export default function OptimizeModal({ onClose, language, allObjects, roomMap, 
   return (
     <Modal
       onClose={onClose}
-      panelClassName="w-full max-w-[95vw] max-h-[90vh] h-[90vh] flex flex-col"
+      panelClassName="w-full max-w-[95vw] h-[90vh] flex flex-col"
       titleId="optimize-title"
     >
 

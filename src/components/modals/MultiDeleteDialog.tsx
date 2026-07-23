@@ -30,7 +30,7 @@ export default function MultiDeleteDialog({ ids, onDeleteOne, onDeleteAll, onClo
   return (
     <Modal
       onClose={onClose}
-      panelClassName="w-full max-w-lg mx-4 flex flex-col max-h-[80vh]"
+      panelClassName="w-full max-w-lg flex flex-col max-h-[80vh]"
       titleId="multi-delete-title"
     >
         {/* Header */}

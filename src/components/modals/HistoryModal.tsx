@@ -94,7 +94,7 @@ export default function HistoryModal({ stateId, unit, onClose, objects, language
   return (
     <Modal
       onClose={onClose}
-      panelClassName="flex flex-col w-[95vw] h-[90vh]"
+      panelClassName="w-[95vw] h-[90vh] flex flex-col"
       layer={zClass === 'z-50' ? 'base' : zClass === 'z-[70]' ? 'top' : 'nested'}
       titleId="history-modal-title"
     >

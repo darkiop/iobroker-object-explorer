@@ -201,7 +201,7 @@ export default function ValueEditModal({ id, state, obj, onClose, language = 'en
   return (
     <Modal
       onClose={onClose}
-      panelClassName="w-full max-w-4xl rounded-2xl"
+      panelClassName="w-full max-w-4xl"
       titleId="value-edit-title"
     >
         <div className="px-5 py-3 border-b border-gray-200 dark:border-gray-700 grid grid-cols-[1fr_auto_1fr] items-center gap-2">

@@ -62,7 +62,7 @@ export default function VirtualFoldersModal({ onClose, language, allObjects, onS
   return (
     <Modal
       onClose={onClose}
-      panelClassName="flex flex-col w-full max-w-2xl max-h-[80vh]"
+      panelClassName="w-full max-w-2xl flex flex-col max-h-[80vh]"
       titleId="virtual-folders-title"
     >
         {/* Header */}

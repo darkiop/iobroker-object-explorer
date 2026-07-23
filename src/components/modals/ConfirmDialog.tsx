@@ -32,7 +32,7 @@ export default function ConfirmDialog({ title, message, description, confirmLabe
   return (
     <Modal
       onClose={onCancel}
-      panelClassName="w-full max-w-sm mx-4"
+      panelClassName="w-full max-w-sm"
       closeOnEscape={false}
       titleId="confirm-dialog-title"
     >
