@@ -1,11 +1,10 @@
 import { useEffect, useState, useRef, useMemo } from 'react';
-import { useEscapeKey } from '../../hooks/useEscapeKey';
-import { createPortal } from 'react-dom';
 import { X, Plus } from 'lucide-react';
 import HistoryChart from '../history/HistoryChart';
 import type { ExtraSeries } from '../history/HistoryChart';
 import type { IoBrokerObject } from '../../types/iobroker';
 import { hasHistory } from '../../api/iobroker';
+import Modal from '../ui/Modal';
 
 interface Props {
   stateId: string;
@@ -33,7 +32,6 @@ export default function HistoryModal({ stateId, unit, onClose, objects, language
   const [inputFocused, setInputFocused] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  useEscapeKey(onClose);
 
   const historyIds = useMemo(() => {
     if (!objects) return [];
@@ -93,20 +91,18 @@ export default function HistoryModal({ stateId, unit, onClose, objects, language
     ? getObjectName(objects[addInput.trim()]) || null
     : null;
 
-  return createPortal(
-    <div
-      className={`fixed inset-0 ${zClass} flex items-center justify-center animate-backdrop-in bg-black/60 backdrop-blur-sm p-4`}
-      onClick={onClose}
+  return (
+    <Modal
+      onClose={onClose}
+      panelClassName="flex flex-col w-[95vw] h-[90vh]"
+      layer={zClass === 'z-50' ? 'base' : 'nested'}
+      titleId="history-modal-title"
     >
-      <div
-        className="bg-white dark:bg-gray-900 animate-modal-in rounded-xl shadow-2xl border border-gray-200 dark:border-gray-700 flex flex-col w-[95vw] h-[90vh]"
-        onClick={(e) => e.stopPropagation()}
-      >
         {/* Header */}
         <div className="flex items-center gap-2 px-5 py-3 border-b border-gray-200 dark:border-gray-700 shrink-0 flex-wrap">
           {/* Primary ID + extra series chips */}
           <div className="flex items-center gap-1.5 flex-wrap flex-1 min-w-0">
-            <span className="text-sm font-mono text-gray-700 dark:text-gray-200 truncate max-w-xs" title={stateId}>
+            <span id="history-modal-title" className="text-sm font-mono text-gray-700 dark:text-gray-200 truncate max-w-xs" title={stateId}>
               {stateId}
             </span>
             {extraSeries.map((s, i) => (
@@ -200,8 +196,6 @@ export default function HistoryModal({ stateId, unit, onClose, objects, language
             dateFormat={dateFormat}
           />
         </div>
-      </div>
-    </div>,
-    document.body
+    </Modal>
   );
 }
