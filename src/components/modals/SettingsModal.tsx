@@ -123,6 +123,8 @@ export default function SettingsModal({ namespaceSuggestions = [] }: { namespace
       visibleCols: nextCols.length > 0 ? nextCols : DEFAULT_COLS,
       extraQuickFilters: normalizedExtra,
       toolbarLabels: settingsDraft.toolbarLabels,
+      showExpertButton: settingsDraft.showExpertButton,
+      showAdminLink: settingsDraft.showAdminLink,
       pageSize: validPageSize,
       tableFontSize: settingsDraft.tableFontSize,
       treeFontSize: settingsDraft.treeFontSize,
@@ -314,6 +316,24 @@ export default function SettingsModal({ namespaceSuggestions = [] }: { namespace
                     {isEn
                       ? 'Shows text next to the icons in the toolbar buttons; off shows icons only.'
                       : 'Zeigt Text neben den Icons der Toolbar-Buttons an; aus zeigt nur die Icons.'}
+                  </p>
+                </div>
+                <div className="flex flex-col gap-1">
+                  <SettingsToggleRow isEn={isEn} labelEn="Expert mode button in header" labelDe="Expertenmodus-Button in der Kopfzeile"
+                    value={settingsDraft.showExpertButton} onToggle={() => setSettingsDraft((prev) => ({ ...prev, showExpertButton: !prev.showExpertButton }))} />
+                  <p className="text-[11px] text-gray-400 dark:text-gray-500 leading-relaxed pl-1">
+                    {isEn
+                      ? 'Shows the wrench icon that toggles expert mode. Off by default — expert mode can still be toggled here.'
+                      : 'Zeigt das Schraubenschlüssel-Icon zum Umschalten des Expertenmodus. Standardmäßig aus — der Expertenmodus lässt sich weiterhin hier umschalten.'}
+                  </p>
+                </div>
+                <div className="flex flex-col gap-1">
+                  <SettingsToggleRow isEn={isEn} labelEn="ioBroker Admin link in header" labelDe="ioBroker-Admin-Link in der Kopfzeile"
+                    value={settingsDraft.showAdminLink} onToggle={() => setSettingsDraft((prev) => ({ ...prev, showAdminLink: !prev.showAdminLink }))} />
+                  <p className="text-[11px] text-gray-400 dark:text-gray-500 leading-relaxed pl-1">
+                    {isEn
+                      ? 'Shows the external-link icon that opens ioBroker Admin on the configured admin port.'
+                      : 'Zeigt das Link-Icon, das ioBroker Admin auf dem konfigurierten Admin-Port öffnet.'}
                   </p>
                 </div>
               </div>

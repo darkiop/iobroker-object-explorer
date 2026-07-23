@@ -28,6 +28,10 @@ export interface AppSettings {
   visibleCols: SortKey[];
   extraQuickFilters: string[];
   toolbarLabels: boolean;
+  /** Show the wrench (expert mode) toggle in the header. Off by default. */
+  showExpertButton: boolean;
+  /** Show the external-link button that opens ioBroker Admin. Off by default. */
+  showAdminLink: boolean;
   pageSize: number;
   tableFontSize: UiFontSize;
   treeFontSize: UiFontSize;
@@ -108,6 +112,8 @@ export function getDefaultAppSettings(): AppSettings {
     visibleCols: DEFAULT_COLS,
     extraQuickFilters: [],
     toolbarLabels: true,
+    showExpertButton: false,
+    showAdminLink: false,
     pageSize: 200,
     tableFontSize: 'normal',
     treeFontSize: 'normal',
@@ -197,6 +203,8 @@ export function loadAppSettings(): AppSettings {
       visibleCols: validCols.length > 0 ? validCols : DEFAULT_COLS,
       extraQuickFilters: [...new Set(validExtra.filter((p) => !DEFAULT_QUICK_PATTERNS.includes(p as typeof DEFAULT_QUICK_PATTERNS[number])))],
       toolbarLabels: parsed.toolbarLabels !== false,
+      showExpertButton: parsed.showExpertButton === true,
+      showAdminLink: parsed.showAdminLink === true,
       pageSize: parsedPageSize,
       tableFontSize,
       treeFontSize,

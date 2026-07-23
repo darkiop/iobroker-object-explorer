@@ -584,7 +584,7 @@ function AppContent() {
         setP2TreeFilter(null);
         setResetSeq((s) => s + 1);
       }}
-      headerExtra={
+      headerExtra={appSettings.showExpertButton ? (
         <button
           onClick={handleToggleExpertMode}
           title={expertMode ? (isEn ? 'Disable expert mode' : 'Expertenmodus deaktivieren') : (isEn ? 'Enable expert mode' : 'Expertenmodus aktivieren')}
@@ -592,7 +592,7 @@ function AppContent() {
         >
           <Wrench size={16} />
         </button>
-      }
+      ) : null}
       sidebar={
         <div className="flex flex-col h-full">
           <div className="p-3 border-b border-gray-200 dark:border-gray-700 flex flex-col gap-2">

@@ -331,7 +331,8 @@ export default function Layout({ sidebar, children, apiConnected = true, realtim
               <RefreshCw size={16} />
             </button>
           )}
-          {currentHost && (
+          <div className="hidden sm:block w-px h-4 bg-gray-300 dark:bg-gray-600" />
+          {currentHost && appSettings.showAdminLink && (
             <a
               href={`http://${currentHost.split(':')[0]}:${adminPort}`}
               target="_blank"
@@ -351,6 +352,7 @@ export default function Layout({ sidebar, children, apiConnected = true, realtim
           >
             {theme === 'light' ? <Moon size={16} /> : theme === 'dark' ? <Eclipse size={16} /> : theme === 'abyss' ? <Flower2 size={16} /> : theme === 'catppuccin-frappe' ? <Flower2 size={16} /> : theme === 'catppuccin-macchiato' ? <Flower2 size={16} /> : <Sun size={16} />}
           </button>
+          <div className="hidden sm:block w-px h-4 bg-gray-300 dark:bg-gray-600" />
           <button
             onClick={() => persistSettings({ ...appSettings, panel2Open: !appSettings.panel2Open })}
             className={`hidden sm:block p-1.5 rounded-lg transition-colors ${appSettings.panel2Open ? 'text-blue-600 bg-blue-500/15 hover:bg-blue-500/25 dark:text-blue-400 dark:bg-blue-500/20 dark:hover:bg-blue-500/30' : 'text-gray-500 hover:text-gray-700 hover:bg-gray-200 dark:text-gray-400 dark:hover:text-gray-200 dark:hover:bg-gray-700'}`}
@@ -371,14 +373,6 @@ export default function Layout({ sidebar, children, apiConnected = true, realtim
             </button>
           )}
           <button
-            onClick={onOpenSettings}
-            className="p-1.5 rounded-lg text-gray-500 hover:text-gray-700 hover:bg-gray-200 dark:text-gray-400 dark:hover:text-gray-200 dark:hover:bg-gray-700 transition-colors"
-            title={language === 'en' ? `Settings (${isMac ? '⌘.' : 'Ctrl+.'})` : `Einstellungen (${isMac ? '⌘.' : 'Ctrl+.'})`}
-            aria-label={language === 'en' ? 'Settings' : 'Einstellungen'}
-          >
-            <Settings size={16} />
-          </button>
-          <button
             onClick={onShowShortcuts}
             className="hidden sm:block p-1.5 rounded-lg text-gray-500 hover:text-gray-700 hover:bg-gray-200 dark:text-gray-400 dark:hover:text-gray-200 dark:hover:bg-gray-700 transition-colors"
             title={language === 'en' ? 'Help (?)' : 'Hilfe (?)'}
@@ -393,6 +387,14 @@ export default function Layout({ sidebar, children, apiConnected = true, realtim
             aria-label={isFullscreen ? (language === 'en' ? 'Exit fullscreen' : 'Vollbild beenden') : (language === 'en' ? 'Fullscreen' : 'Vollbild')}
           >
             {isFullscreen ? <Minimize size={16} /> : <Maximize size={16} />}
+          </button>
+          <button
+            onClick={onOpenSettings}
+            className="p-1.5 rounded-lg text-gray-500 hover:text-gray-700 hover:bg-gray-200 dark:text-gray-400 dark:hover:text-gray-200 dark:hover:bg-gray-700 transition-colors"
+            title={language === 'en' ? `Settings (${isMac ? '⌘.' : 'Ctrl+.'})` : `Einstellungen (${isMac ? '⌘.' : 'Ctrl+.'})`}
+            aria-label={language === 'en' ? 'Settings' : 'Einstellungen'}
+          >
+            <Settings size={16} />
           </button>
         </div>
       </header>
