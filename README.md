@@ -103,7 +103,7 @@ The app is then reachable at `http://localhost:8080`.
 │                     ├─────────────────────────────────────────────────────────┤
 │                     │ BatchComboControl bar (rows checked)                    │
 │                     ├─────────────────────────────────────────────────────────┤
-│                     │ Pagination                                              │
+│                     │ Row count footer                                        │
 └─────────────────────┴─────────────────────────────────────────────────────────┘
 ```
 
@@ -141,8 +141,7 @@ Toggle with the **Columns2** icon in the header. Shows two independent datapoint
 
 - **Active panel**: click a panel to activate it (blue top border); the sidebar search and tree navigation always target the active panel
 - **Tab** key (outside an input field) switches the active panel
-- **←/→** arrow keys page through the active panel
-- **Independent per panel**: search pattern, page, column filters, tree scope, visible columns, flat/grouped view — all saved independently in `localStorage`
+- **Independent per panel**: search pattern, column filters, tree scope, visible columns, flat/grouped view — all saved independently in `localStorage`
 - **Reduced default columns** in dual-pane: ID, Room, Function, Type, Role, Value, Unit (to save horizontal space); each panel's column selection is saved independently
 - **Stretch to 100%** is automatically triggered when dual-pane is closed
 - **Cross-panel**: right-click → **"Open in other panel"** navigates the other panel to the selected datapoint's namespace
@@ -286,12 +285,11 @@ Right side (view controls):
 
 When one or more rows are checked via the checkbox column, a batch bar appears below the toolbar with combo controls for **Role**, **Unit**, **Room**, and **Function**. Selecting a value applies it to all checked datapoints at once.
 
-#### Pagination
+#### Rendering
 
-- Configurable page size: **200 / 500 / 1000 / 3000** entries (saved in settings); default 200
-- Pagination only active when no filter is applied and **Group by path** is disabled; otherwise all matching rows are shown in a virtualized list
-- Footer: Previous · page info (current page, range, total) · Next
+- No pagination — the table always shows every matching row
 - Table uses **virtual rendering** (`@tanstack/react-virtual`) — only visible rows are in the DOM regardless of total row count
+- Footer below the table shows the total row count
 
 ---
 
@@ -318,8 +316,8 @@ Opened via the gear icon in the header. Changes are applied only on **Save** (dr
 | Date format | DD.MM.YYYY · MM/DD/YYYY · YYYY-MM-DD | DD.MM.YYYY | Timestamp display in the Value Last Update column |
 | Toolbar button labels | on/off | on | Show/hide text labels next to toolbar icons |
 | Table font size | S / M / L / XL | M | Row text size in the datapoint table |
-| Rows per page | 200 / 500 / 1000 / 3000 | 200 | Page size for the paginated table view |
-| Group table by path | on/off | on | Groups rows by namespace path instead of paginating; uses virtual rendering |
+| Value fetch limit | 200 / 500 / 1000 / 3000 | 200 | Max rows per state-value fetch; only used with **Fetch values for visible rows only** |
+| Group table by path | on/off | on | Groups rows by namespace path; uses virtual rendering |
 | Description below name | on/off | on | Shows `common.desc` below the name in the Name column |
 | Show object icons in Name column | on/off | off | Fetches and shows the adapter icon next to each object name |
 | Show type icons | on/off | on | Shows a small type icon (state/device/channel/folder) in the table |
@@ -656,7 +654,6 @@ Press **`?`** to open the keyboard shortcuts overview.
 | `?` | Global | Show keyboard shortcuts modal |
 | `Esc` | Global | Close open modal / deselect row |
 | `↑` / `↓` | Table focused | Navigate rows up/down |
-| `←` / `→` | Table focused | Previous / next page |
 | `Enter` | Table focused | Open focused row in ObjectEditModal |
 | `Esc` | Column filter | Clear focused column filter input |
 
@@ -947,7 +944,7 @@ All writes go directly to the REST API. React Query optimistic updates (`onMutat
 | `src/hooks/useSocketIO.ts` | Socket.io realtime transport (state + object change subscriptions, diff-based resubscribe) |
 | `src/hooks/useLongPolling.ts` | Targeted long-poll subscribe/unsubscribe loop; `derivePatterns()` helper |
 | `src/hooks/useStateListModals.ts` | State and handlers for all modals opened from StateList/StateTree |
-| `src/hooks/useStateListView.ts` | Sorting, filtering, grouping, pagination logic extracted from StateList |
+| `src/hooks/useStateListView.ts` | Sorting, filtering and grouping logic extracted from StateList |
 | `src/hooks/useTreeState.ts` | Tree expand/collapse state and logic for StateTree |
 | `src/hooks/useColumnResize.ts` | Drag-to-resize column logic with `localStorage` persistence |
 | `src/hooks/useBatchEdit.ts` | Batch edit state and mutation logic for checked rows |
@@ -960,7 +957,7 @@ All writes go directly to the REST API. React Query optimistic updates (`onMutat
 | `src/hooks/queryKeys.ts` | Centralized React Query key factory |
 | `src/context/ThemeContext.tsx` | Light/dark mode context with localStorage persistence |
 | `src/context/ToastContext.tsx` | Toast notification context |
-| `src/context/FilterContext.tsx` | Search pattern, filters, pagination, saved filters, filter history |
+| `src/context/FilterContext.tsx` | Search pattern, filters, saved filters, filter history |
 | `src/context/SelectionContext.tsx` | Selected ID, open modal tracking |
 | `src/context/UIContext.tsx` | AppSettings, expert mode, script index state; persists to `localStorage` |
 | `src/context/PanelContext.tsx` | Per-panel context for dual-pane mode (colFilters, pattern, treeFilter, fulltextEnabled) |
@@ -970,7 +967,7 @@ All writes go directly to the REST API. React Query optimistic updates (`onMutat
 | `src/components/HostConnectedButton.tsx` | Connection status badge in header with host input |
 | `src/components/LanguageDropdown.tsx` | EN/DE language selector |
 | `src/components/TypeIcon.tsx` | Object type icon component |
-| `src/components/statelist/StateList.tsx` | Main table: columns, sorting, filters, context menu, pagination, batch edit bar, threshold highlighting |
+| `src/components/statelist/StateList.tsx` | Main table: columns, sorting, filters, context menu, batch edit bar, threshold highlighting |
 | `src/components/statelist/StateListToolbar.tsx` | Toolbar extracted from StateList (New, Export, Import, Enums, Statistics, Optimize, Database, Script Index) |
 | `src/components/statelist/StateRow.tsx` | Individual virtualized table row |
 | `src/components/statelist/BatchComboControl.tsx` | Combo dropdown used in batch edit bar and OptimizeModal |

@@ -78,7 +78,7 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
   const { appSettings, expertMode, scriptUsedIds, scriptsFetching, scriptLastUpdated, setScriptUsedIds, setConfirmScriptRefresh, handleToggleGroupByPath: _handleToggleGroupByPath, persistSettings } = useAppSettingsContext();
   const onToggleGroupByPath = onToggleGroupByPathOverride ?? _handleToggleGroupByPath;
 
-  const { language = 'en', dateFormat = 'de', visibleCols: settingsVisibleCols, toolbarLabels = true, tableFontSize = 'normal', showDesc = true, groupByPath: settingsGroupByPath = false, shortenGroupPaths = true, showObjectIcons = false, showObjectTypeIcons = true, customDefaultWidths, customMinWidths, customMaxWidths, pageSize, animateGroupExpand = false, hideAliasSubRows = false, showUnitInValue = false } = appSettings;
+  const { language = 'en', dateFormat = 'de', visibleCols: settingsVisibleCols, toolbarLabels = true, tableFontSize = 'normal', showDesc = true, groupByPath: settingsGroupByPath = false, shortenGroupPaths = true, showObjectIcons = false, showObjectTypeIcons = true, customDefaultWidths, customMinWidths, customMaxWidths, animateGroupExpand = false, hideAliasSubRows = false, showUnitInValue = false } = appSettings;
   const groupByPath = groupByPathOverride !== undefined ? groupByPathOverride : settingsGroupByPath;
   const onOpenEnumManager = React.useCallback(() => setEnumManagerOpen(true), [setEnumManagerOpen]);
   const onOpenAliasReplace = React.useCallback((initialStr?: string) => setAliasReplaceInitialStr(initialStr ?? null), [setAliasReplaceInitialStr]);
@@ -87,7 +87,6 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
   const onCustomClick = React.useCallback((id: string) => { onSelect(id); setEditInitialTab('custom'); }, [onSelect, setEditInitialTab]);
   const onAliasClick = React.useCallback((id: string) => { onSelect(id); setEditInitialTab('alias'); }, [onSelect, setEditInitialTab]);
   const onSmartNameClick = React.useCallback((id: string) => { onSelect(id); setEditInitialTab('smartname'); }, [onSelect, setEditInitialTab]);
-  const onPageSizeChange = React.useCallback((size: number) => persistSettings({ ...appSettings, pageSize: size }), [persistSettings, appSettings]);
 
   const effectiveDefaults: Record<SortKey, number> = { ...BUILTIN_DEFAULT_WIDTHS, ...(customDefaultWidths ?? {}) };
   const effectiveMin: Partial<Record<SortKey, number>> = { ...BUILTIN_MIN_WIDTHS, ...(customMinWidths ?? {}) };
@@ -804,7 +803,6 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
         pattern={pattern}
         fulltextEnabled={fulltextEnabled}
         checkedIds={checkedIds}
-        pageSize={pageSize ?? 50}
         visibleCols={visibleCols}
         scriptsFetching={scriptsFetching}
         scriptLastUpdated={scriptLastUpdated}
@@ -839,7 +837,6 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
         onToggleShortenGroupPaths={() => persistSettings({ ...appSettings, shortenGroupPaths: !shortenGroupPaths })}
         onFitToContainer={fitToContainer}
         onResetLs={() => setConfirmResetLs(true)}
-        onPageSizeChange={onPageSizeChange}
         onColChange={handleColChange}
       />
       <StateListBatchBar

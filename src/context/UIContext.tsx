@@ -32,6 +32,9 @@ export interface AppSettings {
   showExpertButton: boolean;
   /** Show the external-link button that opens ioBroker Admin. Off by default. */
   showAdminLink: boolean;
+  /** Upper bound for one state-value fetch. Only consulted when
+   *  `loadOnlyVisibleStateValues` is on, as the fallback until the table
+   *  virtualizer reports its actual viewport. The table itself is never paginated. */
   pageSize: number;
   tableFontSize: UiFontSize;
   treeFontSize: UiFontSize;
@@ -71,9 +74,9 @@ export interface AppSettings {
    *  regardless of [[objectsCacheReloads]] — see that field for how they combine. */
   objectsCacheTTL: 'off' | '1h' | '6h' | '24h' | '7d';
   /** When on, state values are fetched only for rows currently visible in the
-   *  StateList viewport (reported by its virtualizer) instead of the whole page —
-   *  cuts request size on large pages, at the cost of a brief "loading" flicker
-   *  for rows scrolled into view. Off by default: fetches the full page, as before. */
+   *  StateList viewport (reported by its virtualizer) instead of every matching row —
+   *  cuts request size on large result sets, at the cost of a brief "loading" flicker
+   *  for rows scrolled into view. Off by default: fetches values for all rows. */
   loadOnlyVisibleStateValues: boolean;
   /** When on, the unit (common.unit) is appended to the value in the Value column
    *  so the unit is visible even when the Unit column is hidden. Off by default. */

@@ -87,7 +87,7 @@ flowchart LR
 
 ```mermaid
 flowchart TD
-    SB["SearchBar<br/>pattern input"] --> FC["FilterContext<br/>pattern, colFilters, pagination"]
+    SB["SearchBar<br/>pattern input"] --> FC["FilterContext<br/>pattern, colFilters"]
     FC --> HObj["useAllObjects / useFilteredObjects<br/>staleTime: Infinity"]
     HObj --> API["api/iobroker.ts<br/>getObjectView (2-phase)"]
     API --> IDB[("IndexedDB cache")]

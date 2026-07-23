@@ -18,7 +18,6 @@ interface StateListToolbarProps {
   pattern: string | null | undefined;
   fulltextEnabled: boolean;
   checkedIds: Set<string>;
-  pageSize: number;
   visibleCols: SortKey[];
   scriptsFetching: boolean;
   scriptLastUpdated: number | null | undefined;
@@ -53,7 +52,6 @@ interface StateListToolbarProps {
   onToggleShortenGroupPaths: () => void;
   onFitToContainer: () => void;
   onResetLs: () => void;
-  onPageSizeChange: (size: number) => void;
   onColChange: (cols: SortKey[]) => void;
 }
 
@@ -61,7 +59,7 @@ export default function StateListToolbar({
   isEn, language, showToolbarLabels,
   groupByPath, shortenGroupPaths, showDesc, hideAliasSubRows,
   treeFilter, pattern, fulltextEnabled,
-  checkedIds, pageSize, visibleCols,
+  checkedIds, visibleCols,
   scriptsFetching, scriptLastUpdated,
   allHistoryIds, objects,
   newMenuOpen, exportMenuOpen, newMenuRef, exportMenuRef,
@@ -71,7 +69,7 @@ export default function StateListToolbar({
   onAliasReplace, onAutoAlias, onHistoryOpen,
   onDeleteSelected, onClearTreeFilter,
   onToggleShowDesc, onToggleHideAliasSubRows, onToggleGroupByPath, onToggleShortenGroupPaths,
-  onFitToContainer, onResetLs, onPageSizeChange, onColChange,
+  onFitToContainer, onResetLs, onColChange,
 }: StateListToolbarProps) {
   const checkedArr = [...checkedIds];
   const historyChecked = checkedArr.filter(id => allHistoryIds.has(id));
@@ -362,16 +360,6 @@ export default function StateListToolbar({
         >
           <RotateCcw size={17} />
         </button>
-        {!groupByPath && pageSize !== undefined && (
-          <select
-            value={pageSize}
-            onChange={(e) => onPageSizeChange(parseInt(e.target.value, 10))}
-            title={isEn ? 'Rows per page' : 'Zeilen pro Seite'}
-            className="h-8 px-1.5 text-xs rounded-lg border border-gray-200 bg-white text-gray-600 hover:border-gray-300 focus:outline-none focus:border-blue-400 dark:bg-gray-800 dark:border-gray-700 dark:text-gray-400 dark:hover:border-gray-600 dark:focus:border-blue-500 cursor-pointer"
-          >
-            {[200, 500, 1000, 3000].map((n) => <option key={n} value={n}>{n}</option>)}
-          </select>
-        )}
         <ColPicker visible={visibleCols} onChange={onColChange} language={language} />
       </div>
     </div>

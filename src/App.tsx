@@ -68,7 +68,6 @@ const LS_PANEL2_STATE = 'iobroker-panel2-filter-state';
 interface Panel2FilterState {
   _v: number;
   pattern: string;
-  page: number;
   colFilters: Partial<Record<SortKey, string>>;
   treeFilter: string | null;
   fulltextEnabled: boolean;
@@ -78,7 +77,7 @@ interface Panel2FilterState {
 }
 
 function loadPanel2State(): Panel2FilterState {
-  const defaults: Panel2FilterState = { _v: PANEL2_STATE_VERSION, pattern: '*', page: 0, colFilters: {}, treeFilter: null, fulltextEnabled: false, visibleCols: PANEL2_DEFAULT_COLS, groupByPath: true, p1Width: 50 };
+  const defaults: Panel2FilterState = { _v: PANEL2_STATE_VERSION, pattern: '*', colFilters: {}, treeFilter: null, fulltextEnabled: false, visibleCols: PANEL2_DEFAULT_COLS, groupByPath: true, p1Width: 50 };
   try {
     const raw = localStorage.getItem(LS_PANEL2_STATE);
     if (!raw) return defaults;
@@ -127,7 +126,7 @@ function AppContent() {
 
   // ── Filter Context ───────────────────────────────────────────────────────
   const {
-    pattern, page, setPage, historyOnly, setHistoryOnly, smartOnly, setSmartOnly,
+    pattern, historyOnly, setHistoryOnly, smartOnly, setSmartOnly,
     danglingAliasFilter, setDanglingAliasFilter,
     colFilters, roomFilters, functionFilters, quickPatterns,
     treeFilter, treeSearch,
@@ -171,7 +170,6 @@ function AppContent() {
   // ── Panel 2 State ────────────────────────────────────────────────────────
   const [activePanelIdx, setActivePanelIdx] = useState<0 | 1>(0);
   const [p2Pattern, setP2PatternRaw] = useState(() => loadPanel2State().pattern);
-  const [p2Page, setP2Page] = useState(() => loadPanel2State().page);
   const [p2ColFilters, setP2ColFilters] = useState<Partial<Record<SortKey, string>>>(() => loadPanel2State().colFilters);
   const [p2TreeFilter, setP2TreeFilter] = useState<string | null>(() => loadPanel2State().treeFilter);
   const [p2FulltextEnabled, setP2FulltextEnabled] = useState(() => loadPanel2State().fulltextEnabled);
@@ -194,7 +192,6 @@ function AppContent() {
 
   const setP2Pattern = useCallback((p: string) => {
     setP2PatternRaw(p);
-    setP2Page(0);
   }, []);
 
   useEffect(() => {
@@ -204,8 +201,8 @@ function AppContent() {
   }, []);
 
   useEffect(() => {
-    savePanel2State({ _v: PANEL2_STATE_VERSION, pattern: p2Pattern, page: p2Page, colFilters: p2ColFilters, treeFilter: p2TreeFilter, fulltextEnabled: p2FulltextEnabled, visibleCols: p2VisibleCols, groupByPath: p2GroupByPath, p1Width });
-  }, [p2Pattern, p2Page, p2ColFilters, p2TreeFilter, p2FulltextEnabled, p2VisibleCols, p2GroupByPath, p1Width]);
+    savePanel2State({ _v: PANEL2_STATE_VERSION, pattern: p2Pattern, colFilters: p2ColFilters, treeFilter: p2TreeFilter, fulltextEnabled: p2FulltextEnabled, visibleCols: p2VisibleCols, groupByPath: p2GroupByPath, p1Width });
+  }, [p2Pattern, p2ColFilters, p2TreeFilter, p2FulltextEnabled, p2VisibleCols, p2GroupByPath, p1Width]);
 
   // Close panel 2 → reset active panel + refit columns
   useEffect(() => {
@@ -380,36 +377,26 @@ function AppContent() {
     return ids;
   }, [objectIds, treeFilter, treeSearch, appSettings.treeViewMode]);
 
-  const isFilterActive = pattern !== '*' || historyOnly || smartOnly ||
-    Object.keys(colFilters).length > 0 || roomFilters.size > 0 ||
-    functionFilters.size > 0 || quickPatterns.size > 0 ||
-    treeFilter !== null || danglingAliasFilter;
-  const paginationDisabled = !isFilterActive || appSettings.groupByPath;
   const totalCount = tableIds.length;
-  const pageStart = paginationDisabled ? 0 : page * appSettings.pageSize;
-  const pageIds = useMemo(
-    () => paginationDisabled ? tableIds : tableIds.slice(pageStart, pageStart + appSettings.pageSize),
-    [tableIds, pageStart, appSettings.pageSize, paginationDisabled]
-  );
-  const totalPages = paginationDisabled ? 1 : Math.ceil(totalCount / appSettings.pageSize);
+  // The table is fully virtualized, so every matching ID is rendered — no pagination.
+  const pageIds = tableIds;
 
   // Optionally fetch state values only for rows currently visible in the StateList
-  // viewport (reported by its virtualizer), falling back to the full page until
-  // that's known or after a page/filter change invalidates the previous selection.
+  // viewport (reported by its virtualizer), falling back to a capped slice until
+  // that's known or after a filter change invalidates the previous selection.
   // Off by default — see `loadOnlyVisibleStateValues` in AppSettings.
   const [visibleIds, setVisibleIds] = useState<string[]>([]);
   useEffect(() => {
     setVisibleIds([]);
   }, [pageIds]);
   const valueIds = useMemo(() => {
-    // loadOnlyVisible OFF: fetch values for *all* rendered rows. With groupByPath the
-    // table is un-paginated (pageIds === full tableIds), so capping here to pageSize
-    // would leave every row past the cap permanently showing "—" (the virtualizer's
-    // visible range is only consulted in the loadOnlyVisible branch below).
+    // loadOnlyVisible OFF: fetch values for *all* rendered rows. Capping here would
+    // leave every row past the cap permanently showing "—" (the virtualizer's visible
+    // range is only consulted in the loadOnlyVisible branch below).
     // getStatesBatch chunks by URL length + parallel bulk, so thousands of IDs are fine.
     if (!appSettings.loadOnlyVisibleStateValues) return pageIds;
     // loadOnlyVisible ON: before the virtualizer reports its visible range (or right
-    // after a page/filter change resets it), cap to a page's worth as a guard — the
+    // after a filter change resets it), cap to `pageSize` IDs as a guard — the
     // virtualizer corrects this to the real viewport moments later.
     const fallback = pageIds.length > appSettings.pageSize ? pageIds.slice(0, appSettings.pageSize) : pageIds;
     if (visibleIds.length === 0) return fallback;
@@ -461,32 +448,21 @@ function AppContent() {
     [p2ObjectIds, p2TreeFilter]
   );
 
-  const p2TotalCount = p2TableIds.length;
-  const p2PageSize = appSettings.pageSize;
-  const p2PaginationDisabled = p2GroupByPath;
-  const p2PageStart = p2PaginationDisabled ? 0 : p2Page * p2PageSize;
-  const p2PageIds = useMemo(
-    () => p2PaginationDisabled ? p2TableIds : p2TableIds.slice(p2PageStart, p2PageStart + p2PageSize),
-    [p2TableIds, p2PageStart, p2PageSize, p2PaginationDisabled]
-  );
-  const p2TotalPages = p2PaginationDisabled ? 1 : Math.ceil(p2TotalCount / p2PageSize);
+  const p2PageIds = p2TableIds;
 
   const { data: p2StateValues } = useStateValues(p2PageIds, pausedStatesRefetch(paused, lpStatus.connected));
 
   const p2HandleColFilterChange = useCallback((filters: Partial<Record<SortKey, string>>) => {
     setP2ColFilters(filters);
-    setP2Page(0);
   }, []);
   const p2HandleClearTreeFilter = useCallback(() => setP2TreeFilter(null), []);
   const p2HandleTreeScope = useCallback((prefix: string) => {
     setP2TreeFilter(prefix);
-    setP2Page(0);
   }, []);
   const p2ResetAllFilters = useCallback(() => {
     setP2Pattern('*');
     setP2ColFilters({});
     setP2TreeFilter(null);
-    setP2Page(0);
   }, [setP2Pattern]);
 
   const panel2PanelCtx: PanelContextValue = {
@@ -540,27 +516,10 @@ function AppContent() {
         setActivePanelIdx((p) => (p === 0 ? 1 : 0));
         return;
       }
-      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-        const tag = (document.activeElement as HTMLElement)?.tagName;
-        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-        if (settingsOpen || selectedId) return;
-        if (activePanelIdx === 0) {
-          if (totalPages <= 1) return;
-          e.preventDefault();
-          stateListRef.current?.fitToContainer();
-          if (e.key === 'ArrowLeft') setPage((p) => Math.max(0, p - 1));
-          else setPage((p) => Math.min(totalPages - 1, p + 1));
-        } else {
-          if (p2TotalPages <= 1) return;
-          e.preventDefault();
-          if (e.key === 'ArrowLeft') setP2Page((p) => Math.max(0, p - 1));
-          else setP2Page((p) => Math.min(p2TotalPages - 1, p + 1));
-        }
-      }
     }
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [settingsOpen, selectedId, totalPages, p2TotalPages, activePanelIdx, appSettings.panel2Open, setSettingsOpen, setSelectedId, setPage, setP2Page, setActivePanelIdx]);
+  }, [settingsOpen, selectedId, appSettings.panel2Open, setSettingsOpen, setSelectedId, setActivePanelIdx]);
 
   // ── Render ───────────────────────────────────────────────────────────────
   return (
@@ -579,7 +538,6 @@ function AppContent() {
       onConfirmScriptRefresh={() => handleScriptRefreshConfirmed(Object.keys(allObjects))}
       onExtraReset={() => {
         setP2Pattern('*');
-        setP2Page(0);
         setP2ColFilters({});
         setP2TreeFilter(null);
         setResetSeq((s) => s + 1);
@@ -684,20 +642,20 @@ function AppContent() {
                   );
                 })}
                 <button
-                  onClick={() => { setHistoryOnly(!historyOnly); setPage(0); }}
+                  onClick={() => setHistoryOnly(!historyOnly)}
                   className={`px-3 py-1 text-left text-xs transition-colors flex items-center gap-1.5 text-purple-600 dark:text-purple-400 ${historyOnly ? 'bg-gray-100 dark:bg-gray-700/70 hover:bg-gray-200 dark:hover:bg-gray-700' : 'opacity-50 hover:opacity-100 hover:bg-gray-100 dark:hover:bg-gray-700/50'}`}
                 >
                   <Database size={11} /> History <span className="opacity-70">{historyIds.size}</span>
                 </button>
                 <button
-                  onClick={() => { setSmartOnly(!smartOnly); setPage(0); }}
+                  onClick={() => setSmartOnly(!smartOnly)}
                   className={`px-3 py-1 text-left text-xs transition-colors flex items-center gap-1.5 text-orange-600 dark:text-orange-400 ${smartOnly ? 'bg-gray-100 dark:bg-gray-700/70 hover:bg-gray-200 dark:hover:bg-gray-700' : 'opacity-50 hover:opacity-100 hover:bg-gray-100 dark:hover:bg-gray-700/50'}`}
                 >
                   <Mic2 size={11} /> SmartName <span className="opacity-70">{smartIds.size}</span>
                 </button>
                 {danglingAliasCount > 0 && (
                   <button
-                    onClick={() => { setDanglingAliasFilter((v) => !v); setPage(0); }}
+                    onClick={() => setDanglingAliasFilter((v) => !v)}
                     className={`px-3 py-1 text-left text-xs transition-colors flex items-center gap-1.5 text-amber-600 dark:text-amber-400 ${danglingAliasFilter ? 'bg-gray-100 dark:bg-gray-700/70 hover:bg-gray-200 dark:hover:bg-gray-700' : 'opacity-50 hover:opacity-100 hover:bg-gray-100 dark:hover:bg-gray-700/50'}`}
                   >
                     <AlertTriangle size={11} /> {isEn ? 'Dangling Aliases' : 'Verwaiste Aliase'} <span className="opacity-70">{danglingAliasCount}</span>
@@ -973,30 +931,11 @@ function AppContent() {
             />
             {!appSettings.groupByPath && (
               <div className="py-2 px-1 border-t border-gray-200 dark:border-gray-700 shrink-0">
-                <div className="grid grid-cols-[1fr_auto_1fr] items-center w-full gap-2">
-                  <div className="flex items-center justify-start">
-                    {totalPages > 1 && (
-                      <button onClick={() => setPage((p) => Math.max(0, p - 1))} disabled={page === 0} className="px-3 py-1 text-sm bg-gray-200 text-gray-700 rounded hover:bg-gray-300 disabled:opacity-30 disabled:cursor-not-allowed dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600">
-                        {isEn ? 'Previous' : 'Zurück'}
-                      </button>
-                    )}
-                  </div>
-                  <div className="text-center">
-                    <span className="text-xs text-gray-400 dark:text-gray-500">
-                      {totalPages > 1
-                        ? <>{isEn ? 'Page' : 'Seite'} {page + 1} {isEn ? 'of' : 'von'} {totalPages} ({pageStart + 1}–{Math.min(pageStart + appSettings.pageSize, totalCount)} {isEn ? 'of' : 'von'} {totalCount})</>
-                        : <>{isEn ? 'Datapoints' : 'Datenpunkte'}: <span className="text-gray-700 dark:text-gray-200">{totalCount}</span></>
-                      }
-                      {objectsIsPartial && <span className="ml-2 text-[10px] text-blue-400 dark:text-blue-500 animate-pulse">{isEn ? 'loading…' : 'lädt…'}</span>}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-end gap-2">
-                    {totalPages > 1 && (
-                      <button onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))} disabled={page >= totalPages - 1} className="px-3 py-1 text-sm bg-gray-200 text-gray-700 rounded hover:bg-gray-300 disabled:opacity-30 disabled:cursor-not-allowed dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600">
-                        {isEn ? 'Next' : 'Weiter'}
-                      </button>
-                    )}
-                  </div>
+                <div className="text-center">
+                  <span className="text-xs text-gray-400 dark:text-gray-500">
+                    {isEn ? 'Datapoints' : 'Datenpunkte'}: <span className="text-gray-700 dark:text-gray-200">{totalCount}</span>
+                    {objectsIsPartial && <span className="ml-2 text-[10px] text-blue-400 dark:text-blue-500 animate-pulse">{isEn ? 'loading…' : 'lädt…'}</span>}
+                  </span>
                 </div>
               </div>
             )}
@@ -1046,22 +985,12 @@ function AppContent() {
                   dragEnabled={appSettings.panel2Open && appSettings.dragDropEnabled}
                   onDropAlias={handleDropAlias}
                 />
-                {p2TotalPages > 1 && !p2GroupByPath && (
+                {!p2GroupByPath && (
                   <div className="py-2 px-1 border-t border-gray-200 dark:border-gray-700 shrink-0">
-                    <div className="grid grid-cols-[1fr_auto_1fr] items-center w-full gap-2">
-                      <div className="flex items-center justify-start">
-                        <button onClick={() => setP2Page((p) => Math.max(0, p - 1))} disabled={p2Page === 0} className="px-3 py-1 text-sm bg-gray-200 text-gray-700 rounded hover:bg-gray-300 disabled:opacity-30 disabled:cursor-not-allowed dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600">
-                          {isEn ? 'Previous' : 'Zurück'}
-                        </button>
-                      </div>
-                      <span className="text-xs text-gray-400 dark:text-gray-500 text-center">
-                        {isEn ? 'Page' : 'Seite'} {p2Page + 1} {isEn ? 'of' : 'von'} {p2TotalPages} ({p2PageStart + 1}–{Math.min(p2PageStart + p2PageSize, p2TotalCount)} {isEn ? 'of' : 'von'} {p2TotalCount})
+                    <div className="text-center">
+                      <span className="text-xs text-gray-400 dark:text-gray-500">
+                        {isEn ? 'Datapoints' : 'Datenpunkte'}: <span className="text-gray-700 dark:text-gray-200">{p2TableIds.length}</span>
                       </span>
-                      <div className="flex items-center justify-end">
-                        <button onClick={() => setP2Page((p) => Math.min(p2TotalPages - 1, p + 1))} disabled={p2Page >= p2TotalPages - 1} className="px-3 py-1 text-sm bg-gray-200 text-gray-700 rounded hover:bg-gray-300 disabled:opacity-30 disabled:cursor-not-allowed dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600">
-                          {isEn ? 'Next' : 'Weiter'}
-                        </button>
-                      </div>
                     </div>
                   </div>
                 )}

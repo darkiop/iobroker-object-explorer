@@ -9,7 +9,6 @@ const LS_SAVED_FILTERS = 'iobroker-saved-filters';
 
 interface FilterState {
   pattern: string;
-  page: number;
   historyOnly: boolean;
   smartOnly: boolean;
   colFilters: Partial<Record<SortKey, string>>;
@@ -81,7 +80,6 @@ export { parseEnumFilters };
 interface FilterContextValue {
   // State
   pattern: string;
-  page: number;
   historyOnly: boolean;
   smartOnly: boolean;
   danglingAliasFilter: boolean;
@@ -116,7 +114,6 @@ interface FilterContextValue {
   hasAnyFilter: boolean;
   // Setters
   setPattern: (p: string) => void;
-  setPage: React.Dispatch<React.SetStateAction<number>>;
   setHistoryOnly: React.Dispatch<React.SetStateAction<boolean>>;
   setSmartOnly: React.Dispatch<React.SetStateAction<boolean>>;
   setDanglingAliasFilter: React.Dispatch<React.SetStateAction<boolean>>;
@@ -177,7 +174,6 @@ export function FilterContextProvider({ children }: { children: ReactNode }) {
     if (savedFilters.current.pattern !== undefined) return savedFilters.current.pattern;
     return appSettings.defaultAliasFilterOnStartup ? 'alias.0.*' : '*';
   });
-  const [page, setPage] = useState(() => savedFilters.current.page ?? 0);
   const [historyOnly, setHistoryOnly] = useState(() => savedFilters.current.historyOnly ?? false);
   const [smartOnly, setSmartOnly] = useState(() => savedFilters.current.smartOnly ?? false);
   const [danglingAliasFilter, setDanglingAliasFilter] = useState(false);
@@ -247,7 +243,6 @@ export function FilterContextProvider({ children }: { children: ReactNode }) {
     setFunctionFilters(new Set(snap.functionFilters));
     setQuickPatterns(new Set(snap.quickPatterns));
     setTreeFilter(snap.treeFilter);
-    setPage(0);
     // Reset flag after state batch settles
     setTimeout(() => { isNavigating.current = false; }, 0);
   }, []);
@@ -283,7 +278,7 @@ export function FilterContextProvider({ children }: { children: ReactNode }) {
   // Persist filter state to localStorage
   useEffect(() => {
     try {
-      const state: Omit<FilterState, 'page'> = {
+      const state: FilterState = {
         pattern, historyOnly, smartOnly, colFilters,
         roomFilters: [...roomFilters],
         functionFilters: [...functionFilters],
@@ -307,7 +302,6 @@ export function FilterContextProvider({ children }: { children: ReactNode }) {
   const handleSearch = useCallback((newPattern: string) => {
     pushNavHistory(snapshotNow());
     setPatternRaw(newPattern);
-    setPage(0);
     setRoomFilters(new Set());
     setFunctionFilters(new Set());
     setQuickPatterns(new Set());
@@ -318,7 +312,6 @@ export function FilterContextProvider({ children }: { children: ReactNode }) {
 
   const handleColFilterChange = useCallback((filters: Partial<Record<SortKey, string>>) => {
     setColFilters(filters);
-    setPage(0);
   }, []);
 
   const handleClearTreeFilter = useCallback(() => {
@@ -330,7 +323,6 @@ export function FilterContextProvider({ children }: { children: ReactNode }) {
 
   const resetAllFilters = useCallback(() => {
     setPatternRaw('*');
-    setPage(0);
     setHistoryOnly(false);
     setSmartOnly(false);
     setDanglingAliasFilter(false);
@@ -356,7 +348,6 @@ export function FilterContextProvider({ children }: { children: ReactNode }) {
       const roomPart = isActive ? '' : `room:${encoded}`;
       return [roomPart, funcPart, basePart].filter(Boolean).join(' ') || '*';
     });
-    setPage(0);
   }, []);
 
   const handleFunctionToggle = useCallback((name: string) => {
@@ -371,7 +362,6 @@ export function FilterContextProvider({ children }: { children: ReactNode }) {
       const funcPart = isActive ? '' : `function:${encoded}`;
       return [roomPart, funcPart, basePart].filter(Boolean).join(' ') || '*';
     });
-    setPage(0);
   }, []);
 
   const handleTypeToggle = useCallback((typeName: string) => {
@@ -388,14 +378,12 @@ export function FilterContextProvider({ children }: { children: ReactNode }) {
       const typePart = isActive ? '' : `type:${typeName}`;
       return [roomPart, funcPart, typePart, rolePart, basePart].filter(Boolean).join(' ') || '*';
     });
-    setPage(0);
   }, []);
 
   const handleTreeScope = useCallback((prefix: string) => {
     pushNavHistory(snapshotNow());
     updateNavState();
     setPatternRaw(prefix.replace(/\.$/, '') + '.*');
-    setPage(0);
     setRoomFilters(new Set());
     setFunctionFilters(new Set());
     setQuickPatterns(new Set());
@@ -411,7 +399,6 @@ export function FilterContextProvider({ children }: { children: ReactNode }) {
     setFunctionFilters(new Set(f.functionFilters));
     setQuickPatterns(new Set(f.quickPatterns));
     setColFilters(f.colFilters);
-    setPage(0);
     setTreeFilter(null);
     setExactEnabled(false);
   }, []);
@@ -449,7 +436,6 @@ export function FilterContextProvider({ children }: { children: ReactNode }) {
   const handleNavigateTo = useCallback((ids: string[]) => {
     const pat = ids.length === 1 ? ids[0] : 'alias.0.*';
     setPatternRaw(pat);
-    setPage(0);
     setHistoryOnly(false);
     setSmartOnly(false);
     setColFilters({});
@@ -463,13 +449,13 @@ export function FilterContextProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo<FilterContextValue>(() => ({
-    pattern, page, historyOnly, smartOnly, danglingAliasFilter,
+    pattern, historyOnly, smartOnly, danglingAliasFilter,
     colFilters, roomFilters, roomsOpen, functionFilters, functionsOpen, typesOpen,
     quickPatterns, quickOpen, treeFilter, treeSearch, treeExpandSignal, sidebarToggleSeq,
     fulltextEnabled, exactEnabled, idSuggestEnabled,
     savedFiltersList, savedFiltersOpen, saveFilterPromptOpen, saveFilterName,
     basePattern, roomFilter, functionFilter, typeFilter, roleFilter, idFilter, nameFilter, descFilter, hasAnyFilter,
-    setPattern, setPage, setHistoryOnly, setSmartOnly, setDanglingAliasFilter,
+    setPattern, setHistoryOnly, setSmartOnly, setDanglingAliasFilter,
     setColFilters, setRoomFilters, setRoomsOpen, setFunctionFilters, setFunctionsOpen,
     setTypesOpen, setQuickPatterns, setQuickOpen, setTreeFilter, setTreeSearch,
     setTreeExpandSignal, setSidebarToggleSeq, setFulltextEnabled, setExactEnabled,
@@ -481,13 +467,13 @@ export function FilterContextProvider({ children }: { children: ReactNode }) {
     handleSaveCurrentFilter, handleNavigateTo, handleCreateDatapointAtPath,
     canGoBack: navState.canGoBack, canGoForward: navState.canGoForward, goBack, goForward,
   }), [
-    pattern, page, historyOnly, smartOnly, danglingAliasFilter,
+    pattern, historyOnly, smartOnly, danglingAliasFilter,
     colFilters, roomFilters, roomsOpen, functionFilters, functionsOpen, typesOpen,
     quickPatterns, quickOpen, treeFilter, treeSearch, treeExpandSignal, sidebarToggleSeq,
     fulltextEnabled, exactEnabled, idSuggestEnabled,
     savedFiltersList, savedFiltersOpen, saveFilterPromptOpen, saveFilterName,
     basePattern, roomFilter, functionFilter, typeFilter, roleFilter, idFilter, nameFilter, descFilter, hasAnyFilter,
-    setPattern, setPage, setHistoryOnly, setSmartOnly, setDanglingAliasFilter,
+    setPattern, setHistoryOnly, setSmartOnly, setDanglingAliasFilter,
     setColFilters, setRoomFilters, setRoomsOpen, setFunctionFilters, setFunctionsOpen,
     setTypesOpen, setQuickPatterns, setQuickOpen, setTreeFilter, setTreeSearch,
     setTreeExpandSignal, setSidebarToggleSeq, setFulltextEnabled, setExactEnabled,

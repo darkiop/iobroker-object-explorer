@@ -73,7 +73,7 @@ export default function SettingsModal({ namespaceSuggestions = [] }: { namespace
   const { appSettings, persistSettings, handleLanguageChange } = useAppSettingsContext();
   const { theme, setTheme } = useTheme();
   const { setSettingsOpen } = useUIOverlayContext();
-  const { setPage, setQuickPatterns } = useFilterContext();
+  const { setQuickPatterns } = useFilterContext();
   const onClose = () => setSettingsOpen(false);
   useEscapeKey(onClose);
 
@@ -105,11 +105,10 @@ export default function SettingsModal({ namespaceSuggestions = [] }: { namespace
 
   const applySettings = useCallback((next: AppSettings) => {
     persistSettings(next);
-    setPage(0);
     const allowed = new Set([...DEFAULT_QUICK_PATTERNS, ...next.extraQuickFilters]);
     setQuickPatterns((prev) => new Set([...prev].filter((p) => allowed.has(p))));
     setSettingsOpen(false);
-  }, [persistSettings, setPage, setQuickPatterns, setSettingsOpen]);
+  }, [persistSettings, setQuickPatterns, setSettingsOpen]);
 
   const saveSettings = useCallback(() => {
     let nextCols = settingsDraft.visibleCols.filter((k) => ALL_COLUMNS.some((c) => c.key === k));
@@ -367,7 +366,7 @@ export default function SettingsModal({ namespaceSuggestions = [] }: { namespace
                 </div>
                 <div className="flex flex-col gap-1">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-medium text-gray-500 dark:text-gray-400">{isEn ? 'Rows per page' : 'Zeilen pro Seite'}</span>
+                    <span className="text-xs font-medium text-gray-500 dark:text-gray-400">{isEn ? 'Value fetch limit' : 'Wert-Abruf-Limit'}</span>
                     <select value={settingsDraft.pageSize} onChange={(e) => setSettingsDraft((prev) => ({ ...prev, pageSize: parseInt(e.target.value, 10) }))}
                       className="h-7 px-2 text-xs rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 focus:outline-none focus:ring-1 focus:ring-blue-400">
                       {PAGE_SIZE_OPTIONS.map((n) => <option key={n} value={n}>{n}</option>)}
@@ -375,8 +374,8 @@ export default function SettingsModal({ namespaceSuggestions = [] }: { namespace
                   </div>
                   <p className="text-[11px] text-gray-400 dark:text-gray-500 leading-relaxed pl-1">
                     {isEn
-                      ? "Number of rows shown per page in the table; also controls how many rows' state values are fetched and polled at once."
-                      : 'Anzahl der pro Seite angezeigten Zeilen in der Tabelle; bestimmt zudem, für wie viele Zeilen State-Werte gleichzeitig geladen und abgefragt werden.'}
+                      ? 'Only used with "Fetch values for visible rows only": how many rows are fetched before the table reports its actual viewport. The table itself always shows all matching rows.'
+                      : 'Wird nur mit „Werte nur für sichtbare Zeilen laden" verwendet: für wie viele Zeilen Werte geladen werden, bevor die Tabelle ihren tatsächlichen Sichtbereich meldet. Die Tabelle zeigt immer alle passenden Zeilen.'}
                   </p>
                 </div>
                 <div className="grid grid-cols-2 gap-x-4 gap-y-3">
@@ -585,8 +584,8 @@ export default function SettingsModal({ namespaceSuggestions = [] }: { namespace
                     value={settingsDraft.loadOnlyVisibleStateValues} onToggle={() => setSettingsDraft((prev) => ({ ...prev, loadOnlyVisibleStateValues: !prev.loadOnlyVisibleStateValues }))} />
                   <p className="text-[11px] text-gray-400 dark:text-gray-500 leading-relaxed pl-1">
                     {isEn
-                      ? 'Reduces request size on large pages by only fetching values for rows scrolled into view (reported by the table virtualizer), instead of the whole page. Rows scrolled into view briefly show as loading. Off by default — fetches the full page.'
-                      : 'Reduziert die Anfragegröße bei großen Seiten, indem nur Werte für Zeilen geladen werden, die gerade sichtbar sind (vom Tabellen-Virtualizer gemeldet), statt der ganzen Seite. Neu eingeblendete Zeilen zeigen kurz „lädt". Standardmäßig aus — lädt die ganze Seite.'}
+                      ? 'Reduces request size on large result sets by only fetching values for rows scrolled into view (reported by the table virtualizer), instead of every matching row. Rows scrolled into view briefly show as loading. Off by default — fetches values for all rows.'
+                      : 'Reduziert die Anfragegröße bei großen Ergebnismengen, indem nur Werte für Zeilen geladen werden, die gerade sichtbar sind (vom Tabellen-Virtualizer gemeldet), statt für alle passenden Zeilen. Neu eingeblendete Zeilen zeigen kurz „lädt". Standardmäßig aus — lädt Werte für alle Zeilen.'}
                   </p>
                 </div>
               </div>

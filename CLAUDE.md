@@ -34,7 +34,7 @@ React 18 + TypeScript SPA for browsing and editing ioBroker objects/states via R
 ```
 SearchBar (pattern)
   → useAllObjects() → objects cached in IndexedDB + memory, filtered client-side
-  → useStateValues(pageIds) → batched fetch, 30s polling (or realtime push)
+  → useStateValues(tableIds) → batched fetch, 30s polling (or realtime push)
   → StateList (virtualized table) + StateTree (hierarchical nav)
   → row click / context menu → ObjectEditModal (Details / JSON / Alias / Custom / Scripts / SmartName / History tabs)
   → history icon → HistoryModal → HistoryChart (sql.0 adapter only)
@@ -43,8 +43,8 @@ SearchBar (pattern)
 ### Module Layers
 - **`src/types/iobroker.ts`** — `IoBrokerState`, `IoBrokerObject`, `IoBrokerObjectCommon`, `HistoryEntry`, `TreeNode`
 - **`src/api/iobroker.ts`** — REST client, global object cache, history via POST `/api/v1/command/sendTo` (sql.0), alias reverse map, enum helpers
-- **`src/hooks/`** — `useObjectQueries` (queries), `useObjectMutations` (object CRUD), `useEnumMutations` (room/function membership), `useStates` (re-export barrel for all three), `queryKeys` (key factory), `useStateListView` (sort/filter/group/paginate), `useStateListModals`, `useTreeState`, `useBatchEdit`, `useColumnResize`, `useApiConnectivity`, `useLongPolling`, `useSocketIO`
-- **`src/context/`** — `ThemeContext`, `UIContext` (settings + scripts), `FilterContext` (pattern, filters, pagination, saved filters, history), `PanelContext` (per-pane state in dual-pane mode), `SelectionContext`, `ToastContext`
+- **`src/hooks/`** — `useObjectQueries` (queries), `useObjectMutations` (object CRUD), `useEnumMutations` (room/function membership), `useStates` (re-export barrel for all three), `queryKeys` (key factory), `useStateListView` (sort/filter/group), `useStateListModals`, `useTreeState`, `useBatchEdit`, `useColumnResize`, `useApiConnectivity`, `useLongPolling`, `useSocketIO`
+- **`src/context/`** — `ThemeContext`, `UIContext` (settings + scripts), `FilterContext` (pattern, filters, saved filters, history), `PanelContext` (per-pane state in dual-pane mode), `SelectionContext`, `ToastContext`
 - **`src/components/`** — `statelist/`, `modals/`, `tabs/`, `cells/`, `history/`, `ui/`
 - **`src/utils/`** — pure helpers: `format`, `i18n`, `clipboard`, `coloredId`, `filterObjectIds`, `idPatterns`, `aliasFormula`, `commPause`, `roleColor`, `typeColor`, `enumColor`, `validation`
 

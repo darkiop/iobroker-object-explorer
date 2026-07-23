@@ -51,7 +51,7 @@
 - Grouping by path prefix (optional collapse behavior), with a toggle for shortened vs. full group paths
 - Alias sub-rows hideable (`hideAliasSubRows`)
 - Object and object-type icons toggleable
-- Pagination: configurable page size; without an active filter all rows are shown
+- No pagination: all matching rows are rendered virtualized, with a row count below the table
 - Color coding for values: boolean green/red, null values highlighted
 - Room and function values colorized
 - Threshold highlighting: value cell turns yellow (warn) or red (exceeded) when `common.min`/`common.max` is crossed

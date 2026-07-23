@@ -29,7 +29,6 @@ const SHORTCUTS: Shortcut[] = [
   { keys: ['?'], descEn: 'Show this help', descDe: 'Diese Hilfe anzeigen' },
   { keys: ['Esc'], descEn: 'Close modal / deselect', descDe: 'Modal schließen / Auswahl aufheben' },
   { keys: ['↑', '↓'], descEn: 'Navigate rows in table', descDe: 'Zeilen in Tabelle navigieren' },
-  { keys: ['←', '→'], descEn: 'Previous / next page (active panel)', descDe: 'Vorherige / nächste Seite (aktives Panel)' },
   { keys: ['Enter'], descEn: 'Open focused row', descDe: 'Fokussierte Zeile öffnen' },
   { keys: ['Tab'], descEn: 'Switch active panel (dual-pane mode)', descDe: 'Aktives Panel wechseln (Zwei-Panel-Ansicht)' },
   { keys: ['Esc'], descEn: 'Clear focused column filter input', descDe: 'Fokussierten Spaltenfilter leeren' },
@@ -52,19 +51,19 @@ const SECTION_KEYWORDS: Record<string, string> = {
   layout: 'layout navigation sidebar seitenleiste collapse einklappen fullscreen vollbild maximize minimize theme design dark light abyss catppuccin frappe macchiato mocha hell dunkel language sprache filter history verlauf back forward zurück vorwärts expert mode expertenmodus wrench schraubenschlüssel saved filters gespeicherte filter bookmark lesezeichen connection verbindung host badge resize divider trenner ctrl cmd strg esc pwa install installieren app standalone offline cache zwischenspeicher update aktualisierung neue version download',
   features: 'features quick filters schnellfilter alias aliase virtual conversion formula formel history verlauf sql adapter script skript usage verwendung javascript smartname voice sprachsteuerung alexa google home custom settings value wert column spalte indicators symbole trend arrow pfeil up down threshold grenzwert min max boolean toggle switch button url dangling verwaiste',
   tree: 'object tree objektbaum baum node knoten folder ordner device gerät channel kanal datapoint datenpunkt icon color farbe yellow blue green indigo magnifier lupe copy kopieren expand collapse aufklappen einklappen smartname mikrofon context menu kontextmenü rename move delete auto alias',
-  table: 'datapoint table datenpunkt tabelle column spalte resize fit auto-fit stretch strecken reset sort sortieren header filter row zeile pagination seite page virtual rendering rows unit value ack timestamp group path gruppieren picker',
+  table: 'datapoint table datenpunkt tabelle column spalte resize fit auto-fit stretch strecken reset sort sortieren header filter row zeile virtual rendering virtuelles darstellung rows unit value ack timestamp group path gruppieren picker',
   batch: 'batch editing mehrfachbearbeitung bulk checkbox select role unit room function rolle einheit raum funktion combo apply',
   context: 'context menu kontextmenü right-click rechtsklick copy id name value kopieren history filter edit room function value object rename move create alias delete open other panel',
   toolbar: 'toolbar werkzeugleiste new neu create export json csv clipboard zwischenablage import enum enums statistics statistik treestats script index optimize optimieren alias replace ersetzen',
   editing: 'editing edit object operations operationen bearbeiten editor details json alias custom settings tabs read write conversion formula formel tester create auto alias find replace suchen ersetzen copy rename move delete datapoint kopieren umbenennen verschieben löschen import bulk progress',
   dualpane: 'dual-pane dual pane zwei-panel-ansicht zwei panel ansicht side by side nebeneinander freecommander active aktives tab independent unabhängig cross-panel open in other panel column reset filters hidden column tooltip',
-  settings: 'settings einstellungen connection verbindung rest api host port admin swagger socket transport realtime display anzeige theme language date format datum font schrift rows page cache ttl columns spalten filters draft save speichern backup sicherung db-werte database values before deleting vor dem löschen sichern',
+  settings: 'settings einstellungen connection verbindung rest api host port admin swagger socket transport realtime display anzeige theme language date format datum font schrift value fetch limit wert abruf cache ttl columns spalten filters draft save speichern backup sicherung db-werte database values before deleting vor dem löschen sichern',
   optimize: 'optimize optimieren metadata metadaten missing fehlend quality room function role name description unit min max type batch fix scan',
   virtualfolders: 'virtual folder virtueller ordner ghost synthetic path pfad intermediate zwischenpfad no object kein objekt alias missing fehlend filter',
   history: 'history chart verlauf diagramm sql time range zeitraum preset aggregation average min max line area bar multi series vergleich compare period periode week month zoom pan stats badge export png delete löschen',
   database: 'database datenbank sql sql.0 overview übersicht datapoints datenpunkte stored values gespeicherte werte count zählen ts_number ts_bool ts_string rename umbenennen delete löschen size größe stats statistik value count wertanzahl rows zeilen edit bearbeiten timestamp zeitstempel raw epoch copy sql kopieren abfrage query datapoints table tabelle numeric id numerische column filter spaltenfilter filtern status ok logging off aus orphan verwaist unknown unbekannt age alter date datum range bereich clear filters filter löschen row count zeilenanzahl oldest ältester since seit span zeitraum orphan rows verwaiste zeilen leftover übrig dangling scan scannen rescan neu gruppen groups cleanup aufräumen refresh aktualisieren neu laden reload backup sicherung sichern dump json export exportieren download herunterladen restore wiederherstellen zurückspielen import einlesen datei file safety netz undo rückgängig clear leeren eraser radierer remove entfernen completely vollständig komplett purge dedupe duplikate',
   connection: 'connection live updates verbindung echtzeit realtime long polling socket.io transport host badge refresh fallback 30 seconds sekunden no auth authentifizierung login token warning warnung trusted network',
-  keys: 'keyboard shortcuts tastenkürzel keys tasten ctrl cmd strg esc tab enter arrow pfeil up down left right sidebar search settings help row page panel column filter',
+  keys: 'keyboard shortcuts tastenkürzel keys tasten ctrl cmd strg esc tab enter arrow pfeil up down left right sidebar search settings help row panel column filter',
   search: 'search commands suchbefehle pattern muster wildcard room function type role id name desc description filter combine kombinieren',
 };
 
@@ -303,10 +302,10 @@ export default function HelpModal({ onClose, language = 'en' }: Props) {
                   ? 'Click a column header to sort ascending/descending (arrow indicator). The filter row below the headers offers free-text filters for ID, Name, Room, Function, Role, Value, and Unit; the icon columns (write-protected, history, SmartName, alias) filter by click toggle. Active filters get a blue border and clear individually or all at once.'
                   : 'Spaltenkopf anklicken, um auf-/absteigend zu sortieren (Pfeil-Anzeige). Die Filterzeile unter den Köpfen bietet Freitext-Filter für ID, Name, Raum, Funktion, Rolle, Wert und Einheit; die Icon-Spalten (schreibgeschützt, History, SmartName, Alias) filtern per Klick-Umschaltung. Aktive Filter erhalten einen blauen Rand und lassen sich einzeln oder gesammelt löschen.'}
               </SubSection>
-              <SubSection icon={<Table2 size={12} />} label={isEn ? 'Pagination & rendering' : 'Seiten & Darstellung'}>
+              <SubSection icon={<Table2 size={12} />} label={isEn ? 'Rendering' : 'Darstellung'}>
                 {isEn
-                  ? 'Page size is configurable (200 / 500 / 1000 / 3000) in Settings. Pagination is active only when no filter is applied and "Group by path" is off — otherwise all matching rows are shown. The table uses virtual rendering, so only visible rows exist in the DOM regardless of total count.'
-                  : 'Die Seitengröße ist konfigurierbar (200 / 500 / 1000 / 3000) in den Einstellungen. Seitenblättern ist nur aktiv, wenn kein Filter gesetzt und „Nach Pfad gruppieren" aus ist — sonst werden alle Treffer angezeigt. Die Tabelle nutzt virtuelles Rendering, sodass unabhängig von der Gesamtzahl nur sichtbare Zeilen im DOM sind.'}
+                  ? 'There is no pagination — the table always shows every matching row and uses virtual rendering, so only visible rows exist in the DOM regardless of total count. The row count is shown below the table.'
+                  : 'Es gibt keine Seitenaufteilung — die Tabelle zeigt immer alle Treffer und nutzt virtuelles Rendering, sodass unabhängig von der Gesamtzahl nur sichtbare Zeilen im DOM sind. Die Zeilenanzahl steht unter der Tabelle.'}
               </SubSection>
             </div>
           </AccordionItem>
@@ -409,8 +408,8 @@ export default function HelpModal({ onClose, language = 'en' }: Props) {
               </SubSection>
               <SubSection icon={<SlidersHorizontal size={12} />} label={isEn ? 'Display' : 'Anzeige'}>
                 {isEn
-                  ? 'Theme, language, date format, table and tree font size, rows per page, group-by-path, description below name, object/type icons, and several caching options (auto-refresh objects, cache reuse, cache TTL, fetch values for visible rows only).'
-                  : 'Design, Sprache, Datumsformat, Schriftgröße für Tabelle und Baum, Zeilen pro Seite, Nach-Pfad-gruppieren, Beschreibung unter dem Namen, Objekt-/Typ-Icons sowie mehrere Caching-Optionen (Objekte automatisch aktualisieren, Cache-Wiederverwendung, Cache-Gültigkeit, Werte nur für sichtbare Zeilen laden).'}
+                  ? 'Theme, language, date format, table and tree font size, value fetch limit, group-by-path, description below name, object/type icons, and several caching options (auto-refresh objects, cache reuse, cache TTL, fetch values for visible rows only).'
+                  : 'Design, Sprache, Datumsformat, Schriftgröße für Tabelle und Baum, Wert-Abruf-Limit, Nach-Pfad-gruppieren, Beschreibung unter dem Namen, Objekt-/Typ-Icons sowie mehrere Caching-Optionen (Objekte automatisch aktualisieren, Cache-Wiederverwendung, Cache-Gültigkeit, Werte nur für sichtbare Zeilen laden).'}
               </SubSection>
               <SubSection icon={<Columns2 size={12} />} label={isEn ? 'Columns & Filters' : 'Spalten & Filter'}>
                 {isEn
@@ -447,8 +446,8 @@ export default function HelpModal({ onClose, language = 'en' }: Props) {
               </SubSection>
               <SubSection icon={<CheckSquare size={12} />} label={isEn ? 'Independent settings per panel' : 'Unabhängige Einstellungen pro Panel'}>
                 {isEn
-                  ? 'Each panel has its own search pattern, page, column filters, tree scope, visible columns, and flat/grouped view. Settings are persisted independently in localStorage. In dual-pane mode, both panels default to a reduced column set (ID, Room, Function, Type, Role, Value, Unit) to save horizontal space.'
-                  : 'Jedes Panel hat eigenes Suchmuster, Seite, Spaltenfilter, Baumbereich, sichtbare Spalten und Flat/Gruppiert-Ansicht. Einstellungen werden unabhängig in localStorage gespeichert. Im Zwei-Panel-Modus starten beide Panels mit einem reduzierten Spaltensatz (ID, Raum, Funktion, Typ, Rolle, Wert, Einheit).'}
+                  ? 'Each panel has its own search pattern, column filters, tree scope, visible columns, and flat/grouped view. Settings are persisted independently in localStorage. In dual-pane mode, both panels default to a reduced column set (ID, Room, Function, Type, Role, Value, Unit) to save horizontal space.'
+                  : 'Jedes Panel hat eigenes Suchmuster, Spaltenfilter, Baumbereich, sichtbare Spalten und Flat/Gruppiert-Ansicht. Einstellungen werden unabhängig in localStorage gespeichert. Im Zwei-Panel-Modus starten beide Panels mit einem reduzierten Spaltensatz (ID, Raum, Funktion, Typ, Rolle, Wert, Einheit).'}
               </SubSection>
               <SubSection icon={<ArrowLeftRight size={12} />} label={isEn ? 'Cross-panel operations' : 'Panel-übergreifende Operationen'}>
                 {isEn
