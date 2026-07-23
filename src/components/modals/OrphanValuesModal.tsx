@@ -1,7 +1,5 @@
 import { useEffect, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { X, Unlink, Loader2, AlertTriangle, Trash2, Copy, Search, Download } from 'lucide-react';
-import { useEscapeKey } from '../../hooks/useEscapeKey';
 import {
   getOrphanValueRows,
   deleteOrphanValueRows,
@@ -13,6 +11,7 @@ import { copyToClipboard } from '../../utils/clipboard';
 import { useToast } from '../../context/ToastContext';
 import { useAppSettingsContext } from '../../context/UIContext';
 import { useDbBackup } from '../../hooks/useDbBackup';
+import Modal from '../ui/Modal';
 
 interface Props {
   onClose: () => void;
@@ -23,7 +22,6 @@ interface Props {
 // row in `datapoints` — they are unreachable through the adapter (which always
 // joins via datapoints) and just take up space.
 export default function OrphanValuesModal({ onClose, language }: Props) {
-  useEscapeKey(onClose);
   const isEn = language === 'en';
   const showToast = useToast();
 
@@ -147,20 +145,20 @@ export default function OrphanValuesModal({ onClose, language }: Props) {
   const thClass = 'px-2 py-2 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 whitespace-nowrap';
   const tdClass = 'px-2 py-1.5 text-xs text-gray-700 dark:text-gray-300 whitespace-nowrap';
 
-  return createPortal(
-    <div
-      className="fixed inset-0 z-[60] flex items-center justify-center animate-backdrop-in bg-black/60 backdrop-blur-sm p-4"
-      onClick={pending ? undefined : onClose}
+  return (
+    <Modal
+      onClose={onClose}
+      panelClassName="w-full max-w-3xl flex flex-col max-h-[85vh]"
+      layer="nested"
+      closeOnBackdrop={!pending}
+      closeOnEscape={!pending}
+      titleId="orphan-values-title"
     >
-      <div
-        className="w-full max-w-3xl bg-white dark:bg-gray-900 animate-modal-in rounded-xl shadow-2xl border border-gray-200 dark:border-gray-700 flex flex-col max-h-[85vh]"
-        onClick={(e) => e.stopPropagation()}
-      >
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200 dark:border-gray-700 shrink-0">
           <div className="flex items-center gap-2 flex-wrap">
             <Unlink size={15} className="text-red-500" />
-            <h2 className="text-sm font-semibold text-gray-800 dark:text-gray-100">
+            <h2 id="orphan-values-title" className="text-sm font-semibold text-gray-800 dark:text-gray-100">
               {isEn ? 'Orphan value rows' : 'Verwaiste Wert-Zeilen'}
             </h2>
             {rows && (
@@ -400,9 +398,7 @@ export default function OrphanValuesModal({ onClose, language }: Props) {
             </div>
           </div>
         )}
-      </div>
-    </div>,
-    document.body
+    </Modal>
   );
 }
 

@@ -1,11 +1,10 @@
 import React, { useMemo, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { X, FolderX, Search, Filter, Folder, Cpu, Layers } from 'lucide-react';
-import { useEscapeKey } from '../../hooks/useEscapeKey';
 import type { IoBrokerObject } from '../../types/iobroker';
 import { ColoredId } from '../../utils/coloredId';
 import { useCreateDatapoint } from '../../hooks/useObjectMutations';
 import { useToast } from '../../context/ToastContext';
+import Modal from '../ui/Modal';
 
 type ObjType = 'folder' | 'device' | 'channel';
 
@@ -17,7 +16,6 @@ interface Props {
 }
 
 export default function VirtualFoldersModal({ onClose, language, allObjects, onSetFilter }: Props) {
-  useEscapeKey(onClose);
   const isEn = language === 'en';
   const [filter, setFilter] = useState('alias.0.');
   const [creating, setCreating] = useState<string | null>(null);
@@ -61,14 +59,17 @@ export default function VirtualFoldersModal({ onClose, language, allObjects, onS
     { type: 'channel', icon: <Layers size={11} />, labelEn: 'channel', labelDe: 'Kanal',   color: 'hover:text-indigo-500 dark:hover:text-indigo-400' },
   ];
 
-  return createPortal(
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
-      <div className="bg-white dark:bg-gray-900 rounded-xl shadow-2xl border border-gray-200 dark:border-gray-700 flex flex-col w-full max-w-2xl max-h-[80vh]">
+  return (
+    <Modal
+      onClose={onClose}
+      panelClassName="flex flex-col w-full max-w-2xl max-h-[80vh]"
+      titleId="virtual-folders-title"
+    >
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200 dark:border-gray-700 shrink-0">
           <div className="flex items-center gap-2">
             <FolderX size={18} className="text-yellow-500" />
-            <h2 className="text-base font-semibold text-gray-800 dark:text-gray-100">
+            <h2 id="virtual-folders-title" className="text-base font-semibold text-gray-800 dark:text-gray-100">
               {isEn ? 'Virtual Folders' : 'Virtuelle Ordner'}
             </h2>
             <span className="text-xs px-2 py-0.5 rounded-full bg-yellow-500/15 text-yellow-600 dark:text-yellow-400 font-medium">
@@ -158,8 +159,6 @@ export default function VirtualFoldersModal({ onClose, language, allObjects, onS
             </table>
           )}
         </div>
-      </div>
-    </div>,
-    document.body
+    </Modal>
   );
 }
