@@ -1,9 +1,8 @@
 import { useState, useRef, useEffect } from 'react';
-import { useEscapeKey } from '../../hooks/useEscapeKey';
-import { createPortal } from 'react-dom';
 import { X, Check } from 'lucide-react';
 import { useCreateDatapoint, useAllRoles } from '../../hooks/useStates';
 import { isValidIoBrokerId } from '../../utils/validation';
+import Modal from '../ui/Modal';
 
 const STATE_TYPES = ['number', 'string', 'boolean', 'mixed'] as const;
 const OBJECT_TYPES = ['state', 'folder', 'device', 'channel'] as const;
@@ -58,7 +57,6 @@ export default function NewDatapointModal({ onClose, existingIds, initialId = ''
     idRef.current?.focus();
   }, []);
 
-  useEscapeKey(onClose);
 
   const filteredRoles = role.trim()
     ? roles.filter((r) => r.toLowerCase().includes(role.toLowerCase()))
@@ -111,18 +109,15 @@ export default function NewDatapointModal({ onClose, existingIds, initialId = ''
     );
   }
 
-  return createPortal(
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center animate-backdrop-in bg-black/60 backdrop-blur-sm p-4"
-      onClick={onClose}
+  return (
+    <Modal
+      onClose={onClose}
+      panelClassName="w-full max-w-md"
+      titleId="new-datapoint-title"
     >
-      <div
-        className="w-full max-w-md bg-white dark:bg-gray-900 animate-modal-in rounded-xl shadow-2xl border border-gray-200 dark:border-gray-700"
-        onClick={(e) => e.stopPropagation()}
-      >
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200 dark:border-gray-700">
-          <h2 className="text-sm font-semibold text-gray-800 dark:text-gray-100">{isEn ? 'New datapoint' : 'Neuer Datenpunkt'}</h2>
+          <h2 id="new-datapoint-title" className="text-sm font-semibold text-gray-800 dark:text-gray-100">{isEn ? 'New datapoint' : 'Neuer Datenpunkt'}</h2>
           <button onClick={onClose} className="p-1 rounded text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700">
             <X size={16} />
           </button>
@@ -385,8 +380,6 @@ export default function NewDatapointModal({ onClose, existingIds, initialId = ''
             </button>
           </div>
         </form>
-      </div>
-    </div>,
-    document.body
+    </Modal>
   );
 }
