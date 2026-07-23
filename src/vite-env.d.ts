@@ -10,4 +10,10 @@ interface RuntimeConfig {
 
 declare interface Window {
   __CONFIG__: RuntimeConfig;
+  /** Diagnostics handle for scripts/freeze-probe.js. */
+  __OE_DEBUG__?: {
+    queryClient: unknown;
+    realtimeStats: Record<string, number>;
+    commitStats: Record<string, number>;
+  };
 }

@@ -29,7 +29,9 @@ export default function HistoryModal({ stateId, unit, onClose, objects, language
   const [extraSeries, setExtraSeries] = useState<ExtraSeries[]>(initialExtraSeries ?? []);
   const [addInput, setAddInput] = useState('');
   const [suggestionIdx, setSuggestionIdx] = useState(-1);
-  const [inputFocused, setInputFocused] = useState(false);
+  // Opened by an explicit user action only — the modal focus trap autofocuses this
+  // input on mount, so reacting to `focus` would pop the list open on every open.
+  const [suggestOpen, setSuggestOpen] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
 
@@ -55,6 +57,7 @@ export default function HistoryModal({ stateId, unit, onClose, objects, language
     setExtraSeries(prev => [...prev, { id, label: name, unit: u }]);
     setAddInput('');
     setSuggestionIdx(-1);
+    setSuggestOpen(false);
     setTimeout(() => inputRef.current?.focus(), 0);
   }
 
@@ -71,6 +74,7 @@ export default function HistoryModal({ stateId, unit, onClose, objects, language
   function handleKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
     if (e.key === 'ArrowDown') {
       e.preventDefault();
+      setSuggestOpen(true);
       setSuggestionIdx(i => Math.min(i + 1, suggestions.length - 1));
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
@@ -84,7 +88,7 @@ export default function HistoryModal({ stateId, unit, onClose, objects, language
     }
   }
 
-  const showSuggestions = inputFocused && suggestions.length > 0;
+  const showSuggestions = suggestOpen && suggestions.length > 0;
 
   // Preview: name of the typed ID (if found in objects and no suggestions shown)
   const previewName = !showSuggestions && addInput.trim() && objects?.[addInput.trim()]
@@ -135,10 +139,10 @@ export default function HistoryModal({ stateId, unit, onClose, objects, language
                   ref={inputRef}
                   type="text"
                   value={addInput}
-                  onChange={(e) => setAddInput(e.target.value)}
+                  onChange={(e) => { setAddInput(e.target.value); setSuggestOpen(true); }}
                   onKeyDown={handleKeyDown}
-                  onFocus={() => setInputFocused(true)}
-                  onBlur={() => setTimeout(() => setInputFocused(false), 100)}
+                  onClick={() => setSuggestOpen(true)}
+                  onBlur={() => setTimeout(() => setSuggestOpen(false), 100)}
                   placeholder={isEn ? 'Add datapoint ID…' : 'Datenpunkt-ID hinzufügen…'}
                   className="text-xs rounded px-2 py-1 w-80 border bg-gray-50 dark:bg-gray-800 text-gray-700 dark:text-gray-200 border-gray-300 dark:border-gray-600 focus:outline-none focus:border-blue-400 placeholder-gray-400 dark:placeholder-gray-500"
                 />

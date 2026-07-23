@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { IoBrokerState } from '../types/iobroker';
 import { getBaseUrl } from '../api/iobroker';
-import { queryKeys } from './queryKeys';
+import { createRealtimePatcher } from './realtimePatch';
 import { derivePatterns } from '../utils/idPatterns';
 
 const POLLING_TIMEOUT_MS = 30_000;
@@ -54,6 +54,9 @@ export function useLongPolling(visibleIds: string[]): LongPollingStatus {
     }
 
     terminateRef.current = false;
+
+    // Buffered, same as the socket.io transport — see realtimePatch.ts.
+    const patcher = createRealtimePatcher(queryClient);
 
     function newSid() {
       sidRef.current = `${Date.now()}_${Math.round(Math.random() * 10_000)}`;
@@ -134,19 +137,7 @@ export function useLongPolling(visibleIds: string[]): LongPollingStatus {
 
     function applyEvent(data: LongPollingEvent) {
       if ('disconnect' in data) return;
-
-      if ('state' in data && data.id) {
-        // Update all active batch queries that contain this ID
-        queryClient.setQueriesData<Record<string, IoBrokerState>>(
-          { queryKey: queryKeys.states.valuesRoot },
-          (old) => {
-            if (!old || !(data.id in old)) return old;
-            return { ...old, [data.id]: data.state };
-          }
-        );
-        // Also update detail query if open in edit modal
-        queryClient.setQueryData<IoBrokerState>(queryKeys.states.detail(data.id), data.state);
-      }
+      if ('state' in data && data.id) patcher.applyStateChange(data.id, data.state);
     }
 
     async function poll(isStart: boolean): Promise<'continue' | 'reconnect' | 'stop'> {
@@ -264,6 +255,7 @@ export function useLongPolling(visibleIds: string[]): LongPollingStatus {
 
     return () => {
       terminateRef.current = true;
+      patcher.dispose();
       abortRef.current?.abort();
       if (reconnectRef.current) {
         clearTimeout(reconnectRef.current);

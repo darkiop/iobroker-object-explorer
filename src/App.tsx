@@ -1,4 +1,4 @@
-import { useMemo, useEffect, useCallback, useRef, lazy, Suspense, useState } from 'react';
+import { useMemo, useEffect, useCallback, useRef, lazy, Suspense, useState, Profiler } from 'react';
 import { createPortal } from 'react-dom';
 import { ErrorBoundary } from 'react-error-boundary';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -25,6 +25,7 @@ import { matchesTreeSearchStandalone } from './hooks/useTreeState';
 import { useApiConnectivity } from './hooks/useApiConnectivity';
 import { useLongPolling } from './hooks/useLongPolling';
 import { useSocketIO } from './hooks/useSocketIO';
+import { realtimeStats } from './hooks/realtimePatch';
 import { pausedObjectsRefetch, pausedStatesRefetch, pausedRealtimeEnabled, pausedLongPollEnabled } from './utils/commPause';
 import { hasHistory, hasSmartName, hasCustomEnabled, setIncludeNamespaces } from './api/iobroker';
 import { useQueryClient } from '@tanstack/react-query';
@@ -1057,12 +1058,33 @@ function AppErrorFallback({ error, resetErrorBoundary }: { error: unknown; reset
   );
 }
 
+/**
+ * React commit accounting for `scripts/freeze-probe.js` — tells a slow React
+ * render apart from time burnt outside React (chart libs, layout thrashing,
+ * socket payload parsing). `<Profiler>` is a no-op passthrough in the production
+ * React build, so this only costs anything during development.
+ */
+const commitStats = { commits: 0, totalMs: 0, maxMs: 0 };
+
+function recordCommit(_id: string, _phase: unknown, actualDuration: number) {
+  commitStats.commits++;
+  commitStats.totalMs += actualDuration;
+  if (actualDuration > commitStats.maxMs) commitStats.maxMs = actualDuration;
+}
+
 export default function App() {
   const queryClientRef = useRef<QueryClient | null>(null);
   if (!queryClientRef.current) {
     queryClientRef.current = new QueryClient({
       defaultOptions: { queries: { retry: 1, staleTime: 10_000 } },
     });
+    // Diagnostics handle for the console probe (scripts/freeze-probe.js).
+    // Read-only references and counters, no behaviour attached.
+    window.__OE_DEBUG__ = {
+      queryClient: queryClientRef.current,
+      realtimeStats,
+      commitStats,
+    };
   }
   return (
     <ErrorBoundary FallbackComponent={AppErrorFallback} onReset={() => window.location.reload()}>
@@ -1073,7 +1095,9 @@ export default function App() {
               <UIContextProvider>
                 <FilterContextProvider>
                   <SelectionContextProvider>
-                    <AppContent />
+                    <Profiler id="app" onRender={recordCommit}>
+                      <AppContent />
+                    </Profiler>
                     <ToastContainer />
                     <PwaManager />
                   </SelectionContextProvider>

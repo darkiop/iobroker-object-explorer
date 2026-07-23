@@ -43,7 +43,7 @@ SearchBar (pattern)
 ### Module Layers
 - **`src/types/iobroker.ts`** — `IoBrokerState`, `IoBrokerObject`, `IoBrokerObjectCommon`, `HistoryEntry`, `TreeNode`
 - **`src/api/iobroker.ts`** — REST client, global object cache, history via POST `/api/v1/command/sendTo` (sql.0), alias reverse map, enum helpers
-- **`src/hooks/`** — `useObjectQueries` (queries), `useObjectMutations` (object CRUD), `useEnumMutations` (room/function membership), `useStates` (re-export barrel for all three), `queryKeys` (key factory), `useStateListView` (sort/filter/group), `useStateListModals`, `useTreeState`, `useBatchEdit`, `useColumnResize`, `useApiConnectivity`, `useLongPolling`, `useSocketIO`
+- **`src/hooks/`** — `useObjectQueries` (queries), `useObjectMutations` (object CRUD), `useEnumMutations` (room/function membership), `useStates` (re-export barrel for all three), `queryKeys` (key factory), `useStateListView` (sort/filter/group), `useStateListModals`, `useTreeState`, `useBatchEdit`, `useColumnResize`, `useApiConnectivity`, `useLongPolling`, `useSocketIO`, `realtimePatch` (shared cache patching for both transports)
 - **`src/context/`** — `ThemeContext`, `UIContext` (settings + scripts), `FilterContext` (pattern, filters, saved filters, history), `PanelContext` (per-pane state in dual-pane mode), `SelectionContext`, `ToastContext`
 - **`src/components/`** — `statelist/`, `modals/`, `tabs/`, `cells/`, `history/`, `ui/`
 - **`src/utils/`** — pure helpers: `format`, `i18n`, `clipboard`, `coloredId`, `filterObjectIds`, `idPatterns`, `aliasFormula`, `commPause`, `roleColor`, `typeColor`, `enumColor`, `validation`
@@ -52,6 +52,9 @@ SearchBar (pattern)
 - **`useSocketIO.ts`** — default. `socket.io-client@2` (adapter runs a v2.x server — v3/v4 incompatible), port `8084`. Diff-based resubscribe on filter change; live-patches React Query caches on push, no polling roundtrip. Falls back to long polling on `connect_error`.
 - **`useLongPolling.ts`** — fallback. Polls REST `/states/subscribe` per namespace pattern (`derivePatterns()`).
 - Both return `{ supported: boolean | null, connected: boolean }`; selection logic in `App.tsx`, status in `HostConnectedButton`.
+- **`realtimePatch.ts`** — both transports push through `createRealtimePatcher()`, which buffers events and flushes every `FLUSH_INTERVAL_MS` (100 ms), so a burst costs one record copy + one React render instead of one per event. It also refuses to write `states.detail` / `objects.detail` entries for ids nobody has mounted — writing those unconditionally grew the query cache by one Query per changed datapoint, which made the next `setQueriesData` scan more expensive and froze the UI after a few minutes. Call `dispose()` on unsubscribe.
+- Query keys for `states.values` carry `[count, digestIds(ids)]`, never the raw id array — React Query re-`JSON.stringify`s every key on each render, and the raw array reached >1 MB per render on large installs.
+- `scripts/freeze-probe.js` + `window.__OE_DEBUG__.queryClient` are the diagnostics for this class of bug: paste the probe into the console, watch `statesDetail`, `cacheEventsPerSec`, `valuesKeyKB` and `blockedMs`.
 - ⚠️ **No auth support** — trusted networks only.
 
 ### Proxy & Docker
