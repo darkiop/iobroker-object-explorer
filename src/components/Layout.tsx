@@ -9,6 +9,7 @@ import { useUIContext } from '../context/UIContext';
 import { useFilterContext } from '../context/FilterContext';
 import { useInstallPrompt } from '../hooks/useInstallPrompt';
 import { formatTooltipTime } from './history/HistoryChartUtils';
+import Modal from './ui/Modal';
 
 const LS_HOST_KEY = 'ioBrokerHost';
 const isMac = typeof navigator !== 'undefined' && /mac/i.test(navigator.platform);
@@ -441,13 +442,16 @@ export default function Layout({ sidebar, children, apiConnected = true, realtim
     {paused && (
       <div className="pointer-events-none fixed inset-0 z-[9998] ring-4 ring-inset ring-amber-500/70 dark:ring-amber-400/60" aria-hidden="true" />
     )}
-    {confirmScriptRefresh && createPortal(
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm" onClick={onCancelScriptRefresh}>
-        <div className="bg-white dark:bg-gray-900 rounded-xl shadow-2xl border border-gray-200 dark:border-gray-700 w-full max-w-sm mx-4 p-6 flex flex-col gap-4" onClick={(e) => e.stopPropagation()}>
+    {confirmScriptRefresh && (
+      <Modal
+        onClose={onCancelScriptRefresh}
+        panelClassName="w-full max-w-sm p-6 flex flex-col gap-4"
+        titleId="script-refresh-title"
+      >
           <div className="flex items-start gap-3">
             <Info size={18} className="text-blue-500 shrink-0 mt-0.5" />
             <div>
-              <p className="text-sm font-semibold text-gray-800 dark:text-gray-100 mb-1">
+              <p id="script-refresh-title" className="text-sm font-semibold text-gray-800 dark:text-gray-100 mb-1">
                 {language === 'en' ? 'Refresh script index?' : 'Skript-Index aktualisieren?'}
               </p>
               {scriptLastUpdated && (
@@ -476,9 +480,7 @@ export default function Layout({ sidebar, children, apiConnected = true, realtim
               {language === 'en' ? 'Continue' : 'Fortfahren'}
             </button>
           </div>
-        </div>
-      </div>,
-      document.body
+      </Modal>
     )}
     {(browserOffline || !apiConnected) && createPortal(
       <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 backdrop-blur-sm">
