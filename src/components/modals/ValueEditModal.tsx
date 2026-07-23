@@ -1,6 +1,4 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useEscapeKey } from '../../hooks/useEscapeKey';
-import { createPortal } from 'react-dom';
 import DOMPurify from 'dompurify';
 import { Check, X } from 'lucide-react';
 import type { IoBrokerObject, IoBrokerState } from '../../types/iobroker';
@@ -9,6 +7,7 @@ import { ColoredId } from '../../utils/coloredId';
 import { getTypeColor } from '../../utils/typeColor';
 import { getRoleColor } from '../../utils/roleColor';
 import { validateNumberRange } from '../../utils/validation';
+import Modal from '../ui/Modal';
 
 interface ValueEditModalProps {
   id: string;
@@ -163,7 +162,6 @@ export default function ValueEditModal({ id, state, obj, onClose, language = 'en
     setError('');
   }, [id, state?.val, state?.ack]);
 
-  useEscapeKey(onClose);
 
   const jsonText = useMemo(() => getJsonText(state?.val), [state?.val]);
   const jsonTokens = useMemo(() => (jsonText ? tokenizeJson(jsonText) : []), [jsonText]);
@@ -200,15 +198,15 @@ export default function ValueEditModal({ id, state, obj, onClose, language = 'en
     );
   }
 
-  return createPortal(
-    <div className="fixed inset-0 z-50 flex items-center justify-center animate-backdrop-in bg-black/60 backdrop-blur-sm p-4" onClick={onClose}>
-      <div
-        className="w-full max-w-4xl animate-modal-in rounded-2xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 shadow-2xl"
-        onClick={(e) => e.stopPropagation()}
-      >
+  return (
+    <Modal
+      onClose={onClose}
+      panelClassName="w-full max-w-4xl rounded-2xl"
+      titleId="value-edit-title"
+    >
         <div className="px-5 py-3 border-b border-gray-200 dark:border-gray-700 grid grid-cols-[1fr_auto_1fr] items-center gap-2">
           <div className="min-w-0">
-            <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100">{isEn ? 'Edit value' : 'Wert ändern'}</h3>
+            <h3 id="value-edit-title" className="text-sm font-semibold text-gray-900 dark:text-gray-100">{isEn ? 'Edit value' : 'Wert ändern'}</h3>
             <ColoredId id={id} className="text-xs font-mono" />
             <p className="text-[11px] text-gray-500 dark:text-gray-400">
               {isEn ? 'Type' : 'Typ'}: <span className={`font-mono font-semibold ${getTypeColor(valType || '')}`}>{valType || '—'}</span>
@@ -396,8 +394,6 @@ export default function ValueEditModal({ id, state, obj, onClose, language = 'en
             {isEn ? 'Save' : 'Speichern'}
           </button>
         </div>
-      </div>
-    </div>,
-    document.body
+    </Modal>
   );
 }
