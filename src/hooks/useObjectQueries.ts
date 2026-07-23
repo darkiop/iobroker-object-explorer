@@ -63,9 +63,11 @@ export function useAllObjects(refetchInterval?: number | false) {
 
 export function useStateValues(ids: string[], refetchInterval: number | false = 30_000) {
   const pageVisible = usePageVisible();
-  const sortedIds = [...ids].sort();
+  // Sorting + digesting is O(n log n) over up to tens of thousands of ids —
+  // keep it off the render path, `ids` is already a memoized array upstream.
+  const queryKey = useMemo(() => queryKeys.states.values([...ids].sort()), [ids]);
   return useQuery({
-    queryKey: queryKeys.states.values(sortedIds),
+    queryKey,
     queryFn: () => getStatesBatch(ids),
     enabled: ids.length > 0 && pageVisible,
     refetchInterval: refetchInterval === false ? false : refetchInterval,

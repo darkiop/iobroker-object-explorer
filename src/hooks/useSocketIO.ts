@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import io, { type Socket } from 'socket.io-client';
 import type { IoBrokerState, IoBrokerObject } from '../types/iobroker';
-import { queryKeys } from './queryKeys';
+import { createRealtimePatcher } from './realtimePatch';
 import { derivePatterns } from '../utils/idPatterns';
 
 /**
@@ -60,62 +60,6 @@ export function getSocketUrl(hostOverride?: string): string {
   return `${window.location.protocol}//${window.location.hostname}:8084`;
 }
 
-type StateChangeHandler = (id: string, state: IoBrokerState | null) => void;
-
-/**
- * Mirrors useLongPolling's applyEvent: pushes pushed state changes into
- * every active `states.values` batch query plus the detail query (if open).
- */
-function makeApplyEvent(queryClient: ReturnType<typeof useQueryClient>): StateChangeHandler {
-  return (id, state) => {
-    if (!state) return;
-    queryClient.setQueriesData<Record<string, IoBrokerState>>(
-      { queryKey: queryKeys.states.valuesRoot },
-      (old) => {
-        if (!old || !(id in old)) return old;
-        return { ...old, [id]: state };
-      }
-    );
-    queryClient.setQueryData<IoBrokerState>(queryKeys.states.detail(id), state);
-  };
-}
-
-type ObjectChangeHandler = (id: string, obj: IoBrokerObject | null) => void;
-
-const OBJECTS_BOOTSTRAP_KEY = ['objects', 'bootstrap'] as const;
-
-/**
- * Live-patches the object caches on `objectChange` events — keeps the table/tree
- * in sync when datapoints are created, deleted, or their `common` (name, role,
- * unit, min/max, alias target, ...) changes, without waiting for a manual/periodic
- * objects refresh. Patches `objects.all` (full set), `objects.bootstrap` (state-only
- * fast set used for client-side filtering) and the single-object detail query.
- * `obj === null` means the object was deleted.
- */
-function makeApplyObjectChange(queryClient: ReturnType<typeof useQueryClient>): ObjectChangeHandler {
-  const patchSet = (old: Record<string, IoBrokerObject> | undefined, id: string, obj: IoBrokerObject | null) => {
-    if (!old) return old;
-    if (obj) {
-      if (old[id] === obj) return old;
-      return { ...old, [id]: obj };
-    }
-    if (!(id in old)) return old;
-    const next = { ...old };
-    delete next[id];
-    return next;
-  };
-
-  return (id, obj) => {
-    queryClient.setQueryData<Record<string, IoBrokerObject>>(queryKeys.objects.all, (old) => patchSet(old, id, obj));
-    queryClient.setQueryData<Record<string, IoBrokerObject>>(OBJECTS_BOOTSTRAP_KEY, (old) => patchSet(old, id, obj));
-    if (obj) {
-      queryClient.setQueryData<IoBrokerObject>(queryKeys.objects.detail(id), obj);
-    } else {
-      queryClient.removeQueries({ queryKey: queryKeys.objects.detail(id) });
-    }
-  };
-}
-
 export function useSocketIO(visibleIds: string[], enabled: boolean, hostOverride?: string): SocketIOStatus {
   const queryClient = useQueryClient();
   const [status, setStatus] = useState<SocketIOStatus>({ supported: null, connected: false });
@@ -149,8 +93,9 @@ export function useSocketIO(visibleIds: string[], enabled: boolean, hostOverride
       return;
     }
 
-    const applyEvent = makeApplyEvent(queryClient);
-    const applyObjectChange = makeApplyObjectChange(queryClient);
+    // Buffered — a push burst costs one cache write per flush window, not one
+    // per event. Disposed in the cleanup below.
+    const patcher = createRealtimePatcher(queryClient);
     let cancelled = false;
 
     const socket = io(getSocketUrl(hostOverride), {
@@ -225,17 +170,18 @@ export function useSocketIO(visibleIds: string[], enabled: boolean, hostOverride
     // ioBroker socket.io protocol: on('stateChange', (id, state))
     socket.on('stateChange', (id: string, state: IoBrokerState | null) => {
       if (cancelled) return;
-      applyEvent(id, state);
+      patcher.applyStateChange(id, state);
     });
 
     // ioBroker socket.io protocol: on('objectChange', (id, obj)) — obj === null means deleted
     socket.on('objectChange', (id: string, obj: IoBrokerObject | null) => {
       if (cancelled) return;
-      applyObjectChange(id, obj);
+      patcher.applyObjectChange(id, obj);
     });
 
     return () => {
       cancelled = true;
+      patcher.dispose();
       unsubscribeAll();
       socket.removeAllListeners();
       socket.disconnect();
