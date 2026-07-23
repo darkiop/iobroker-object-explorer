@@ -143,30 +143,41 @@ export function useColumnResize({
     const ICON_COLS: SortKey[] = ['checkbox', 'write', 'history', 'custom', 'smart', 'alias', 'scripts'];
     const show = (k: SortKey) => visibleCols.includes(k);
     const scalable = visibleCols.filter((k) => !ICON_COLS.includes(k));
-    const iconWidth = ICON_COLS.filter((k) => show(k)).reduce((s, k) => s + colWidths[k], 0);
-    const available = containerWidth - iconWidth - DEL_COL_WIDTH;
     const next = { ...colWidths };
+    // Icon columns are reset to their defaults below — budget with the widths that
+    // actually get rendered, otherwise the fit is off by the difference.
+    for (const k of ICON_COLS) next[k] = effectiveDefaults[k];
+    const iconWidth = ICON_COLS.filter((k) => show(k)).reduce((s, k) => s + next[k], 0);
+    const available = containerWidth - iconWidth - DEL_COL_WIDTH;
 
-    const capped = new Set<SortKey>();
+    const minOf = (k: SortKey) => effectiveMinRef.current[k] ?? minColWidth(k);
+
+    // Pin columns that would hit their max or min, then rescale the rest until stable.
+    const pinned = new Set<SortKey>();
     let remaining = available;
     let prevSize = -1;
-    while (capped.size !== prevSize) {
-      prevSize = capped.size;
-      const free = scalable.filter((k) => !capped.has(k));
+    while (pinned.size !== prevSize) {
+      prevSize = pinned.size;
+      const free = scalable.filter((k) => !pinned.has(k));
       const freeTotal = free.reduce((sum, k) => sum + colWidths[k], 0);
       if (freeTotal === 0) break;
       const scale = remaining / freeTotal;
       for (const k of free) {
         const max = effectiveMax[k] ?? Infinity;
-        if (max !== Infinity && colWidths[k] * scale >= max) {
+        const min = minOf(k);
+        const target = colWidths[k] * scale;
+        if (max !== Infinity && target >= max) {
           next[k] = max;
-          capped.add(k);
+          pinned.add(k);
+        } else if (target < min) {
+          next[k] = min;
+          pinned.add(k);
         }
       }
-      remaining = available - scalable.filter((k) => capped.has(k)).reduce((sum, k) => sum + next[k], 0);
+      remaining = available - scalable.filter((k) => pinned.has(k)).reduce((sum, k) => sum + next[k], 0);
     }
 
-    const free = scalable.filter((k) => !capped.has(k));
+    const free = scalable.filter((k) => !pinned.has(k));
     if (free.length > 0) {
       const freeTotal = free.reduce((sum, k) => sum + colWidths[k], 0);
       const scale = freeTotal > 0 ? remaining / freeTotal : 0;
@@ -174,18 +185,17 @@ export function useColumnResize({
       for (let i = 0; i < free.length; i++) {
         const k = free[i];
         if (i === free.length - 1) {
-          next[k] = Math.max(effectiveMinRef.current[k] ?? minColWidth(k), remaining - allocated);
+          // Last column absorbs the rounding remainder; mins are already pinned above,
+          // so this stays >= min without a clamp that would overshoot the container.
+          next[k] = Math.max(minOf(k), remaining - allocated);
         } else {
-          const w = Math.max(effectiveMinRef.current[k] ?? minColWidth(k), Math.floor(colWidths[k] * scale));
+          const w = Math.max(minOf(k), Math.floor(colWidths[k] * scale));
           next[k] = w;
           allocated += w;
         }
       }
     }
 
-    for (const k of ICON_COLS) {
-      next[k] = effectiveDefaults[k];
-    }
     setColWidths(next);
     localStorage.setItem(LS_WIDTHS_KEY, JSON.stringify(next));
   }

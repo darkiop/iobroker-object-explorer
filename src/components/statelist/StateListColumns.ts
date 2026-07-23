@@ -62,6 +62,6 @@ export const BUILTIN_MIN_WIDTHS: Partial<Record<SortKey, number>> = {
 };
 
 export const BUILTIN_MAX_WIDTHS: Partial<Record<SortKey, number>> = {
-  id: 600, name: 400, room: 200, function: 200, type: 100, role: 220,
-  value: 180, unit: 120, ack: 150, ts: 180, relevanz: 200,
+  id: 1400, name: 900, room: 400, function: 400, type: 200, role: 450,
+  value: 700, unit: 200, ack: 200, ts: 260, relevanz: 200,
 };
