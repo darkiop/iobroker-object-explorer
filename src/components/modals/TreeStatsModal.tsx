@@ -1,11 +1,10 @@
 import { useMemo, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { X, BarChart2, ChevronUp, ChevronDown, Trash2, AlertTriangle, RotateCcw, Info } from 'lucide-react';
-import { useEscapeKey } from '../../hooks/useEscapeKey';
 import { useDeleteSubtree } from '../../hooks/useStates';
 import { getScriptUsedIds, clearScriptUsedIdsCache } from '../../api/iobroker';
 import { ColoredId } from '../../utils/coloredId';
 import type { IoBrokerObject } from '../../types/iobroker';
+import Modal from '../ui/Modal';
 
 interface Props {
   onClose: () => void;
@@ -36,7 +35,6 @@ interface NsStats {
 }
 
 export default function TreeStatsModal({ onClose, allObjects, historyIds, smartIds, language, onSelectNamespace, scriptUsedIds: scriptUsedIdsProp, scriptsFetching: scriptsFetchingProp = false, includeScripts: _includeScriptsProp, onIncludeScriptsChange, onScriptUsedIdsChange, onRequestRefreshScripts }: Props) {
-  useEscapeKey(onClose);
   const isEn = language === 'en';
 
   const [sortKey, setSortKey] = useState<SortKey>('total');
@@ -136,20 +134,19 @@ export default function TreeStatsModal({ onClose, allObjects, historyIds, smartI
   const tdClass = 'px-2 py-1.5 text-xs text-gray-700 dark:text-gray-300';
   const tdRClass = 'px-2 py-1.5 text-xs text-left tabular-nums text-gray-700 dark:text-gray-300';
 
-  return createPortal(
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center animate-backdrop-in bg-black/60 backdrop-blur-sm p-4"
-      onClick={pendingDelete ? undefined : onClose}
+  return (
+    <Modal
+      onClose={onClose}
+      panelClassName="w-full max-w-4xl flex flex-col max-h-[80vh]"
+      closeOnBackdrop={!pendingDelete}
+      closeOnEscape={!pendingDelete}
+      titleId="tree-stats-title"
     >
-      <div
-        className="w-full max-w-4xl bg-white dark:bg-gray-900 animate-modal-in rounded-xl shadow-2xl border border-gray-200 dark:border-gray-700 flex flex-col max-h-[80vh]"
-        onClick={(e) => e.stopPropagation()}
-      >
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200 dark:border-gray-700 shrink-0">
           <div className="flex items-center gap-2">
             <BarChart2 size={15} className="text-blue-500" />
-            <h2 className="text-sm font-semibold text-gray-800 dark:text-gray-100">
+            <h2 id="tree-stats-title" className="text-sm font-semibold text-gray-800 dark:text-gray-100">
               {isEn ? 'Object Tree Statistics' : 'Objektbaum-Statistik'}
             </h2>
             <span className="text-xs text-gray-400 dark:text-gray-500">
@@ -337,9 +334,7 @@ export default function TreeStatsModal({ onClose, allObjects, historyIds, smartI
             </button>
           </div>
         )}
-      </div>
-    </div>,
-    document.body
+    </Modal>
   );
 }
 

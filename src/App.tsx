@@ -41,6 +41,7 @@ import { UIContextProvider, useUIContext, DEFAULT_QUICK_PATTERNS } from './conte
 import { DEFAULT_COLS } from './components/statelist/StateListColumns';
 import type { SortKey } from './components/statelist/StateListColumns';
 import { TooltipProvider } from './components/ui/Tooltip';
+import Modal from './components/ui/Modal';
 
 const PANEL2_DEFAULT_COLS: SortKey[] = DEFAULT_COLS.filter(
   (k) => !(['write', 'history', 'custom', 'smart', 'alias', 'scripts', 'name', 'ack', 'ts'] as SortKey[]).includes(k)
@@ -1017,12 +1018,15 @@ function AppContent() {
 
 function ModalErrorFallback({ error, resetErrorBoundary }: { error: unknown; resetErrorBoundary: () => void }) {
   const message = error instanceof Error ? error.message : String(error);
-  return createPortal(
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-      <div className="bg-white dark:bg-gray-900 rounded-xl shadow-2xl border border-red-300 dark:border-red-700 p-6 max-w-md w-full flex flex-col gap-4">
+  return (
+    <Modal
+      onClose={resetErrorBoundary}
+      panelClassName="w-full max-w-md p-6 flex flex-col gap-4 !border-red-300 dark:!border-red-700"
+      titleId="modal-error-title"
+    >
         <div className="flex items-center gap-2 text-red-600 dark:text-red-400">
           <AlertTriangle size={18} />
-          <h2 className="text-sm font-semibold">Modal-Fehler</h2>
+          <h2 id="modal-error-title" className="text-sm font-semibold">Modal-Fehler</h2>
         </div>
         <p className="text-xs text-gray-500 dark:text-gray-400 font-mono break-all">{message}</p>
         <button
@@ -1031,9 +1035,7 @@ function ModalErrorFallback({ error, resetErrorBoundary }: { error: unknown; res
         >
           Schließen
         </button>
-      </div>
-    </div>,
-    document.body
+    </Modal>
   );
 }
 

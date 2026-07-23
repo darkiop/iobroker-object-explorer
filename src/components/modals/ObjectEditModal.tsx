@@ -18,6 +18,7 @@ import AliasTab from '../tabs/AliasTab';
 import CustomTab from '../tabs/CustomTab';
 import ScriptsTab from '../tabs/ScriptsTab';
 import SmartNameTab, { initSmartNameDraft, smartNameDraftToValue, type SmartNameDraft } from '../tabs/SmartNameTab';
+import Modal from '../ui/Modal';
 
 interface Props {
   id: string;
@@ -153,6 +154,9 @@ export default function ObjectEditModal({ id, obj, onClose, onOpenHistory, langu
   function openCloseConfirm() {
     showCloseConfirmRef.current = true;
     setShowCloseConfirm(true);
+  }
+  function requestClose() {
+    if (isDirtyRef.current) { openCloseConfirm(); } else { onClose(); }
   }
   function cancelCloseConfirm() {
     showCloseConfirmRef.current = false;
@@ -324,17 +328,15 @@ export default function ObjectEditModal({ id, obj, onClose, onOpenHistory, langu
           language={language}
         />
       )}
-      <div
-        className="fixed inset-0 z-50 flex items-center justify-center animate-backdrop-in bg-black/60 backdrop-blur-sm p-4"
-        onClick={() => { if (isDirtyRef.current) { openCloseConfirm(); } else { onClose(); } }}
+      <Modal
+        onClose={requestClose}
+        panelClassName="w-full max-w-4xl flex flex-col h-[90vh]"
+        closeOnEscape={false}
+        titleId="object-edit-title"
       >
-        <div
-          className="bg-white dark:bg-gray-900 animate-modal-in rounded-xl shadow-2xl border border-gray-200 dark:border-gray-700 w-full max-w-4xl flex flex-col h-[90vh]"
-          onClick={(e) => e.stopPropagation()}
-        >
           {/* Header */}
           <div className="flex items-center justify-between px-5 py-3 border-b border-gray-200 dark:border-gray-700 shrink-0">
-            <span className="font-semibold text-sm text-gray-700 dark:text-gray-200 truncate pr-4 flex items-center gap-1.5">
+            <span id="object-edit-title" className="font-semibold text-sm text-gray-700 dark:text-gray-200 truncate pr-4 flex items-center gap-1.5">
               {obj.common?.write === false && (
                 <Lock size={13} className="text-red-500 dark:text-red-400 shrink-0" />
               )}
@@ -355,7 +357,7 @@ export default function ObjectEditModal({ id, obj, onClose, onOpenHistory, langu
                   <Wrench size={15} />
                 </button>
               )}
-              <button onClick={() => { if (isDirtyRef.current) { openCloseConfirm(); } else { onClose(); } }} className="p-1 rounded text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700">
+              <button onClick={requestClose} className="p-1 rounded text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700">
                 <X size={15} />
               </button>
             </div>
@@ -523,7 +525,7 @@ export default function ObjectEditModal({ id, obj, onClose, onOpenHistory, langu
             </div>
             <div className="flex items-center gap-2">
               <button
-                onClick={() => { if (isDirtyRef.current) { openCloseConfirm(); } else { onClose(); } }}
+                onClick={requestClose}
                 className="px-4 py-1.5 text-sm rounded-lg border border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
               >
                 {isEn ? 'Cancel' : 'Abbrechen'}
@@ -538,8 +540,7 @@ export default function ObjectEditModal({ id, obj, onClose, onOpenHistory, langu
               </button>
             </div>
           </div>
-        </div>
-      </div>
+      </Modal>
     </>,
     document.body
   );

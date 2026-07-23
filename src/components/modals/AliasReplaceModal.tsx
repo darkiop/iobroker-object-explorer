@@ -1,10 +1,9 @@
 import { useState, useMemo } from 'react';
-import { createPortal } from 'react-dom';
 import { X, RefreshCw, Check, AlertTriangle } from 'lucide-react';
-import { useEscapeKey } from '../../hooks/useEscapeKey';
 import { useQueryClient } from '@tanstack/react-query';
 import { putFullObject } from '../../api/iobroker';
 import type { IoBrokerObject } from '../../types/iobroker';
+import Modal from '../ui/Modal';
 
 interface Props {
   allObjects: Record<string, IoBrokerObject>;
@@ -56,7 +55,6 @@ export default function AliasReplaceModal({ allObjects, onClose, language = 'en'
   const [appliedCount, setAppliedCount] = useState(0);
   const queryClient = useQueryClient();
 
-  useEscapeKey(onClose);
 
   const preview = useMemo<PreviewRow[]>(() => {
     if (!oldStr.trim()) return [];
@@ -114,20 +112,17 @@ export default function AliasReplaceModal({ allObjects, onClose, language = 'en'
   const inputCls = 'px-2.5 py-1.5 text-sm rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none focus:ring-1 focus:ring-blue-400 dark:focus:ring-blue-500 font-mono';
   const labelCls = 'text-xs font-medium text-gray-500 dark:text-gray-400';
 
-  return createPortal(
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center animate-backdrop-in bg-black/60 backdrop-blur-sm p-4"
-      onClick={onClose}
+  return (
+    <Modal
+      onClose={onClose}
+      panelClassName="w-full max-w-2xl flex flex-col max-h-[85vh]"
+      titleId="alias-replace-title"
     >
-      <div
-        className="w-full max-w-2xl bg-white dark:bg-gray-900 animate-modal-in rounded-xl shadow-2xl border border-gray-200 dark:border-gray-700 flex flex-col max-h-[85vh]"
-        onClick={(e) => e.stopPropagation()}
-      >
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200 dark:border-gray-700 shrink-0">
           <div className="flex items-center gap-2">
             <RefreshCw size={15} className="text-blue-400" />
-            <h2 className="text-sm font-semibold text-gray-800 dark:text-gray-100">
+            <h2 id="alias-replace-title" className="text-sm font-semibold text-gray-800 dark:text-gray-100">
               {isEn ? 'Find & Replace in Alias Targets' : 'Alias-Ziele ersetzen (Find & Replace)'}
             </h2>
           </div>
@@ -261,8 +256,6 @@ export default function AliasReplaceModal({ allObjects, onClose, language = 'en'
             </button>
           )}
         </div>
-      </div>
-    </div>,
-    document.body
+    </Modal>
   );
 }

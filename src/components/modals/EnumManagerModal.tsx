@@ -1,9 +1,8 @@
 import { useState, useRef, useEffect } from 'react';
-import { createPortal } from 'react-dom';
 import { X, ChevronRight, ChevronDown, Pencil, Trash2, Plus, Check, Loader2 } from 'lucide-react';
-import { useEscapeKey } from '../../hooks/useEscapeKey';
 import type { IoBrokerObject } from '../../types/iobroker';
 import { useCreateEnum, useRenameEnum, useDeleteEnum, useUpdateRoomMembership, useUpdateFunctionMembership } from '../../hooks/useStates';
+import Modal from '../ui/Modal';
 
 interface EnumManagerModalProps {
   allObjects: Record<string, IoBrokerObject>;
@@ -39,7 +38,6 @@ interface EnumEntry {
 
 export default function EnumManagerModal({ allObjects, language, onClose }: EnumManagerModalProps) {
   const isEn = language === 'en';
-  useEscapeKey(onClose);
   const [tab, setTab] = useState<Tab>('rooms');
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [renamingId, setRenamingId] = useState<string | null>(null);
@@ -121,15 +119,15 @@ export default function EnumManagerModal({ allObjects, language, onClose }: Enum
     return name ? `${name} (${memberId})` : memberId;
   }
 
-  return createPortal(
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={onClose}>
-      <div
-        className="w-full max-w-lg rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 shadow-xl flex flex-col max-h-[80vh]"
-        onClick={(e) => e.stopPropagation()}
-      >
+  return (
+    <Modal
+      onClose={onClose}
+      panelClassName="w-full max-w-lg flex flex-col max-h-[80vh]"
+      titleId="enum-manager-title"
+    >
         {/* Header */}
         <div className="flex items-center justify-between px-4 py-3 border-b border-gray-200 dark:border-gray-700 shrink-0">
-          <h3 className="text-sm font-semibold text-gray-800 dark:text-gray-100">
+          <h3 id="enum-manager-title" className="text-sm font-semibold text-gray-800 dark:text-gray-100">
             {isEn ? 'Enum Management' : 'Enum-Verwaltung'}
           </h3>
           <button onClick={onClose} className="p-1 rounded text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700">
@@ -183,7 +181,7 @@ export default function EnumManagerModal({ allObjects, language, onClose }: Enum
                       value={renameValue}
                       onChange={(e) => setRenameValue(e.target.value)}
                       onBlur={commitRename}
-                      onKeyDown={(e) => { if (e.key === 'Enter') commitRename(); if (e.key === 'Escape') setRenamingId(null); }}
+                      onKeyDown={(e) => { if (e.key === 'Enter') commitRename(); if (e.key === 'Escape') { e.stopPropagation(); setRenamingId(null); } }}
                       className="flex-1 text-xs px-1.5 py-0.5 rounded border border-blue-400 dark:border-blue-500 bg-white dark:bg-gray-800 text-gray-800 dark:text-gray-100 outline-none"
                     />
                   ) : (
@@ -299,8 +297,6 @@ export default function EnumManagerModal({ allObjects, language, onClose }: Enum
           </div>
           {newError && <p className="mt-1 text-xs text-red-500 dark:text-red-400 pl-6">{newError}</p>}
         </div>
-      </div>
-    </div>,
-    document.body
+    </Modal>
   );
 }

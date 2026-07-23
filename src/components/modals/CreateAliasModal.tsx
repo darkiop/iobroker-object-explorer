@@ -1,9 +1,8 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
-import { useEscapeKey } from '../../hooks/useEscapeKey';
-import { createPortal } from 'react-dom';
 import { X, Link2, ArrowRight } from 'lucide-react';
 import { useCreateDatapoint, useRoomEnums, useFunctionEnums, useAllRoles, useAllUnits } from '../../hooks/useStates';
 import type { IoBrokerObject } from '../../types/iobroker';
+import Modal from '../ui/Modal';
 
 interface Props {
   sourceId?: string;
@@ -85,7 +84,6 @@ export default function CreateAliasModal({ sourceId = '', sourceObj, existingIds
     if (el) { el.focus(); const len = el.value.length; el.setSelectionRange(len, len); }
   }, []);
 
-  useEscapeKey(onClose);
 
   function validate(): string {
     const suffix = aliasId.trim();
@@ -138,20 +136,17 @@ export default function CreateAliasModal({ sourceId = '', sourceObj, existingIds
   const labelCls = 'text-xs font-medium text-gray-500 dark:text-gray-400';
   const inputCls = 'px-2.5 py-1.5 text-sm rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none focus:ring-1 focus:ring-blue-400 dark:focus:ring-blue-500';
 
-  return createPortal(
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center animate-backdrop-in bg-black/60 backdrop-blur-sm p-4"
-      onClick={onClose}
+  return (
+    <Modal
+      onClose={onClose}
+      panelClassName="w-full max-w-2xl"
+      titleId="create-alias-title"
     >
-      <div
-        className="w-full max-w-2xl bg-white dark:bg-gray-900 animate-modal-in rounded-xl shadow-2xl border border-gray-200 dark:border-gray-700"
-        onClick={(e) => e.stopPropagation()}
-      >
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200 dark:border-gray-700">
           <div className="flex items-center gap-2">
             <Link2 size={15} className="text-amber-500" />
-            <h2 className="text-sm font-semibold text-gray-800 dark:text-gray-100">{isEn ? 'Create alias' : 'Alias anlegen'}</h2>
+            <h2 id="create-alias-title" className="text-sm font-semibold text-gray-800 dark:text-gray-100">{isEn ? 'Create alias' : 'Alias anlegen'}</h2>
           </div>
           <button
             onClick={onClose}
@@ -451,8 +446,6 @@ export default function CreateAliasModal({ sourceId = '', sourceObj, existingIds
             </button>
           </div>
         </form>
-      </div>
-    </div>,
-    document.body
+    </Modal>
   );
 }

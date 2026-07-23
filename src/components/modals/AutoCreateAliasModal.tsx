@@ -1,13 +1,12 @@
 import { useState, useMemo } from 'react';
-import { createPortal } from 'react-dom';
 import { X, Link2, Check, AlertTriangle, RefreshCw, Search } from 'lucide-react';
-import { useEscapeKey } from '../../hooks/useEscapeKey';
 import { useQueryClient } from '@tanstack/react-query';
 import { createObject, updateRoomMembership, updateFunctionMembership } from '../../api/iobroker';
 import { useRoomEnums, useFunctionEnums, useAllRoles, useAllUnits } from '../../hooks/useStates';
 import type { IoBrokerObject, IoBrokerObjectCommon } from '../../types/iobroker';
 import { isValidIoBrokerId } from '../../utils/validation';
 import { compilePattern, isGlobPattern } from '../../api/iobroker';
+import Modal from '../ui/Modal';
 
 interface Props {
   deviceId: string;
@@ -68,7 +67,6 @@ export default function AutoCreateAliasModal({ deviceId, sourceIds, allObjects, 
   const { data: allUnits = [] } = useAllUnits();
   const queryClient = useQueryClient();
 
-  useEscapeKey(onClose);
 
   // Build rows from child state objects of the device — narrowed to sourceIds when given
   const sourceIdSet = useMemo(() => sourceIds ? new Set(sourceIds) : null, [sourceIds]);
@@ -223,21 +221,18 @@ export default function AutoCreateAliasModal({ deviceId, sourceIds, allObjects, 
   const labelCls = 'text-xs font-medium text-gray-500 dark:text-gray-400';
   const selectCls = `${inputCls} w-full`;
 
-  return createPortal(
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center animate-backdrop-in bg-black/60 backdrop-blur-sm p-4"
-      onClick={onClose}
+  return (
+    <Modal
+      onClose={onClose}
+      panelClassName="w-full max-w-6xl flex flex-col max-h-[95vh]"
+      titleId="auto-create-alias-title"
     >
-      <div
-        className="w-full max-w-6xl bg-white dark:bg-gray-900 animate-modal-in rounded-xl shadow-2xl border border-gray-200 dark:border-gray-700 flex flex-col max-h-[95vh]"
-        onClick={(e) => e.stopPropagation()}
-      >
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200 dark:border-gray-700 shrink-0">
           <div className="flex items-center gap-2">
             <Link2 size={15} className="text-blue-400" />
             <div>
-              <h2 className="text-sm font-semibold text-gray-800 dark:text-gray-100">
+              <h2 id="auto-create-alias-title" className="text-sm font-semibold text-gray-800 dark:text-gray-100">
                 {isEn ? 'Auto-create aliases' : 'Aliases auto-erstellen'}
               </h2>
               <div className="font-mono text-[10px] text-gray-400 dark:text-gray-500 truncate max-w-xs" title={deviceId}>{deviceId}</div>
@@ -499,8 +494,6 @@ export default function AutoCreateAliasModal({ deviceId, sourceIds, allObjects, 
             )}
           </div>
         </div>
-      </div>
-    </div>,
-    document.body
+    </Modal>
   );
 }

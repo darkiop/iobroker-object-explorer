@@ -1,12 +1,11 @@
 import { useState, useRef, useCallback } from 'react';
 import type { ReactNode } from 'react';
-import { useEscapeKey } from '../../hooks/useEscapeKey';
-import { createPortal } from 'react-dom';
 import { X, Upload, AlertTriangle, FileJson, FilePlus, CheckCircle2, RefreshCw, XCircle } from 'lucide-react';
 import { useImportDatapoints } from '../../hooks/useStates';
 import type { ImportResult, ImportItemResult } from '../../api/iobroker';
 import { useTheme } from '../../context/ThemeContext';
 import type { IoBrokerObject } from '../../types/iobroker';
+import Modal from '../ui/Modal';
 
 interface Props {
   onClose: () => void;
@@ -202,7 +201,6 @@ export default function ImportDatapointsModal({ onClose, language = 'en', existi
     if (file) handleFileLoad(file);
   }
 
-  useEscapeKey(onClose);
 
   function handleJsonChange(value: string) {
     setJson(value);
@@ -264,21 +262,17 @@ export default function ImportDatapointsModal({ onClose, language = 'en', existi
     } catch { return null; }
   })();
 
-  return createPortal(
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center animate-backdrop-in bg-black/60 backdrop-blur-sm p-4"
-      onClick={onClose}
+  return (
+    <Modal
+      onClose={onClose}
+      panelClassName="w-full max-w-3xl flex flex-col max-h-[90vh]"
+      titleId="import-datapoints-title"
     >
-      <div
-        className="w-full max-w-3xl bg-white dark:bg-gray-900 animate-modal-in rounded-xl shadow-2xl border border-gray-200 dark:border-gray-700 flex flex-col"
-        style={{ maxHeight: '90vh' }}
-        onClick={(e) => e.stopPropagation()}
-      >
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200 dark:border-gray-700 shrink-0">
           <div className="flex items-center gap-2">
             <Upload size={16} className="text-blue-500" />
-            <h2 className="text-sm font-semibold text-gray-800 dark:text-gray-100">
+            <h2 id="import-datapoints-title" className="text-sm font-semibold text-gray-800 dark:text-gray-100">
               {isEn ? 'Import Datapoints' : 'Datenpunkte importieren'}
             </h2>
           </div>
@@ -493,8 +487,6 @@ export default function ImportDatapointsModal({ onClose, language = 'en', existi
             </button>
           )}
         </div>
-      </div>
-    </div>,
-    document.body
+    </Modal>
   );
 }

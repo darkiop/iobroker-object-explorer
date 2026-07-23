@@ -1,7 +1,6 @@
 import { useState } from 'react';
-import { useEscapeKey } from '../../hooks/useEscapeKey';
-import { createPortal } from 'react-dom';
 import { X, CircleHelp, Search, Keyboard, MousePointerClick, CheckSquare, ArrowLeftRight, History, Mic2, Code2, Wand2, ChevronDown, BarChart2, Columns2, TrendingUp, PanelLeft, FolderTree, Table2, SlidersHorizontal, FilePenLine, Settings, LineChart, Wifi, Filter, Lock, Bookmark, Wrench, Move, FolderX, Database, Hash, Copy, Download, Unlink, Upload } from 'lucide-react';
+import Modal from '../ui/Modal';
 
 interface Props {
   onClose: () => void;
@@ -72,7 +71,6 @@ export default function HelpModal({ onClose, language = 'en' }: Props) {
   const [openKey, setOpenKey] = useState<string | null>(null);
   const [query, setQuery] = useState('');
 
-  useEscapeKey(onClose);
 
   const toggle = (key: string) => setOpenKey((prev) => (prev === key ? null : key));
 
@@ -81,18 +79,15 @@ export default function HelpModal({ onClose, language = 'en' }: Props) {
   const matches = (id: string) => !searching || (SECTION_KEYWORDS[id] ?? '').includes(q);
   const anyMatch = Object.keys(SECTION_KEYWORDS).some(matches);
 
-  return createPortal(
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center animate-backdrop-in bg-black/60 backdrop-blur-sm p-4"
-      onClick={onClose}
+  return (
+    <Modal
+      onClose={onClose}
+      panelClassName="w-full max-w-6xl max-h-[90vh] overflow-y-auto"
+      titleId="help-modal-title"
     >
-      <div
-        className="bg-white dark:bg-gray-900 animate-modal-in rounded-xl shadow-2xl border border-gray-200 dark:border-gray-700 w-full max-w-6xl max-h-[90vh] overflow-y-auto"
-        onClick={(e) => e.stopPropagation()}
-      >
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-3 border-b border-gray-200 dark:border-gray-700 sticky top-0 bg-white dark:bg-gray-900 z-10">
-          <div className="flex items-center gap-2 text-sm font-semibold text-gray-800 dark:text-gray-100">
+          <div id="help-modal-title" className="flex items-center gap-2 text-sm font-semibold text-gray-800 dark:text-gray-100">
             <CircleHelp size={15} className="text-gray-400" />
             {isEn ? 'Help' : 'Hilfe'}
           </div>
@@ -669,9 +664,7 @@ export default function HelpModal({ onClose, language = 'en' }: Props) {
 
 
         </div>
-      </div>
-    </div>,
-    document.body
+    </Modal>
   );
 }
 

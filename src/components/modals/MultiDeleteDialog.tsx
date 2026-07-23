@@ -1,7 +1,6 @@
 import { useState } from 'react';
-import { useEscapeKey } from '../../hooks/useEscapeKey';
-import { createPortal } from 'react-dom';
 import { AlertTriangle, X, Trash2 } from 'lucide-react';
+import Modal from '../ui/Modal';
 
 interface Props {
   ids: string[];
@@ -15,7 +14,6 @@ export default function MultiDeleteDialog({ ids, onDeleteOne, onDeleteAll, onClo
   const isEn = language === 'en';
   const [remaining, setRemaining] = useState<string[]>([...ids]);
 
-  useEscapeKey(onClose);
 
   function handleDeleteOne(id: string) {
     onDeleteOne(id);
@@ -29,20 +27,17 @@ export default function MultiDeleteDialog({ ids, onDeleteOne, onDeleteAll, onClo
     onClose();
   }
 
-  return createPortal(
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center animate-backdrop-in bg-black/60 backdrop-blur-sm"
-      onClick={onClose}
+  return (
+    <Modal
+      onClose={onClose}
+      panelClassName="w-full max-w-lg flex flex-col max-h-[80vh]"
+      titleId="multi-delete-title"
     >
-      <div
-        className="bg-white dark:bg-gray-900 animate-modal-in rounded-xl shadow-2xl border border-gray-200 dark:border-gray-700 w-full max-w-lg mx-4 flex flex-col max-h-[80vh]"
-        onClick={(e) => e.stopPropagation()}
-      >
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200 dark:border-gray-700 shrink-0">
           <div className="flex items-center gap-2 text-red-500">
             <AlertTriangle size={16} />
-            <span className="font-semibold text-sm">
+            <span id="multi-delete-title" className="font-semibold text-sm">
               {isEn
                 ? `Delete ${remaining.length} datapoint${remaining.length !== 1 ? 's' : ''}`
                 : `${remaining.length} Datenpunkt${remaining.length !== 1 ? 'e' : ''} löschen`}
@@ -95,8 +90,6 @@ export default function MultiDeleteDialog({ ids, onDeleteOne, onDeleteAll, onClo
             </button>
           </div>
         </div>
-      </div>
-    </div>,
-    document.body
+    </Modal>
   );
 }

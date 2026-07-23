@@ -1,8 +1,7 @@
 import { useState } from 'react';
-import { createPortal } from 'react-dom';
 import { Upload, AlertTriangle, Loader2, X } from 'lucide-react';
-import { useEscapeKey } from '../../hooks/useEscapeKey';
 import { useDbBackup, type RestorePlan, type RestoreReport } from '../../hooks/useDbBackup';
+import Modal from '../ui/Modal';
 
 interface Props {
   language: 'en' | 'de';
@@ -13,7 +12,6 @@ interface Props {
 // classified against the live datapoints table first; only writable ones can be
 // selected, and the write itself is INSERT IGNORE, so re-running is harmless.
 export default function DbBackupModal({ language, onClose }: Props) {
-  useEscapeKey(onClose);
   const isEn = language === 'en';
   const backup = useDbBackup();
   const [plan, setPlan] = useState<RestorePlan | null>(null);
@@ -55,19 +53,17 @@ export default function DbBackupModal({ language, onClose }: Props) {
     });
   }
 
-  return createPortal(
-    <div
-      className="fixed inset-0 z-[60] flex items-center justify-center animate-backdrop-in bg-black/60 backdrop-blur-sm p-4"
-      onClick={onClose}
+  return (
+    <Modal
+      onClose={onClose}
+      panelClassName="w-full max-w-3xl flex flex-col max-h-[85vh]"
+      layer="nested"
+      titleId="db-backup-title"
     >
-      <div
-        className="w-full max-w-3xl bg-white dark:bg-gray-900 animate-modal-in rounded-xl shadow-2xl border border-gray-200 dark:border-gray-700 flex flex-col max-h-[85vh]"
-        onClick={(e) => e.stopPropagation()}
-      >
         <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200 dark:border-gray-700 shrink-0">
           <div className="flex items-center gap-2">
             <Upload size={16} className="text-blue-500" />
-            <h2 className="text-sm font-semibold text-gray-800 dark:text-gray-100">
+            <h2 id="db-backup-title" className="text-sm font-semibold text-gray-800 dark:text-gray-100">
               {isEn ? 'Restore database values' : 'DB-Werte wiederherstellen'}
             </h2>
           </div>
@@ -205,8 +201,6 @@ export default function DbBackupModal({ language, onClose }: Props) {
             {isEn ? 'Restore' : 'Wiederherstellen'}
           </button>
         </div>
-      </div>
-    </div>,
-    document.body
+    </Modal>
   );
 }

@@ -1,8 +1,6 @@
 import { useMemo, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { X, Database, ChevronUp, ChevronDown, Loader2, AlertTriangle, Trash2, Pencil, Hash, Copy, Unlink, Search, RefreshCw, LineChart, FilterX, Upload, Download, Eraser } from 'lucide-react';
-import { useEscapeKey } from '../../hooks/useEscapeKey';
 import { useDpOverview, useDbStats, useDpNumericIds, useAllObjects } from '../../hooks/useObjectQueries';
 import { queryKeys } from '../../hooks/queryKeys';
 import { deleteHistoryAll, deleteDpCompletely, renameDpInDb, getDpValueCount, buildDpOverviewSql, hasHistory } from '../../api/iobroker';
@@ -19,6 +17,7 @@ import HistoryModal from './HistoryModal';
 import StyledCheckbox from '../ui/StyledCheckbox';
 import { ColoredId } from '../../utils/coloredId';
 import type { DpOverviewRow } from '../../api/iobroker';
+import Modal from '../ui/Modal';
 
 interface Props {
   onClose: () => void;
@@ -43,7 +42,6 @@ const STATUS_ROW_CLASS: Record<DpStatus, string> = {
 // Columns are derived dynamically from the returned rows, since the adapter's response
 // shape is not guaranteed across versions. `id` is always shown first.
 export default function DbOverviewModal({ onClose, language }: Props) {
-  useEscapeKey(onClose);
   const isEn = language === 'en';
 
   const { data, isLoading, isError, error, isFetching } = useDpOverview(true);
@@ -349,20 +347,22 @@ export default function DbOverviewModal({ onClose, language }: Props) {
   const tdClass = 'px-2 py-1.5 text-xs text-gray-700 dark:text-gray-300 whitespace-nowrap';
   const filterInputClass = 'w-full min-w-0 px-1.5 py-0.5 text-xs font-normal rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 focus:outline-none focus:ring-1 focus:ring-blue-400';
 
-  return createPortal(
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center animate-backdrop-in bg-black/60 backdrop-blur-sm p-4"
-      onClick={pendingDelete || renameOldId || orphansOpen || restoreOpen || historyOf ? undefined : onClose}
-    >
-      <div
-        className="w-full max-w-7xl bg-white dark:bg-gray-900 animate-modal-in rounded-xl shadow-2xl border border-gray-200 dark:border-gray-700 flex flex-col h-[85vh]"
-        onClick={(e) => e.stopPropagation()}
+  const nestedOpen = Boolean(pendingDelete || renameOldId || orphansOpen || restoreOpen || historyOf);
+
+  return (
+    <>
+      <Modal
+        onClose={onClose}
+        panelClassName="w-full max-w-7xl flex flex-col h-[85vh]"
+        closeOnBackdrop={!nestedOpen}
+        closeOnEscape={!nestedOpen}
+        titleId="db-overview-title"
       >
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200 dark:border-gray-700 shrink-0">
           <div className="flex items-center gap-2 flex-wrap">
             <Database size={15} className="text-blue-500" />
-            <h2 className="text-sm font-semibold text-gray-800 dark:text-gray-100">
+            <h2 id="db-overview-title" className="text-sm font-semibold text-gray-800 dark:text-gray-100">
               {isEn ? 'Database Overview (sql.0)' : 'Datenbank-Übersicht (sql.0)'}
             </h2>
             <span
@@ -875,7 +875,7 @@ export default function DbOverviewModal({ onClose, language }: Props) {
             SQL
           </button>
         </div>
-      </div>
+      </Modal>
 
       {orphansOpen && (
         <OrphanValuesModal language={language} onClose={() => setOrphansOpen(false)} />
@@ -904,8 +904,7 @@ export default function DbOverviewModal({ onClose, language }: Props) {
           onClose={() => setHistoryOf(null)}
         />
       )}
-    </div>,
-    document.body
+    </>
   );
 }
 

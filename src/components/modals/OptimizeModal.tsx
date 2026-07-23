@@ -1,6 +1,4 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { createPortal } from 'react-dom';
-import { useEscapeKey } from '../../hooks/useEscapeKey';
 import { X, BarChart2, Play, ChevronDown, CheckCircle2, Pencil, ChevronRight, Check as CheckIcon } from 'lucide-react';
 import type { IoBrokerObject, IoBrokerObjectCommon } from '../../types/iobroker';
 import { useExtendObject, useUpdateRoomMembershipBatch, useUpdateFunctionMembershipBatch, useUpdateRoomMembership, useUpdateFunctionMembership, useAllRoles, useAllUnits } from '../../hooks/useStates';
@@ -8,6 +6,7 @@ import { useToast } from '../../context/ToastContext';
 import BatchComboControl, { EMPTY_SENTINEL } from '../statelist/BatchComboControl';
 import { ColoredId } from '../../utils/coloredId';
 import StyledCheckbox from '../ui/StyledCheckbox';
+import Modal from '../ui/Modal';
 
 interface Props {
   onClose: () => void;
@@ -96,7 +95,6 @@ function runChecks(
 
 export default function OptimizeModal({ onClose, language, allObjects, roomMap, functionMap, roomEnums, fnEnums, onOpenEdit, initialIds, initialPath }: Props) {
   const isEn = language === 'en';
-  useEscapeKey(onClose);
 
   // Derive starting path: explicit > from IDs > default
   const startPath = initialPath ?? (initialIds && initialIds.length > 0 ? initialIds[0] : 'alias.0.*');
@@ -238,13 +236,16 @@ export default function OptimizeModal({ onClose, language, allObjects, roomMap, 
     showToast(isEn ? 'Batch applied' : 'Batch angewendet', 'success');
   }
 
-  return createPortal(
-    <div className="fixed inset-0 z-50 flex items-center justify-center animate-backdrop-in bg-black/60 backdrop-blur-sm p-4" onClick={onClose}>
-      <div className="bg-white dark:bg-gray-900 animate-modal-in rounded-xl shadow-2xl border border-gray-200 dark:border-gray-700 w-full max-w-[95vw] max-h-[90vh] h-[90vh] flex flex-col" onClick={e => e.stopPropagation()}>
+  return (
+    <Modal
+      onClose={onClose}
+      panelClassName="w-full max-w-[95vw] h-[90vh] flex flex-col"
+      titleId="optimize-title"
+    >
 
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-3 border-b border-gray-200 dark:border-gray-700 shrink-0">
-          <div className="flex items-center gap-2 text-sm font-semibold text-gray-800 dark:text-gray-100">
+          <div id="optimize-title" className="flex items-center gap-2 text-sm font-semibold text-gray-800 dark:text-gray-100">
             <BarChart2 size={15} className="text-gray-400" />
             {isEn ? 'Optimize' : 'Optimieren'}
           </div>
@@ -263,7 +264,7 @@ export default function OptimizeModal({ onClose, language, allObjects, roomMap, 
                 onChange={e => { setPathInput(e.target.value); setShowSuggestions(true); }}
                 onFocus={() => setShowSuggestions(true)}
                 onBlur={() => setTimeout(() => setShowSuggestions(false), 150)}
-                onKeyDown={e => { if (e.key === 'Enter') { setShowSuggestions(false); handleAnalyze(); } if (e.key === 'Escape') setShowSuggestions(false); }}
+                onKeyDown={e => { if (e.key === 'Enter') { setShowSuggestions(false); handleAnalyze(); } if (e.key === 'Escape') { e.stopPropagation(); setShowSuggestions(false); } }}
                 placeholder={isEn ? 'Path prefix or wildcard, e.g. alias.0.*' : 'Pfad-Präfix oder Wildcard, z.B. alias.0.*'}
                 className="w-full pr-7 px-3 py-1.5 text-xs rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 font-mono focus:outline-none focus:ring-1 focus:ring-blue-400"
               />
@@ -535,8 +536,6 @@ export default function OptimizeModal({ onClose, language, allObjects, roomMap, 
           )}
         </div>
 
-      </div>
-    </div>,
-    document.body
+    </Modal>
   );
 }

@@ -1,10 +1,9 @@
 import { useState, useEffect, useRef } from 'react';
-import { createPortal } from 'react-dom';
 import { X, FolderInput, AlertTriangle } from 'lucide-react';
-import { useEscapeKey } from '../../hooks/useEscapeKey';
 import { useRenameDatapoint } from '../../hooks/useStates';
 import type { IoBrokerObject, IoBrokerState } from '../../types/iobroker';
 import { isValidIoBrokerId, isValidIdSegment } from '../../utils/validation';
+import Modal from '../ui/Modal';
 
 interface Props {
   sourceId: string;
@@ -34,7 +33,6 @@ export default function MoveDatapointModal({ sourceId, sourceObj, sourceState, e
     inputRef.current?.select();
   }, []);
 
-  useEscapeKey(onClose);
 
   function validate(): string {
     if (!name.trim()) return isEn ? 'Name is required.' : 'Name ist erforderlich.';
@@ -69,19 +67,16 @@ export default function MoveDatapointModal({ sourceId, sourceObj, sourceState, e
   const labelCls = 'text-xs font-medium text-gray-500 dark:text-gray-400';
   const inputCls = 'px-2.5 py-1.5 text-sm rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none focus:ring-1 focus:ring-blue-400 dark:focus:ring-blue-500 font-mono';
 
-  return createPortal(
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center animate-backdrop-in bg-black/60 backdrop-blur-sm p-4"
-      onClick={onClose}
+  return (
+    <Modal
+      onClose={onClose}
+      panelClassName="w-full max-w-md"
+      titleId="move-datapoint-title"
     >
-      <div
-        className="w-full max-w-md bg-white dark:bg-gray-900 animate-modal-in rounded-xl shadow-2xl border border-gray-200 dark:border-gray-700"
-        onClick={(e) => e.stopPropagation()}
-      >
         <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200 dark:border-gray-700">
           <div className="flex items-center gap-2">
             <FolderInput size={15} className="text-blue-400" />
-            <h2 className="text-sm font-semibold text-gray-800 dark:text-gray-100">
+            <h2 id="move-datapoint-title" className="text-sm font-semibold text-gray-800 dark:text-gray-100">
               {isEn ? 'Move datapoint' : 'Datenpunkt verschieben'}
             </h2>
           </div>
@@ -176,8 +171,6 @@ export default function MoveDatapointModal({ sourceId, sourceObj, sourceState, e
             </button>
           </div>
         </form>
-      </div>
-    </div>,
-    document.body
+    </Modal>
   );
 }

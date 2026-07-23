@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import type { ReactNode } from 'react';
-import { createPortal } from 'react-dom';
 import { AlertTriangle, X } from 'lucide-react';
+import Modal from '../ui/Modal';
 
 interface Props {
   title: string;
@@ -29,19 +29,17 @@ export default function ConfirmDialog({ title, message, description, confirmLabe
     return () => document.removeEventListener('keydown', onKeyDown);
   }, [onConfirm, onCancel, confirmDisabled]);
 
-  return createPortal(
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center animate-backdrop-in bg-black/60 backdrop-blur-sm"
-      onClick={onCancel}
+  return (
+    <Modal
+      onClose={onCancel}
+      panelClassName="w-full max-w-sm"
+      closeOnEscape={false}
+      titleId="confirm-dialog-title"
     >
-      <div
-        className="bg-white dark:bg-gray-900 animate-modal-in rounded-xl shadow-2xl border border-gray-200 dark:border-gray-700 w-full max-w-sm mx-4"
-        onClick={(e) => e.stopPropagation()}
-      >
         <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200 dark:border-gray-700">
           <div className="flex items-center gap-2 text-red-500">
             <AlertTriangle size={16} />
-            <span className="font-semibold text-sm">{title}</span>
+            <span id="confirm-dialog-title" className="font-semibold text-sm">{title}</span>
           </div>
           <button onClick={onCancel} className="p-1 rounded text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700">
             <X size={15} />
@@ -67,8 +65,6 @@ export default function ConfirmDialog({ title, message, description, confirmLabe
             {effectiveConfirmLabel}
           </button>
         </div>
-      </div>
-    </div>,
-    document.body
+    </Modal>
   );
 }

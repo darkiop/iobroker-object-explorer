@@ -1,6 +1,4 @@
 import { useState, useCallback } from 'react';
-import { createPortal } from 'react-dom';
-import { useEscapeKey } from '../../hooks/useEscapeKey';
 import LanguageDropdown from '../LanguageDropdown';
 import { X, ChevronDown, Check, Loader2, AlertCircle, Trash2, ExternalLink, Plus, Pencil, Server } from 'lucide-react';
 import type { DateFormatSetting } from '../statelist/StateListColumns';
@@ -14,6 +12,7 @@ import io from 'socket.io-client';
 import { getSocketUrl } from '../../hooks/useSocketIO';
 import { useTheme } from '../../context/ThemeContext';
 import type { Theme } from '../../context/ThemeContext';
+import Modal from '../ui/Modal';
 
 const PAGE_SIZE_OPTIONS = [200, 500, 1000, 3000];
 
@@ -75,7 +74,6 @@ export default function SettingsModal({ namespaceSuggestions = [] }: { namespace
   const { setSettingsOpen } = useUIOverlayContext();
   const { setQuickPatterns } = useFilterContext();
   const onClose = () => setSettingsOpen(false);
-  useEscapeKey(onClose);
 
   const [settingsTab, setSettingsTab] = useState<'connections' | 'display' | 'columns' | 'filters' | 'namespaces'>('connections');
   const [settingsDraft, setSettingsDraft] = useState<AppSettings>(() => initDraftFromSettings(appSettings));
@@ -226,14 +224,14 @@ export default function SettingsModal({ namespaceSuggestions = [] }: { namespace
     applySettings(defaults);
   }, [applySettings]);
 
-  return createPortal(
-    <div className="fixed inset-0 z-50 flex items-center justify-center animate-backdrop-in bg-black/50 p-4" onClick={onClose}>
-      <div
-        className="w-full max-w-3xl animate-modal-in rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 shadow-xl"
-        onClick={(e) => e.stopPropagation()}
-      >
+  return (
+    <Modal
+      onClose={onClose}
+      panelClassName="w-full max-w-3xl"
+      titleId="settings-title"
+    >
         <div className="flex items-center justify-between px-4 py-3 border-b border-gray-200 dark:border-gray-700">
-          <h3 className="text-sm font-semibold text-gray-800 dark:text-gray-100">{isEn ? 'Settings' : 'Einstellungen'}</h3>
+          <h3 id="settings-title" className="text-sm font-semibold text-gray-800 dark:text-gray-100">{isEn ? 'Settings' : 'Einstellungen'}</h3>
           <button onClick={onClose} className="p-1 rounded text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700">
             <X size={14} />
           </button>
@@ -1148,9 +1146,7 @@ export default function SettingsModal({ namespaceSuggestions = [] }: { namespace
             </button>
           </div>
         </div>
-      </div>
-    </div>,
-    document.body
+    </Modal>
   );
 }
 
@@ -1223,11 +1219,15 @@ function ClearLocalStorageButton({ isEn }: { isEn: boolean }) {
       >
         {isEn ? 'Clear local storage' : 'Local Storage löschen'}
       </button>
-      {open && createPortal(
-        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50" onClick={() => setOpen(false)}>
-          <div className="w-80 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 shadow-xl p-5 flex flex-col gap-4" onClick={(e) => e.stopPropagation()}>
+      {open && (
+        <Modal
+          onClose={() => setOpen(false)}
+          panelClassName="w-80 p-5 flex flex-col gap-4"
+          layer="nested"
+          titleId="clear-storage-title"
+        >
             <div className="flex flex-col gap-1">
-              <span className="text-sm font-semibold text-gray-800 dark:text-gray-100">
+              <span id="clear-storage-title" className="text-sm font-semibold text-gray-800 dark:text-gray-100">
                 {isEn ? 'Clear local storage?' : 'Local Storage löschen?'}
               </span>
               <span className="text-xs text-gray-500 dark:text-gray-400">
@@ -1250,9 +1250,7 @@ function ClearLocalStorageButton({ isEn }: { isEn: boolean }) {
                 {isEn ? 'Delete & reload' : 'Löschen & neu laden'}
               </button>
             </div>
-          </div>
-        </div>,
-        document.body
+        </Modal>
       )}
     </>
   );
