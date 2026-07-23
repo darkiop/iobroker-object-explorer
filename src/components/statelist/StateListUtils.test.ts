@@ -143,7 +143,7 @@ describe('collectGroupDeleteIds', () => {
   })
 
   it('non-recursive → state prefix is not deleted itself', () => {
-    const objs: Record<string, IoBrokerObject> = { 'a.0.x': { _id: 'a.0.x', type: 'state', common: {}, native: {} } }
+    const objs: Record<string, IoBrokerObject> = { 'a.0.x': { _id: 'a.0.x', type: 'state', common: { name: 'x' }, native: {} } }
     expect(collectGroupDeleteIds('a.0.x', ['a.0.x.child'], objs, false)).toEqual(['a.0.x.child'])
   })
 

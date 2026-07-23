@@ -56,7 +56,7 @@ House conventions this plan follows:
 - Create: `src/hooks/useFocusTrap.ts`
 - Test: `src/hooks/useFocusTrap.test.ts`
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 Create `src/hooks/useFocusTrap.test.ts`:
 
@@ -127,12 +127,12 @@ describe('useFocusTrap', () => {
 });
 ```
 
-- [ ] **Step 2: Run the test to verify it fails**
+- [x] **Step 2: Run the test to verify it fails**
 
 Run: `npx vitest run src/hooks/useFocusTrap.test.ts`
 Expected: FAIL — `Failed to resolve import "./useFocusTrap"`.
 
-- [ ] **Step 3: Write the implementation**
+- [x] **Step 3: Write the implementation**
 
 Create `src/hooks/useFocusTrap.ts`:
 
@@ -190,14 +190,14 @@ export function useFocusTrap(ref: RefObject<HTMLElement | null>, active: boolean
 }
 ```
 
-- [ ] **Step 4: Run the test to verify it passes**
+- [x] **Step 4: Run the test to verify it passes**
 
 Run: `npx vitest run src/hooks/useFocusTrap.test.ts`
 Expected: PASS, 5 tests.
 
 Note on the jsdom caveat: `offsetParent` is always `null` in jsdom, which is why `focusable()` keeps the currently-focused element as a fallback. If the wrap tests fail with "0 items", replace the `.filter(...)` line with a plain `[...root.querySelectorAll<HTMLElement>(FOCUSABLE)]` and drop visibility filtering — hidden-element filtering is not what these tests cover.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/hooks/useFocusTrap.ts src/hooks/useFocusTrap.test.ts
@@ -212,7 +212,7 @@ git commit -m "feat(ui): add useFocusTrap hook"
 - Create: `src/hooks/useModalStack.ts`
 - Test: `src/hooks/useModalStack.test.ts`
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 Create `src/hooks/useModalStack.test.ts`:
 
@@ -257,12 +257,12 @@ describe('useModalStack', () => {
 });
 ```
 
-- [ ] **Step 2: Run the test to verify it fails**
+- [x] **Step 2: Run the test to verify it fails**
 
 Run: `npx vitest run src/hooks/useModalStack.test.ts`
 Expected: FAIL — `Failed to resolve import "./useModalStack"`.
 
-- [ ] **Step 3: Write the implementation**
+- [x] **Step 3: Write the implementation**
 
 Create `src/hooks/useModalStack.ts`:
 
@@ -307,12 +307,12 @@ export function useModalStack(): boolean {
 }
 ```
 
-- [ ] **Step 4: Run the test to verify it passes**
+- [x] **Step 4: Run the test to verify it passes**
 
 Run: `npx vitest run src/hooks/useModalStack.test.ts`
 Expected: PASS, 3 tests.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/hooks/useModalStack.ts src/hooks/useModalStack.test.ts
@@ -327,7 +327,7 @@ git commit -m "feat(ui): add modal stack for topmost-modal tracking"
 - Create: `src/components/ui/Modal.tsx`
 - Test: `src/components/ui/Modal.test.tsx`
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 Create `src/components/ui/Modal.test.tsx`:
 
@@ -435,12 +435,12 @@ describe('Modal', () => {
 });
 ```
 
-- [ ] **Step 2: Run the test to verify it fails**
+- [x] **Step 2: Run the test to verify it fails**
 
 Run: `npx vitest run src/components/ui/Modal.test.tsx`
 Expected: FAIL — `Failed to resolve import "./Modal"`.
 
-- [ ] **Step 3: Write the implementation**
+- [x] **Step 3: Write the implementation**
 
 Create `src/components/ui/Modal.tsx`:
 
@@ -524,17 +524,17 @@ export default function Modal({
 }
 ```
 
-- [ ] **Step 4: Run the test to verify it passes**
+- [x] **Step 4: Run the test to verify it passes**
 
 Run: `npx vitest run src/components/ui/Modal.test.tsx`
 Expected: PASS, 9 tests.
 
-- [ ] **Step 5: Type-check and lint**
+- [x] **Step 5: Type-check and lint**
 
 Run: `npx tsc --noEmit && npm run lint`
 Expected: no errors.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add src/components/ui/Modal.tsx src/components/ui/Modal.test.tsx
@@ -606,7 +606,7 @@ Six dialogs with auto height and no scroll container.
 - Modify: `src/components/modals/NewDatapointModal.tsx:114-120`
 - Modify: `src/components/modals/CopyDatapointModal.tsx:121-127`
 
-- [ ] **Step 1: Migrate ConfirmDialog**
+- [x] **Step 1: Migrate ConfirmDialog**
 
 This one keeps its own key handling — it binds Enter to confirm as well as Escape to cancel, so it opts out of the shell's Escape.
 
@@ -661,27 +661,27 @@ import Modal from '../ui/Modal';
 
 Note the visual change: `ConfirmDialog` previously had no `p-4` on its backdrop. The shell adds it. On a `max-w-sm` centred dialog this is not observable except below 384px viewport width, where it is an improvement.
 
-- [ ] **Step 2: Migrate MultiDeleteDialog**
+- [x] **Step 2: Migrate MultiDeleteDialog**
 
 `panelClassName="w-full max-w-lg mx-4 flex flex-col max-h-[80vh]"`. Remove `useEscapeKey(onClose)` at line 18 and its import — the shell handles it. Give the header `<span>` at line ~48 `id="multi-delete-title"` and pass `titleId="multi-delete-title"`.
 
-- [ ] **Step 3: Migrate MoveDatapointModal**
+- [x] **Step 3: Migrate MoveDatapointModal**
 
 `panelClassName="w-full max-w-md"`. Remove `useEscapeKey(onClose)` at line 37 and its import. Add `titleId`.
 
-- [ ] **Step 4: Migrate RenameDatapointModal**
+- [x] **Step 4: Migrate RenameDatapointModal**
 
 `panelClassName="w-full max-w-md"`. Remove `useEscapeKey(onClose)` at line 35 and its import. Add `titleId`.
 
-- [ ] **Step 5: Migrate NewDatapointModal**
+- [x] **Step 5: Migrate NewDatapointModal**
 
 `panelClassName="w-full max-w-md"`. Remove `useEscapeKey(onClose)` at line 61 and its import. Add `titleId`.
 
-- [ ] **Step 6: Migrate CopyDatapointModal**
+- [x] **Step 6: Migrate CopyDatapointModal**
 
 `panelClassName="w-full max-w-md"`. Remove `useEscapeKey(onClose)` at line 68 and its import. Add `titleId`.
 
-- [ ] **Step 7: Run the gate**
+- [x] **Step 7: Run the gate**
 
 Run: `npx tsc --noEmit && npm run lint && npm test`
 Expected: clean.
@@ -690,7 +690,7 @@ Expected: clean.
 
 Run: `npm run dev`, then open each of the six dialogs and confirm the panel size and position are unchanged. Confirm Escape closes each one, Tab cycles within it, and focus returns to the triggering control on close.
 
-- [ ] **Step 9: Commit**
+- [x] **Step 9: Commit**
 
 ```bash
 git add src/components/modals/
@@ -708,25 +708,25 @@ git commit -m "refactor(modals): migrate simple dialogs to Modal shell"
 - Modify: `src/components/modals/ValueEditModal.tsx:203-206`
 - Modify: `src/components/modals/SettingsModal.tsx:226-229`
 
-- [ ] **Step 1: Migrate CreateAliasModal**
+- [x] **Step 1: Migrate CreateAliasModal**
 
 `panelClassName="w-full max-w-2xl"`. Remove `useEscapeKey(onClose)` at line 88 and its import. Add `titleId`.
 
-- [ ] **Step 2: Migrate AliasReplaceModal**
+- [x] **Step 2: Migrate AliasReplaceModal**
 
 `panelClassName="w-full max-w-2xl flex flex-col max-h-[85vh]"`. Remove `useEscapeKey(onClose)` at line 59 and its import. Add `titleId`.
 
-- [ ] **Step 3: Migrate ImportDatapointsModal**
+- [x] **Step 3: Migrate ImportDatapointsModal**
 
 `panelClassName="w-full max-w-3xl flex flex-col"`. Remove `useEscapeKey(onClose)` at line 205 and its import. Add `titleId`.
 
 Caution: this file uses `createPortal` a second time and has an `aria-hidden` element at line 116. Do not remove the `createPortal` import without checking; do not touch the `aria-hidden` element.
 
-- [ ] **Step 4: Migrate ValueEditModal**
+- [x] **Step 4: Migrate ValueEditModal**
 
 `panelClassName="w-full max-w-4xl rounded-2xl"`. Keep `rounded-2xl` — it appears after `rounded-xl` in the concatenated class string, so it wins. Remove `useEscapeKey(onClose)` at line 166 and its import. Add `titleId`.
 
-- [ ] **Step 5: Migrate SettingsModal**
+- [x] **Step 5: Migrate SettingsModal**
 
 `panelClassName="w-full max-w-3xl"`. Remove `useEscapeKey(onClose)` at line 78 and its import. Add `titleId`.
 
@@ -734,7 +734,7 @@ Visible change: the backdrop goes from `bg-black/50` (no blur) to `bg-black/60 b
 
 Caution: this file uses `createPortal` a second time for its dropdowns and has `aria-haspopup`/`aria-expanded` attributes at lines 36–37. Leave those alone.
 
-- [ ] **Step 6: Run the gate**
+- [x] **Step 6: Run the gate**
 
 Run: `npx tsc --noEmit && npm run lint && npm test`
 Expected: clean.
@@ -743,7 +743,7 @@ Expected: clean.
 
 Run `npm run dev`, open Settings, and open each dropdown. Portal-based dropdowns position via `getBoundingClientRect()` and must still render above the dialog panel. If any dropdown now renders behind the panel, its portal target z-index needs to exceed `z-50`; fix by raising that dropdown's own z-index, not by lowering the shell's.
 
-- [ ] **Step 8: Commit**
+- [x] **Step 8: Commit**
 
 ```bash
 git add src/components/modals/
@@ -761,7 +761,7 @@ git commit -m "refactor(modals): migrate form dialogs to Modal shell"
 - Modify: `src/components/modals/OrphanValuesModal.tsx:91-97`
 - Modify: `src/components/modals/HelpModal.tsx:85-91`
 
-- [ ] **Step 1: Migrate EnumManagerModal**
+- [x] **Step 1: Migrate EnumManagerModal**
 
 `panelClassName="w-full max-w-lg flex flex-col max-h-[80vh]"`. Remove `useEscapeKey(onClose)` at line 42 and its import. Add `titleId`.
 
@@ -776,7 +776,7 @@ onKeyDown={(e) => {
 
 This is a real pre-existing bug that the migration surfaces — before, `useEscapeKey` had the same collision.
 
-- [ ] **Step 2: Migrate VirtualFoldersModal**
+- [x] **Step 2: Migrate VirtualFoldersModal**
 
 `panelClassName="w-full max-w-2xl flex flex-col max-h-[80vh]"`. Remove `useEscapeKey(onClose)` at line 20 and its import. Add `titleId`.
 
@@ -784,7 +784,7 @@ Intentional behaviour change: this dialog currently has **no** backdrop click ha
 
 Intentional visible changes: backdrop `bg-black/50` → `bg-black/60`, and the panel gains `animate-modal-in`.
 
-- [ ] **Step 3: Migrate TreeStatsModal**
+- [x] **Step 3: Migrate TreeStatsModal**
 
 `panelClassName="w-full max-w-4xl flex flex-col max-h-[80vh]"`. This dialog suppresses backdrop close while a nested confirm is open, so replace that inline ternary with the prop:
 
@@ -800,7 +800,7 @@ Intentional visible changes: backdrop `bg-black/50` → `bg-black/60`, and the p
 
 Remove `useEscapeKey(onClose)` at line 39 and its import. With `closeOnEscape={!pendingDelete}`, Escape while the confirm is open is handled by the confirm alone — which is the behaviour the inline ternary was reaching for.
 
-- [ ] **Step 4: Migrate OrphanValuesModal**
+- [x] **Step 4: Migrate OrphanValuesModal**
 
 `panelClassName="w-full max-w-3xl flex flex-col max-h-[85vh]"`, `layer="nested"` (it opens from inside `DbOverviewModal`, and currently hardcodes `z-[60]`). Same suppression pattern as Task 6 Step 3, keyed on `pending`:
 
@@ -817,11 +817,11 @@ Remove `useEscapeKey(onClose)` at line 39 and its import. With `closeOnEscape={!
 
 Remove `useEscapeKey(onClose)` at line 25 and its import.
 
-- [ ] **Step 5: Migrate HelpModal**
+- [x] **Step 5: Migrate HelpModal**
 
 `panelClassName="w-full max-w-6xl max-h-[90vh] overflow-y-auto"`. Remove `useEscapeKey(onClose)` at line 76 and its import. Add `titleId`.
 
-- [ ] **Step 6: Run the gate**
+- [x] **Step 6: Run the gate**
 
 Run: `npx tsc --noEmit && npm run lint && npm test`
 Expected: clean.
@@ -830,7 +830,7 @@ Expected: clean.
 
 Run `npm run dev`. Open Tree Statistics, trigger a subtree delete confirm, press Escape once. Expected: only the confirm closes, the statistics dialog stays open. Press Escape again: the statistics dialog closes. Repeat for Database overview → Orphan values.
 
-- [ ] **Step 8: Commit**
+- [x] **Step 8: Commit**
 
 ```bash
 git add src/components/modals/
@@ -846,11 +846,11 @@ git commit -m "refactor(modals): migrate list dialogs to Modal shell"
 - Modify: `src/components/modals/OptimizeModal.tsx:241-243`
 - Modify: `src/components/modals/HistoryModal.tsx:96-98`
 
-- [ ] **Step 1: Migrate AutoCreateAliasModal**
+- [x] **Step 1: Migrate AutoCreateAliasModal**
 
 `panelClassName="w-full max-w-6xl flex flex-col max-h-[95vh]"`. Remove `useEscapeKey(onClose)` at line 69 and its import. Add `titleId`.
 
-- [ ] **Step 2: Migrate OptimizeModal**
+- [x] **Step 2: Migrate OptimizeModal**
 
 `panelClassName="w-full max-w-[95vw] max-h-[90vh] h-[90vh] flex flex-col"`. Remove `useEscapeKey(onClose)` at line 99 and its import. Add `titleId`.
 
@@ -863,7 +863,7 @@ onKeyDown={e => {
 }}
 ```
 
-- [ ] **Step 3: Migrate HistoryModal**
+- [x] **Step 3: Migrate HistoryModal**
 
 This dialog computes its own `zClass` because it can be opened either standalone or from within another dialog. Map that to the `layer` prop.
 
@@ -882,12 +882,12 @@ Find the `zClass` definition (it is computed above the return, near line 94) and
 
 Remove `useEscapeKey(onClose)` at line 36 and its import.
 
-- [ ] **Step 4: Run the gate**
+- [x] **Step 4: Run the gate**
 
 Run: `npx tsc --noEmit && npm run lint && npm test`
 Expected: clean.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/components/modals/
@@ -905,7 +905,7 @@ The three hardest. Each has close logic the shell must not override.
 - Modify: `src/components/modals/DpValuesModal.tsx:261-267`
 - Modify: `src/components/modals/ObjectEditModal.tsx:276-332`
 
-- [ ] **Step 1: Migrate DbOverviewModal**
+- [x] **Step 1: Migrate DbOverviewModal**
 
 It suppresses backdrop close while any of four nested things is open. Collapse that into one derived boolean:
 
@@ -924,7 +924,7 @@ return (
 
 Remove `useEscapeKey(onClose)` at line 42 and its import.
 
-- [ ] **Step 2: Migrate DpValuesModal**
+- [x] **Step 2: Migrate DpValuesModal**
 
 `panelClassName="w-full max-w-7xl flex flex-col h-[85vh]"`, `layer="nested"` (it currently hardcodes `z-[60]`).
 
@@ -943,7 +943,7 @@ This file's `useEscapeKey` at lines 70–71 implements "Escape closes an open co
 
 Read lines 70–80 first and confirm every condition the old handler checked appears in the `closeOnEscape` expression. This file has four `fixed inset-0` occurrences — only the one at line 263 is this dialog's own backdrop. The others are nested overlays; leave them.
 
-- [ ] **Step 3: Migrate ObjectEditModal**
+- [x] **Step 3: Migrate ObjectEditModal**
 
 The hardest. It intercepts *every* close path when the form is dirty, routing through `openCloseConfirm()`, and it has a hand-rolled Escape handler at line 164 rather than `useEscapeKey`.
 
@@ -988,7 +988,7 @@ return createPortal(
 
 Keep the `createPortal` import for this reason. Once `CopyDatapointModal` is itself on the shell (Task 4), the outer `createPortal` and fragment become redundant — collapsing them is a safe follow-up, not part of this step.
 
-- [ ] **Step 4: Run the gate**
+- [x] **Step 4: Run the gate**
 
 Run: `npx tsc --noEmit && npm run lint && npm test`
 Expected: clean, including the existing `src/components/modals/ObjectEditModal.test.tsx`.
@@ -997,7 +997,7 @@ Expected: clean, including the existing `src/components/modals/ObjectEditModal.t
 
 Run `npm run dev`. Open a datapoint, edit a field, then attempt to close three ways: Escape, backdrop click, and the X button. All three must show the unsaved-changes confirm rather than discarding. Then close without editing and confirm it closes immediately on all three.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add src/components/modals/
@@ -1012,18 +1012,18 @@ git commit -m "refactor(modals): migrate dialogs with custom close semantics"
 - Modify: `src/hooks/useEscapeKey.ts` (delete if unused)
 - Modify: `CLAUDE.md`
 
-- [ ] **Step 1: Check whether useEscapeKey still has callers**
+- [x] **Step 1: Check whether useEscapeKey still has callers**
 
 Run: `grep -rn "useEscapeKey" src/`
 Expected: only `src/hooks/useEscapeKey.ts` itself, if every migration removed its call. If any callers remain outside `src/components/modals/`, leave the hook in place and skip Step 2.
 
-- [ ] **Step 2: Delete the hook if it has no callers**
+- [x] **Step 2: Delete the hook if it has no callers**
 
 ```bash
 git rm src/hooks/useEscapeKey.ts
 ```
 
-- [ ] **Step 3: Document the shell in CLAUDE.md**
+- [x] **Step 3: Document the shell in CLAUDE.md**
 
 In the "Key Patterns" section, add:
 
@@ -1042,7 +1042,7 @@ In the "Key Components" table, add a row:
 Run: `npx tsc --noEmit && npm run lint && npm test && npm run build`
 Expected: all clean.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add -A
@@ -1050,6 +1050,46 @@ git commit -m "refactor(modals): drop useEscapeKey, document Modal shell"
 ```
 
 ---
+
+## Implementation notes (2026-07-23)
+
+Executed on `feat/modal-shell`, merged to `master` as `03288e2`. All code steps are
+ticked; every manual browser step below is still open.
+
+Where reality differed from the plan:
+
+- **23 dialogs, not 22.** `DbBackupModal` was missing from the list. Three further
+  hand-rolled dialogs lived outside `src/components/modals/` and were migrated too:
+  the script-index confirm in `Layout.tsx`, the clear-storage confirm inside
+  `SettingsModal`, and `ModalErrorFallback` in `App.tsx`.
+- **`DpValuesModal`'s three inline popups** (purge, add, dedupe) were migrated as
+  well, on `layer="top"`. Their in-flight guards became `closeOnEscape` /
+  `closeOnBackdrop` expressions. That removed the last `useEscapeKey` caller, so
+  Task 9 Step 2 could run after all — the plan expected the hook to survive.
+- **The plan's `closeOnEscape={!historyOpen}` for `DpValuesModal` was wrong.** The
+  handler it replaced also dismissed the three inline popups; using the plan's
+  version verbatim would have deleted that behaviour.
+- **`HistoryModal`'s `zClass` has three values**, not two. The plan's binary
+  `base`/`nested` mapping would have dropped the chart from `z-[70]` to `z-[60]`,
+  behind its own parent when opened from `DpValuesModal`.
+- **`DbOverviewModal`'s backdrop ternary had five conditions**, not the four listed;
+  `restoreOpen` was missing from the plan.
+- **Test files are `.tsx`**, not `.ts` — they contain JSX. There is no jest-dom, so
+  `toHaveAttribute` was replaced with `getAttribute()`.
+- **`SettingsModal`'s panel was `shadow-xl`**, an outlier the plan did not mention;
+  it now takes the shell's `shadow-2xl`.
+- **Colour and radius overrides use the `!` modifier** (`!border-red-300`). Relying
+  on a plain class to beat the shell's — as the plan suggested for `rounded-2xl` —
+  depends on the order Tailwind emits the two utilities in, not on class order.
+- **`panelClassName` outliers were normalized afterwards** in a separate commit:
+  a redundant `max-h` in `OptimizeModal`, `mx-4` doubling the shell's `p-4` in two
+  confirms, and `rounded-2xl` in `ValueEditModal` unified to the shared radius.
+- **A pre-existing bug surfaced during verification** and is fixed in `637ee99`:
+  the global Escape shortcut in `App.tsx` cleared `selectedId` unconditionally,
+  unmounting `ObjectEditModal` through its own unsaved-changes confirm. It now
+  stands down while any modal is on the stack, via a new `hasOpenModal()`.
+- **`npm run build` fails** on a type error in `StateListUtils.test.ts` that
+  predates this work and reproduces on `master` — hence Task 9 Step 4 is unticked.
 
 ## Verification
 
