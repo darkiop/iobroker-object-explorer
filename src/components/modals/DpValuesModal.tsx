@@ -1,7 +1,5 @@
-import { createPortal } from 'react-dom';
 import { X, Table2, Loader2, AlertTriangle, ChevronLeft, ChevronRight, Pencil, Check, Trash2, Copy, Rows3, RefreshCw, Plus, LineChart, Download } from 'lucide-react';
 import { useState } from 'react';
-import { useEscapeKey } from '../../hooks/useEscapeKey';
 import { useDpValues, useDpValueSpan, useDpNumericId } from '../../hooks/useObjectQueries';
 import { updateDpValue, insertDpValue, deleteHistoryEntry, deleteHistoryRange, getDpValueCount, tsTableForType, buildDpValuesSql, buildDpPurgeSql, buildDpInsertSql, buildDpDedupeSql, findConsecutiveDuplicateTs, findConsecutiveDuplicateRows, deleteDpValuesByTs } from '../../api/iobroker';
 import type { DumpRow } from '../../api/dbBackup';
@@ -13,6 +11,8 @@ import { ColoredId } from '../../utils/coloredId';
 import StyledCheckbox from '../ui/StyledCheckbox';
 import HistoryModal from './HistoryModal';
 import { DbWarningBanner } from './DbWarningBanner';
+import Modal from '../ui/Modal';
+import { useEscapeKey } from '../../hooks/useEscapeKey';
 
 const PAGE_SIZE = 20;
 
@@ -79,8 +79,10 @@ export default function DpValuesModal({ id, type, language, onClose }: Props) {
   // Numbers must be entered explicitly; '' would silently become 0.
   const addValValid = String(type) === 'string' || String(type) === 'boolean' || addVal.trim() !== '';
 
-  // Escape closes an open confirm first, the modal only when none is open.
+  // Escape is handled here rather than by the Modal shell: it dismisses an open
+  // confirm/add popup first, and closes the dialog only when none is open.
   useEscapeKey(() => {
+    if (historyOpen) return;
     if (confirmPurge) {
       if (!purging) setConfirmPurge(false);
     } else if (confirmDedupe) {
@@ -335,14 +337,15 @@ export default function DpValuesModal({ id, type, language, onClose }: Props) {
   const thClass = 'px-2 py-2 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 whitespace-nowrap';
   const tdClass = 'px-2 py-1.5 text-xs text-gray-700 dark:text-gray-300 whitespace-nowrap';
 
-  return createPortal(
-    <div
-      className="fixed inset-0 z-[60] flex items-center justify-center animate-backdrop-in bg-black/60 backdrop-blur-sm p-4"
-      onClick={historyOpen ? undefined : onClose}
-    >
-      <div
-        className="w-full max-w-7xl bg-white dark:bg-gray-900 animate-modal-in rounded-xl shadow-2xl border border-gray-200 dark:border-gray-700 flex flex-col h-[85vh]"
-        onClick={(e) => e.stopPropagation()}
+  return (
+    <>
+      <Modal
+        onClose={onClose}
+        panelClassName="w-full max-w-7xl flex flex-col h-[85vh]"
+        layer="nested"
+        closeOnBackdrop={!historyOpen}
+        closeOnEscape={false}
+        titleId="dp-values-title"
       >
         {/* Header — title/meta on the first line, actions on the second, so the
             button row does not squeeze the id and the badges. */}
@@ -350,7 +353,7 @@ export default function DpValuesModal({ id, type, language, onClose }: Props) {
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
               <Table2 size={15} className="text-blue-500 shrink-0" />
-              <h2 className="text-sm font-semibold text-gray-800 dark:text-gray-100 shrink-0">
+              <h2 id="dp-values-title" className="text-sm font-semibold text-gray-800 dark:text-gray-100 shrink-0">
                 {isEn ? 'Stored values' : 'Gespeicherte Werte'}
               </h2>
               <ColoredId id={id} className="text-xs font-mono truncate" />
@@ -703,7 +706,7 @@ export default function DpValuesModal({ id, type, language, onClose }: Props) {
             </button>
           </div>
         </div>
-      </div>
+      </Modal>
 
       {/* Purge confirm — sits above the modal */}
       {confirmPurge && (
@@ -1108,8 +1111,7 @@ export default function DpValuesModal({ id, type, language, onClose }: Props) {
           onClose={() => setHistoryOpen(false)}
         />
       )}
-    </div>,
-    document.body
+    </>
   );
 }
 
