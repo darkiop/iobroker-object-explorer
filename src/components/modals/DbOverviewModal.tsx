@@ -14,6 +14,7 @@ import { getTypeColor } from '../../utils/typeColor';
 import DpValuesModal from './DpValuesModal';
 import OrphanValuesModal from './OrphanValuesModal';
 import DbBackupModal from './DbBackupModal';
+import { DbWarningBanner } from './DbWarningBanner';
 import HistoryModal from './HistoryModal';
 import StyledCheckbox from '../ui/StyledCheckbox';
 import { ColoredId } from '../../utils/coloredId';
@@ -458,14 +459,7 @@ export default function DbOverviewModal({ onClose, language }: Props) {
         </div>
 
         {/* Irreversible-action warning */}
-        <div className="shrink-0 flex items-center gap-2 px-5 py-2 bg-red-50 dark:bg-red-900/20 border-b border-red-200 dark:border-red-800">
-          <AlertTriangle size={14} className="text-red-500 shrink-0" />
-          <span className="text-xs font-semibold text-red-700 dark:text-red-300">
-            {isEn
-              ? 'Warning: changes and deletions made here act directly on the database and cannot be undone.'
-              : 'Achtung: Änderungen und Löschungen hier wirken direkt auf die Datenbank und können nicht rückgängig gemacht werden.'}
-          </span>
-        </div>
+        <DbWarningBanner isEn={isEn} />
 
         {/* Body */}
         <div className="overflow-auto flex-1 min-h-0">

@@ -87,6 +87,10 @@ export interface AppSettings {
    *  dedupe, orphan delete) downloads a JSON dump of the affected rows first and
    *  aborts the delete if that export fails. On by default. */
   dbBackupBeforeDelete: boolean;
+  /** When on, the DB modals (DbOverviewModal, DpValuesModal) show the red
+   *  "acts directly on the database" banner. On by default; the banner's X
+   *  turns it off permanently, the settings toggle brings it back. */
+  showDbWarning: boolean;
   /** When on, the search pattern defaults to `alias.0.*` on first load (no saved
    *  filter state yet). On by default. Turn off to start with `*` instead. */
   defaultAliasFilterOnStartup: boolean;
@@ -133,6 +137,7 @@ export function getDefaultAppSettings(): AppSettings {
     includeIdPrefixes: [],
     dragDropEnabled: false,
     dbBackupBeforeDelete: true,
+    showDbWarning: true,
     defaultAliasFilterOnStartup: true,
   };
 }
@@ -225,6 +230,7 @@ export function loadAppSettings(): AppSettings {
       // Default on: an absent key (settings saved before this feature existed)
       // must mean "backup enabled", so `!== false` rather than `=== true`.
       dbBackupBeforeDelete: parsed.dbBackupBeforeDelete !== false,
+      showDbWarning: parsed.showDbWarning !== false,
       defaultAliasFilterOnStartup: parsed.defaultAliasFilterOnStartup !== false,
     };
   } catch { return fallback; }

@@ -12,6 +12,7 @@ import { useDbBackup } from '../../hooks/useDbBackup';
 import { ColoredId } from '../../utils/coloredId';
 import StyledCheckbox from '../ui/StyledCheckbox';
 import HistoryModal from './HistoryModal';
+import { DbWarningBanner } from './DbWarningBanner';
 
 const PAGE_SIZE = 20;
 
@@ -479,14 +480,7 @@ export default function DpValuesModal({ id, type, language, onClose }: Props) {
         </div>
 
         {/* Irreversible-action warning */}
-        <div className="shrink-0 flex items-center gap-2 px-5 py-2 bg-red-50 dark:bg-red-900/20 border-b border-red-200 dark:border-red-800">
-          <AlertTriangle size={14} className="text-red-500 shrink-0" />
-          <span className="text-xs font-semibold text-red-700 dark:text-red-300">
-            {isEn
-              ? 'Warning: changes and deletions made here act directly on the database and cannot be undone.'
-              : 'Achtung: Änderungen und Löschungen hier wirken direkt auf die Datenbank und können nicht rückgängig gemacht werden.'}
-          </span>
-        </div>
+        <DbWarningBanner isEn={isEn} />
 
         {/* Timestamp filter */}
         <div className="flex items-center gap-2 px-5 py-2 border-b border-gray-200 dark:border-gray-700 shrink-0 flex-wrap">

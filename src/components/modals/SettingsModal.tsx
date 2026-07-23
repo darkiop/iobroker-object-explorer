@@ -152,6 +152,7 @@ export default function SettingsModal({ namespaceSuggestions = [] }: { namespace
       includeIdPrefixes: settingsDraft.includeIdPrefixes ?? [],
       dragDropEnabled: settingsDraft.dragDropEnabled ?? false,
       dbBackupBeforeDelete: settingsDraft.dbBackupBeforeDelete ?? true,
+      showDbWarning: settingsDraft.showDbWarning ?? true,
       defaultAliasFilterOnStartup: settingsDraft.defaultAliasFilterOnStartup ?? true,
     };
     applySettings(next);
@@ -429,6 +430,15 @@ export default function SettingsModal({ namespaceSuggestions = [] }: { namespace
                       {isEn
                         ? 'Downloads a JSON dump of the affected rows before delete-all, 3-month purge, dedupe and orphan delete. If the export fails, nothing is deleted.'
                         : 'Lädt vor Delete-all, 3-Monats-Purge, Dedupe und Orphan-Delete einen JSON-Dump der betroffenen Zeilen herunter. Schlägt der Export fehl, wird nichts gelöscht.'}
+                    </p>
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <SettingsToggleRow isEn={isEn} labelEn="Show database warning banner" labelDe="DB-Warnhinweis anzeigen"
+                      value={settingsDraft.showDbWarning ?? true} onToggle={() => setSettingsDraft((prev) => ({ ...prev, showDbWarning: !prev.showDbWarning }))} />
+                    <p className="text-[11px] text-gray-400 dark:text-gray-500 leading-relaxed">
+                      {isEn
+                        ? 'Red banner at the top of the database modals reminding that changes act directly on the database. Can also be dismissed with its X.'
+                        : 'Roter Hinweis oben in den Datenbank-Dialogen, dass Änderungen direkt auf die Datenbank wirken. Lässt sich auch über das X schließen.'}
                     </p>
                   </div>
                   <div className="flex flex-col gap-1">
