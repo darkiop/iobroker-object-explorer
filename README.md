@@ -263,7 +263,7 @@ Left side (action buttons):
 | **Optimize** | <img src="https://api.iconify.design/lucide:wand-2.svg?color=%236b7280" width="16"> | Opens OptimizeModal — scans datapoints for missing metadata (room, function, role, name, description, unit, min/max, type) and allows bulk-fixing them inline with batch controls |
 | **Database** | <img src="https://api.iconify.design/lucide:database.svg?color=%236b7280" width="16"> | Opens DbOverviewModal — lists all datapoints stored in the `sql.0` database (via `getDpOverview`), with per-row value count, DB-name rename, and history deletion — see [Database Overview](#database-overview-dboverviewmodal) |
 | **Alias Replace** | <img src="https://api.iconify.design/lucide:link-2.svg?color=%236b7280" width="16"> | Appears when at least one checked row starts with `alias.`; opens Find & Replace in Alias Targets modal pre-filled with the first selected alias target |
-| **Auto Alias** | <img src="https://api.iconify.design/lucide:link-2.svg?color=%236b7280" width="16"> | Auto-creates aliases for all child states of the current device/channel path (requires tree filter or non-glob ID filter) |
+| **Auto Alias** | <img src="https://api.iconify.design/lucide:link-2.svg?color=%236b7280" width="16"> | Auto-creates aliases for the **checked rows** — the alias base path is the common ancestor of the checked IDs (`alias.*` rows are ignored); disabled while nothing is checked |
 | **History** | <img src="https://api.iconify.design/lucide:history.svg?color=%236b7280" width="16"> | Opens HistoryModal for 1–2 checked datapoints with history (disabled otherwise) |
 | **Delete N** | <img src="https://api.iconify.design/lucide:trash-2.svg?color=%236b7280" width="16"> | Appears when rows are checked; deletes all selected datapoints after confirmation |
 
@@ -326,6 +326,7 @@ Opened via the gear icon in the header. Changes are applied only on **Save** (dr
 | Animate group expand/collapse | on/off | off | Smooth CSS animation when expanding/collapsing path groups |
 | Hide alias source/target lines | on/off | off | Hides the extra sub-rows showing an alias's source/target datapoint beneath the alias row |
 | Drag & drop to create aliases | on/off | off | Lets you drag a datapoint row onto an `alias.0.*` row or folder/device/channel header (dual-pane view only) to open the Create Alias dialog pre-filled; off by default to avoid click latency from the native `draggable` attribute — see [Drag & drop to create aliases](#drag--drop-to-create-aliases) |
+| Back up database values before deleting | on/off | on | Downloads a JSON dump of the affected rows before delete-all, the 3-month purge, dedupe and orphan delete. If the export fails, nothing is deleted — see [Backup & Restore](#backup--restore-db-values) |
 | Sidebar tree font size | S / M / L / XL | M | Text size in the object tree |
 | Tree count badge | Off / Objects / States / Both | Objects | What count is shown in the badge next to each tree node |
 | Auto-refresh objects | Off / 30 s / 1 m / 5 m / 10 m | Off | Periodic background re-fetch of the full object cache |
@@ -380,9 +381,10 @@ Enable **"Drag & drop to create aliases"** in Settings → Display (**off by def
 
 ### Auto-Create Aliases from Device
 
-Opened via **right-click on a device or channel node → "Auto-create aliases…"** in the tree.
+Opened via **right-click on a device or channel node → "Auto-create aliases…"** in the tree or in a separator row, or via the **Auto Alias** toolbar button with rows checked.
 
-- Enter a **base path** (e.g. `alias.0.Wohnzimmer.Heizung`) — all child state datapoints are listed below it with their suggested alias IDs
+- **Scope**: from the toolbar it lists exactly the checked rows, and the base path is derived from their common ancestor. From a context menu it lists *all* child states of the clicked path (`sourceIds` is `null` there)
+- Enter a **base path** (e.g. `alias.0.Wohnzimmer.Heizung`) — the source datapoints are listed below it with their suggested alias IDs
 - Each row is pre-filled with the source name, type, role, and unit
 - Check/uncheck individual datapoints; **All** / **None** buttons for quick selection
 - Optionally assign a **Room** and **Function** enum to all created aliases at once
@@ -481,7 +483,10 @@ Lists all datapoints that actually have data stored in the **`sql.0` database** 
 - **Per-column filters** (row of inputs under the header): text columns match a substring of the *formatted* cell value; the status column is a select over the four `DpStatus` values (`ok`, `logging-off`, `orphan`, `unknown`); `ts`/`*Ts` columns offer relative age buckets compared against a `Date.now()` cutoff (rows with a missing or non-numeric timestamp never match); the count column filters only rows already counted. Filters combine with AND, the header shows `filtered / total`, and **Clear filters** resets them
 - **Value count** (on demand): the **Values** column shows a `#` button per row — click to count that datapoint's stored values (fast, type-specific indexed query on `ts_number`/`ts_string`/`ts_bool`). Header **Count** button counts all currently shown rows sequentially. Full-table counting is intentionally *not* automatic — a `GROUP BY` over the whole `ts_number` table is too slow on large databases (single-datapoint lookups stay fast)
 - **Rename in DB** (pencil on row hover): updates `datapoints.name` via a raw `query` `UPDATE`. History is preserved (the `ts_*` tables reference the numeric `datapoints.id`, not the name), and existing target names are rejected. This touches **only the database** — it does not rename the ioBroker object (use [Rename Datapoint](#rename-datapoint) for that)
-- **Delete DB values** (trash on row hover): removes all stored values for the datapoint via `deleteAll` (irreversible, with inline confirmation)
+- **Refresh** (header): invalidates the `dpOverview` query key prefix — the numeric-id and table-stats child queries come along — and clears the on-demand row counts, which live in component state and would otherwise keep showing pre-change numbers after a delete or rename
+- **Clear DB values** (eraser on row hover): removes all stored values via `deleteAll`, which acts on the datapoint's current type table and leaves the `datapoints` row standing (irreversible, with inline confirmation)
+- **Remove from DB entirely** (trash on row hover): `deleteDpCompletely()` clears every value table — a datapoint whose type changed keeps rows in its previous table — then drops the `datapoints` row. Deletes chunk-wise so a large datapoint does not become one long-locking statement
+- **Export** (download on row hover): downloads a JSON dump of that datapoint's values without deleting anything — see [Backup & Restore](#backup--restore-db-values)
 
 > **⚠️ Raw SQL:** Rename and count use the `sql.0` `query` command against the configured database (name defaults to `iobroker`, set in `src/api/iobroker.ts` → `SQL_DB_NAME`). Single quotes in IDs are escaped.
 
@@ -498,6 +503,31 @@ Finds value rows in `ts_number` / `ts_string` / `ts_bool` whose numeric `id` no 
 - **Per-group delete**: re-checks with `NOT EXISTS` at delete time and restricts the target to the `TS_TABLES` whitelist. Irreversible
 
 > ⚠️ Distinct from the `orphan` **status** in the overview table, which marks a datapoint that has no ioBroker object. Here it is the DB row that has no datapoint.
+
+- **Per-group export** (download on group hover): dumps that orphan series to JSON without deleting it
+
+#### Backup & Restore DB values
+
+**Backup before delete** — Settings → Display → **"Back up database values before deleting"** (`dbBackupBeforeDelete`, **on** by default). The four destructive DB actions — clear/remove a datapoint in the overview, the 3-month purge and dedupe in DpValuesModal, and the orphan-group delete — first download a JSON dump of exactly the affected rows. **A failed export aborts the delete**; a dump written after the delete would be worthless, and one that fails silently is worse than none.
+
+- **Format** (`src/api/dbBackup.ts`, deliberately IO-free and unit-tested): `{ format: 'iobroker-object-explorer/db-dump', version: 1, createdAt, source: { db, host }, trigger, truncated, series[] }`. A series is `named` (has an `id`) or `orphan` (has a numeric `dbId`), carries its `table` / `type` / `range` / `count`, and stores rows as `[ts, val, ack, q, sourceName]` tuples — array-of-arrays rather than objects, roughly 60 % smaller at 500 k rows. The column order is pinned by `DUMP_VERSION`
+- **Row cap**: `DB_DUMP_MAX_ROWS` = 2 000 000 (~88 MB of JSON, ~285 MB heap; V8 caps strings at ~536 M chars ≈ 12 M rows). Above the cap the UI stops and asks — export the newest `cap` rows or cancel — rather than silently dropping the oldest ones. Fetching runs in `sendTo` batches with an abort button
+- **Trigger** is recorded in the dump (`delete-all`, `purge`, `dedupe`, `orphan-delete`, `manual`) and appears in the filename (`iobroker-dbdump-<trigger>-<subject>-<date>.json`)
+- **A full remove** exports via `exportAllTables()` (one series per value table) instead of the single-table path — otherwise the dump would sign off on rows it never captured
+
+**Manual export** (trigger `manual`, no delete): download icon per row in DbOverviewModal, **Export** button in the DpValuesModal toolbar (honours the active timestamp filter), download icon per group in OrphanValuesModal.
+
+**Restore** — **Restore** button in the Database Overview header opens `DbBackupModal`: pick a dump file, and every series is classified against the live `datapoints` table before anything is written.
+
+| Status | Meaning |
+|---|---|
+| `ok` | writable, preselected |
+| `missing` | a named series whose `id` is gone from `datapoints` — the restore never creates datapoints, that is the adapter's job |
+| `blocked` | an orphan series whose numeric `dbId` is in use again (MariaDB reuses `AUTO_INCREMENT` gaps), so writing would inject foreign values into a live series |
+
+- Nothing outside `DUMP_TABLES` (`ts_number` / `ts_string` / `ts_bool`) is accepted — a dump is a user-picked file, and its table name and numeric ids end up in SQL, so `validateDump()` rejects on the first problem with a message shown verbatim
+- Writes are batched **`INSERT IGNORE`**, so re-running the same file is safe and an aborted run can simply be repeated; the report counts `inserted` / already present / `missing` / `blocked`
+- A dump flagged `truncated` is called out before restore; rows whose `sourceName` no longer resolves are written with no source and reported
 
 ---
 
@@ -909,6 +939,7 @@ All writes go directly to the REST API. React Query optimistic updates (`onMutat
 |------|----------|
 | `src/types/iobroker.ts` | TypeScript interfaces (IoBrokerState, IoBrokerObject, …) |
 | `src/api/iobroker.ts` | REST API client with global object cache, alias reverse map, enum helpers |
+| `src/api/dbBackup.ts` | IO-free dump format: build / serialize / validate / parse, restore classification, filename |
 | `src/hooks/useStates.ts` | Re-export barrel (useObjectMutations + useEnumMutations) |
 | `src/hooks/useObjectQueries.ts` | React Query hooks (objects, states, history, room/function enums, CRUD) |
 | `src/hooks/useObjectMutations.ts` | Mutation hooks for object CRUD (create, update, delete, rename, move) |
@@ -921,6 +952,7 @@ All writes go directly to the REST API. React Query optimistic updates (`onMutat
 | `src/hooks/useColumnResize.ts` | Drag-to-resize column logic with `localStorage` persistence |
 | `src/hooks/useBatchEdit.ts` | Batch edit state and mutation logic for checked rows |
 | `src/hooks/useApiConnectivity.ts` | Online/offline detection and periodic connectivity probe |
+| `src/hooks/useDbBackup.ts` | Runs export and restore of `ts_*` rows: batched fetch with progress/abort, row cap, `INSERT IGNORE` writes |
 | `src/hooks/useEscapeKey.ts` | Shared ESC key handler for modals |
 | `src/hooks/useInstallPrompt.ts` | Captures `beforeinstallprompt`; exposes `canInstall` / `install` for the header install button |
 | `src/pwa.ts` | Service worker registration; `setPwaCallbacks()` / `triggerSwUpdate()` |
@@ -963,9 +995,10 @@ All writes go directly to the REST API. React Query optimistic updates (`onMutat
 | `src/components/modals/EnumManagerModal.tsx` | Room and function enum manager |
 | `src/components/modals/OptimizeModal.tsx` | Metadata quality scanner with inline batch fix controls |
 | `src/components/modals/TreeStatsModal.tsx` | Namespace statistics table with subtree delete and script index |
-| `src/components/modals/DbOverviewModal.tsx` | Lists datapoints stored in the `sql.0` database (getDpOverview); per-column filters, per-row value count, DB rename, history delete |
-| `src/components/modals/DpValuesModal.tsx` | Stored value rows for one datapoint; row count + oldest-value badges, inline edit, dedupe, 3-month purge |
-| `src/components/modals/OrphanValuesModal.tsx` | Scans `ts_*` for value rows whose id is gone from `datapoints`; per-group delete with SQL preview |
+| `src/components/modals/DbOverviewModal.tsx` | Lists datapoints stored in the `sql.0` database (getDpOverview); per-column filters, per-row value count, DB rename, refresh, per-row clear / full remove / JSON export |
+| `src/components/modals/DpValuesModal.tsx` | Stored value rows for one datapoint; row count + oldest-value badges, inline edit, dedupe, 3-month purge, JSON export |
+| `src/components/modals/OrphanValuesModal.tsx` | Scans `ts_*` for value rows whose id is gone from `datapoints`; per-group export and delete with SQL preview |
+| `src/components/modals/DbBackupModal.tsx` | Restores a JSON dump: file picker, per-series ok/missing/blocked status, batched `INSERT IGNORE` |
 | `src/components/modals/HelpModal.tsx` | In-app help / feature overview |
 | `src/components/modals/SettingsModal.tsx` | All settings tabs (Connection, Display, Columns, Filters) |
 | `src/components/modals/StateListModals.tsx` | Modal container rendered within StateList context |

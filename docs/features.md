@@ -100,7 +100,7 @@
 - Move datapoint: path change with validation
 - Create alias: suggests `alias.0.<source-id>`; carries over name, type, role, unit, read/write, min/max/step, states and description from the source
 - Replace alias target (AliasReplaceModal): find & replace across all alias read/write targets with preview
-- Auto-create aliases (AutoCreateAliasModal): create `alias.0.*` entries for all state children of a device at once, assigning room/function directly
+- Auto-create aliases (AutoCreateAliasModal): create `alias.0.*` entries in one go, assigning room/function directly — for all state children of a device from the context menus, or for exactly the checked rows from the Auto Alias toolbar button (base path = their common ancestor)
 
 ## Virtual Folders (VirtualFoldersModal)
 
@@ -155,7 +155,8 @@
 - Per-row value count on demand (type-specific indexed query); "Count and sort desc" counts all shown rows and sorts by count
 - Per-column filter row: text columns match the formatted cell value, the status column uses a select over the four `DpStatus` values, epoch columns offer relative age buckets
 - Rename the DB name via raw query (`UPDATE datapoints`) — history preserved, object untouched; existing target names rejected, quotes escaped
-- Delete all stored values per row, with confirmation
+- Per row: clear all stored values (datapoint row stays) or remove the datapoint from the database entirely (all value tables + the `datapoints` row), each with confirmation
+- Refresh button: re-reads the overview and drops the cached on-demand row counts
 - Numeric DB id column, sortable columns, type column colored via `getTypeColor`
 - "Copy SQL" button in both DB modals (`buildDpValuesSql` / `buildDpOverviewSql`)
 - Per-row chart button opens the history modal on top of the DB modal
@@ -172,7 +173,13 @@
 
 - Scans for `ts_*` value rows whose numeric id no longer exists in `datapoints`
 - Runs automatically when the modal opens (probes the id gaps in `datapoints` instead of a full table scan); the button rescans, e.g. after deleting a group
-- Per-group delete with SQL preview
+- Per-group export and delete with SQL preview
+
+### Backup & Restore (DbBackupModal)
+
+- "Back up database values before deleting" (Settings → Display, on by default) downloads a JSON dump of the affected rows before delete-all, the 3-month purge, dedupe and orphan delete; a failed export aborts the delete
+- Manual JSON export without deleting: per row in the overview, per group in the orphan view, and for the active timestamp filter in the stored-values view
+- Restore from a dump: every series is classified against the live `datapoints` table as ok / missing / blocked, only ok is preselected, and writes use `INSERT IGNORE` so re-running the same file is safe
 
 ## Metadata Optimization (OptimizeModal)
 
@@ -226,6 +233,7 @@
 - Filters: configurable quick-filter buttons, include script IDs, load only visible state values (`loadOnlyVisibleStateValues`), ID prefix filter (`includeIdPrefixes`), default alias filter on startup
 - Performance: object auto-refresh, cache settings (reloads + TTL)
 - Enable drag & drop (dual-pane only)
+- Back up database values before deleting (`dbBackupBeforeDelete`, on by default)
 - Changes live in a settings draft — applied on "Save"; a few toggles (expertMode, toolbarLabels, groupByPath) save immediately
 
 ## UI & General
