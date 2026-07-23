@@ -42,6 +42,7 @@ import { DEFAULT_COLS } from './components/statelist/StateListColumns';
 import type { SortKey } from './components/statelist/StateListColumns';
 import { TooltipProvider } from './components/ui/Tooltip';
 import Modal from './components/ui/Modal';
+import { hasOpenModal } from './hooks/useModalStack';
 
 const PANEL2_DEFAULT_COLS: SortKey[] = DEFAULT_COLS.filter(
   (k) => !(['write', 'history', 'custom', 'smart', 'alias', 'scripts', 'name', 'ack', 'ts'] as SortKey[]).includes(k)
@@ -156,7 +157,7 @@ function AppContent() {
 
   // ── UI Context ───────────────────────────────────────────────────────────
   const {
-    appSettings, settingsOpen, setSettingsOpen, shortcutsOpen, setShortcutsOpen,
+    appSettings, settingsOpen, shortcutsOpen, setShortcutsOpen,
     handleScriptRefreshConfirmed, expertMode, handleToggleExpertMode,
   } = useUIContext();
   const queryClient = useQueryClient();
@@ -506,7 +507,10 @@ function AppContent() {
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
       if (e.key === 'Escape') {
-        if (settingsOpen) { setSettingsOpen(false); return; }
+        // A dialog owns Escape while it is open — clearing the selection here
+        // would unmount ObjectEditModal straight through its unsaved-changes
+        // confirm. The Modal shell closes the topmost dialog itself.
+        if (hasOpenModal()) return;
         setSelectedId(null);
         return;
       }
@@ -520,7 +524,7 @@ function AppContent() {
     }
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [settingsOpen, selectedId, appSettings.panel2Open, setSettingsOpen, setSelectedId, setActivePanelIdx]);
+  }, [appSettings.panel2Open, setSelectedId, setActivePanelIdx]);
 
   // ── Render ───────────────────────────────────────────────────────────────
   return (

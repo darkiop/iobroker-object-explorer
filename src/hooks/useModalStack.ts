@@ -7,6 +7,15 @@ function notify() {
   listeners.forEach((fn) => fn());
 }
 
+/**
+ * Whether any modal is currently mounted. For global keyboard handlers that
+ * must stand down while a dialog owns the interaction — read it at event time,
+ * it does not trigger a re-render.
+ */
+export function hasOpenModal(): boolean {
+  return stack.length > 0;
+}
+
 /** Test-only: clears the stack between cases. */
 export function __resetModalStack() {
   stack = [];

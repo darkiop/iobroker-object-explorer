@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { render, cleanup } from '@testing-library/react';
-import { useModalStack, __resetModalStack } from './useModalStack';
+import { useModalStack, hasOpenModal, __resetModalStack } from './useModalStack';
 
 afterEach(() => { cleanup(); __resetModalStack(); });
 
@@ -23,6 +23,14 @@ describe('useModalStack', () => {
     render(<><Probe label="a" onTop={cb} /><Probe label="b" onTop={cb} /></>);
     expect(seen.a).toBe(false);
     expect(seen.b).toBe(true);
+  });
+
+  it('reports whether any modal is open, for global key handlers', () => {
+    expect(hasOpenModal()).toBe(false);
+    const { unmount } = render(<Probe label="a" onTop={() => {}} />);
+    expect(hasOpenModal()).toBe(true);
+    unmount();
+    expect(hasOpenModal()).toBe(false);
   });
 
   it('promotes the previous modal back to topmost when the top unmounts', () => {

@@ -51,12 +51,6 @@ export default function Layout({ sidebar, children, apiConnected = true, realtim
   const onOpenSettings = openSettings;
   const onShowShortcuts = () => setShortcutsOpen(true);
   const onCancelScriptRefresh = () => setConfirmScriptRefresh(false);
-  useEffect(() => {
-    if (!confirmScriptRefresh) return;
-    const fn = (e: KeyboardEvent) => { if (e.key === 'Escape') onCancelScriptRefresh(); };
-    document.addEventListener('keydown', fn);
-    return () => document.removeEventListener('keydown', fn);
-  }, [confirmScriptRefresh]);
   const [sidebarWidth, setSidebarWidth] = useState(() => {
     const stored = parseInt(localStorage.getItem(LS_SIDEBAR_WIDTH) ?? '', 10);
     return Number.isFinite(stored) ? Math.max(180, Math.min(600, stored)) : 360;
