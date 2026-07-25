@@ -208,6 +208,25 @@ export default function HistoryChart({ stateId, unit, fillHeight = false, extraS
     setViewWindow({ start: 0, end: maxIndex });
   }, [options, activeChartData.length, maxIndex]);
 
+  // ResponsiveContainer measures its parent on first paint. Inside a modal the
+  // panel has no size yet then, so the first measurement is -1 and Recharts logs
+  // "The width(-1) and height(-1) of chart should be greater than 0". Gate the
+  // chart on a real measured width instead of rendering it before layout. B-07.
+  const [containerWidth, setContainerWidth] = useState(0);
+  useEffect(() => {
+    const el = chartContainerRef.current;
+    if (!el) return;
+    const measure = () => setContainerWidth(el.clientWidth);
+    measure();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
+    if (ro) ro.observe(el);
+    else window.addEventListener('resize', measure);
+    return () => {
+      if (ro) ro.disconnect();
+      else window.removeEventListener('resize', measure);
+    };
+  }, [isLoading, isError, chartData.length, viewMode]);
+
   const xDomain = useMemo<[number, number] | undefined>(() => {
     if (!viewWindow || activeChartData.length === 0) return undefined;
     const startTs = activeChartData[viewWindow.start]?.ts;
@@ -997,9 +1016,11 @@ export default function HistoryChart({ stateId, unit, fillHeight = false, extraS
           onWheel={zoomWithWheel}
           className={`${fillHeight ? 'flex-1 min-h-0' : ''} ${deleteMode ? '' : 'cursor-grab active:cursor-grabbing'}`.trim()}
         >
-          <ResponsiveContainer width="100%" height={fillHeight ? '100%' : 250}>
-            {renderChart()}
-          </ResponsiveContainer>
+          {containerWidth > 0 && (
+            <ResponsiveContainer width="100%" height={fillHeight ? '100%' : 250}>
+              {renderChart()}
+            </ResponsiveContainer>
+          )}
         </div>
       )}
 
