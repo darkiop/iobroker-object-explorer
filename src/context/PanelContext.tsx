@@ -2,9 +2,13 @@ import { createContext, useContext, type ReactNode } from 'react';
 import type { SortKey } from '../components/statelist/StateListColumns';
 
 export interface PanelContextValue {
+  /** Which panel this context belongs to. 1 is the primary panel. */
+  panelId: 1 | 2;
   colFilters: Partial<Record<SortKey, string>>;
   handleColFilterChange: (filters: Partial<Record<SortKey, string>>) => void;
   pattern: string;
+  /** Sets this panel's search pattern. Panel 1 delegates to FilterContext. */
+  handleSearch: (pattern: string) => void;
   treeFilter: string | null;
   handleClearTreeFilter: () => void;
   sidebarToggleSeq: number;

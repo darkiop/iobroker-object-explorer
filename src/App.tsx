@@ -469,9 +469,11 @@ function AppContent() {
   }, [setP2Pattern]);
 
   const panel2PanelCtx: PanelContextValue = {
+    panelId: 2,
     colFilters: p2ColFilters,
     handleColFilterChange: p2HandleColFilterChange,
     pattern: p2Pattern,
+    handleSearch: setP2Pattern,
     treeFilter: p2TreeFilter,
     handleClearTreeFilter: p2HandleClearTreeFilter,
     sidebarToggleSeq,  // shared — sidebar width change affects both panels
