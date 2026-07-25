@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useRef, useEffect, useImperativeHandle } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { X, History, Mic2, Trash2, Plus, Minus, Lock, Link2, ChevronDown, ChevronRight, Wrench, FolderOpen, Folder, Cpu, Layers, FileCode2, Copy, Pencil } from 'lucide-react';
+import { X, History, Mic2, Trash2, Plus, Minus, Lock, Link2, ChevronDown, ChevronRight, Wrench, FolderOpen, Folder, Cpu, Layers, FileCode2, Copy, Pencil, Download, Upload, Tag, BarChart2, Wand2, FolderX, Database, RotateCcw, AlignLeft, EyeOff, Maximize2 } from 'lucide-react';
 import { useExtendObject, useAllRoles, useAllUnits, useDeleteObject, useRoomEnums, useUpdateRoomMembership, useUpdateRoomMembershipBatch, useFunctionEnums, useUpdateFunctionMembership, useUpdateFunctionMembershipBatch, useAllScriptSources } from '../../hooks/useStates';
 import { hasHistory, hasSmartName, isGlobPattern } from '../../api/iobroker';
 import { useStateListModals } from '../../hooks/useStateListModals';
@@ -17,7 +17,8 @@ import { ColoredId } from '../../utils/coloredId';
 import { getTypeColor } from '../../utils/typeColor';
 import { useToast } from '../../context/ToastContext';
 import { usePanelContext } from '../../context/PanelContext';
-import { useCommands } from '../../context/CommandContext';
+import { useCommands, type Command } from '../../context/CommandContext';
+import { useRegisterCommands } from '../../hooks/useRegisterCommands';
 import { useFilterContext } from '../../context/FilterContext';
 import { useSelectionContext } from '../../context/SelectionContext';
 import { useAppSettingsContext } from '../../context/UIContext';
@@ -790,6 +791,50 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
       setFocusedId(null);
     }
   }
+
+  // Palette commands. `run` closures delegate through a ref refreshed every
+  // render, so a stored command always calls the current handler (toggles read
+  // live `showDesc`/`hideAliasSubRows`) even though registration only re-runs
+  // when the id set changes — see useRegisterCommands.
+  const cmdHandlersRef = React.useRef<Record<string, () => void>>({});
+  cmdHandlersRef.current = {
+    'new-datapoint': () => setNewDatapointOpen(true),
+    'new-alias': () => setNewAliasOpen(true),
+    'export-csv': () => handleExport('csv'),
+    'export-json': () => handleExport('json'),
+    'import': () => setImportOpen(true),
+    'enums': onOpenEnumManager,
+    'stats': () => setShowStats(true),
+    'optimize': () => { setOptimizePath(undefined); setOptimizeOpen(true); },
+    'virtual-folders': () => setVirtualFoldersOpen(true),
+    'db-overview': () => setDbOverviewOpen(true),
+    'script-index': () => setConfirmScriptRefresh(true),
+    'toggle-group': () => onToggleGroupByPath?.(),
+    'toggle-desc': () => persistSettings({ ...appSettings, showDesc: !showDesc }),
+    'toggle-alias-rows': () => persistSettings({ ...appSettings, hideAliasSubRows: !hideAliasSubRows }),
+    'fit-columns': () => fitToContainer(),
+    'reset-filters': () => resetAllFilters(),
+  };
+  const runCmd = React.useCallback((id: string) => () => cmdHandlersRef.current[id]?.(), []);
+
+  useRegisterCommands(useMemo<Command[]>(() => [
+    { id: 'new-datapoint', titleEn: 'New datapoint', titleDe: 'Neuer Datenpunkt', group: 'create', icon: Plus, panelId, run: runCmd('new-datapoint') },
+    { id: 'new-alias', titleEn: 'New alias', titleDe: 'Neuer Alias', group: 'create', icon: Link2, panelId, run: runCmd('new-alias') },
+    { id: 'export-csv', titleEn: 'Export as CSV', titleDe: 'Als CSV exportieren', group: 'data', icon: Download, panelId, run: runCmd('export-csv') },
+    { id: 'export-json', titleEn: 'Export as JSON', titleDe: 'Als JSON exportieren', group: 'data', icon: Download, panelId, run: runCmd('export-json') },
+    { id: 'import', titleEn: 'Import datapoints', titleDe: 'Datenpunkte importieren', group: 'data', icon: Upload, panelId, run: runCmd('import') },
+    { id: 'enums', titleEn: 'Manage enums', titleDe: 'Enums verwalten', group: 'data', icon: Tag, keywords: ['rooms', 'functions', 'räume', 'funktionen'], panelId, run: runCmd('enums') },
+    { id: 'stats', titleEn: 'Namespace statistics', titleDe: 'Namespace-Statistik', group: 'analyze', icon: BarChart2, panelId, run: runCmd('stats') },
+    { id: 'optimize', titleEn: 'Analyze metadata quality', titleDe: 'Metadaten-Qualität analysieren', group: 'analyze', icon: Wand2, panelId, run: runCmd('optimize') },
+    { id: 'virtual-folders', titleEn: 'Find virtual folders', titleDe: 'Virtuelle Ordner finden', group: 'analyze', icon: FolderX, panelId, run: runCmd('virtual-folders') },
+    { id: 'db-overview', titleEn: 'Database overview', titleDe: 'Datenbank-Übersicht', group: 'analyze', icon: Database, panelId, run: runCmd('db-overview') },
+    { id: 'script-index', titleEn: 'Refresh script index', titleDe: 'Skript-Index aktualisieren', group: 'analyze', icon: RotateCcw, panelId, run: runCmd('script-index') },
+    { id: 'toggle-group', titleEn: 'Toggle grouped view', titleDe: 'Gruppierte Ansicht umschalten', group: 'view', icon: FolderOpen, panelId, run: runCmd('toggle-group') },
+    { id: 'toggle-desc', titleEn: 'Toggle description column', titleDe: 'Beschreibungsspalte umschalten', group: 'view', icon: AlignLeft, panelId, run: runCmd('toggle-desc') },
+    { id: 'toggle-alias-rows', titleEn: 'Toggle alias sub-rows', titleDe: 'Alias-Unterzeilen umschalten', group: 'view', icon: EyeOff, panelId, run: runCmd('toggle-alias-rows') },
+    { id: 'fit-columns', titleEn: 'Stretch columns to fit', titleDe: 'Spalten auf 100% strecken', group: 'view', icon: Maximize2, panelId, run: runCmd('fit-columns') },
+    { id: 'reset-filters', titleEn: 'Reset all filters', titleDe: 'Alle Filter zurücksetzen', group: 'view', icon: X, panelId, run: runCmd('reset-filters') },
+  ], [panelId, runCmd]));
 
   return (
     <>
