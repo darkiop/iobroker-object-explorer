@@ -20,6 +20,7 @@ const AutoCreateAliasModal = lazy(() => import('./components/modals/AutoCreateAl
 // NOTE: also statically imported in StateListModals.tsx — not a real split chunk yet
 const CreateAliasModal = lazy(() => import('./components/modals/CreateAliasModal'));
 const SettingsModal = lazy(() => import('./components/modals/SettingsModal'));
+const CommandPalette = lazy(() => import('./components/ui/CommandPalette'));
 import { useAllObjects, useFilteredObjects, useStateValues, useRoomMap, useFunctionMap, useRoomEnums, useFunctionEnums, useAliasMap } from './hooks/useStates';
 import { matchesTreeSearchStandalone } from './hooks/useTreeState';
 import { useApiConnectivity } from './hooks/useApiConnectivity';
@@ -39,6 +40,7 @@ import { PanelContextProvider } from './context/PanelContext';
 import type { PanelContextValue } from './context/PanelContext';
 import { SelectionContextProvider, useSelectionContext } from './context/SelectionContext';
 import { UIContextProvider, useUIContext, DEFAULT_QUICK_PATTERNS } from './context/UIContext';
+import { CommandProvider } from './context/CommandContext';
 import { DEFAULT_COLS } from './components/statelist/StateListColumns';
 import type { SortKey } from './components/statelist/StateListColumns';
 import { TooltipProvider } from './components/ui/Tooltip';
@@ -159,6 +161,7 @@ function AppContent() {
   // ── UI Context ───────────────────────────────────────────────────────────
   const {
     appSettings, settingsOpen, shortcutsOpen, setShortcutsOpen,
+    paletteOpen, setPaletteOpen,
     handleScriptRefreshConfirmed, expertMode, handleToggleExpertMode,
   } = useUIContext();
   const queryClient = useQueryClient();
@@ -904,6 +907,20 @@ function AppContent() {
             <SettingsModal namespaceSuggestions={namespaceSuggestions} />
           </Suspense>
         )}
+        {paletteOpen && (
+          <Suspense fallback={null}>
+            <CommandPalette
+              onClose={() => setPaletteOpen(false)}
+              language={appSettings.language}
+              allObjectIds={Object.keys(allObjects)}
+              onNavigateTo={(id) => handleNavigateTo([id])}
+              onApplyPattern={(p) => handleSearch(p)}
+              roomNames={roomEnums.map((r) => r.name)}
+              functionNames={functionEnums.map((f) => f.name)}
+              roleNames={allRoleNames}
+            />
+          </Suspense>
+        )}
         </ErrorBoundary>
 
         <div ref={panelContainerRef} className="flex-1 min-h-0 flex flex-row overflow-hidden">
@@ -1097,9 +1114,11 @@ export default function App() {
               <UIContextProvider>
                 <FilterContextProvider>
                   <SelectionContextProvider>
-                    <Profiler id="app" onRender={recordCommit}>
-                      <AppContent />
-                    </Profiler>
+                    <CommandProvider>
+                      <Profiler id="app" onRender={recordCommit}>
+                        <AppContent />
+                      </Profiler>
+                    </CommandProvider>
                     <ToastContainer />
                     <PwaManager />
                   </SelectionContextProvider>

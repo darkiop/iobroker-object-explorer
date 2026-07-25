@@ -22,6 +22,7 @@ interface SearchCommand {
 }
 
 const SHORTCUTS: Shortcut[] = [
+  { keys: [isMac ? '⌘ K' : 'Ctrl K'], descEn: 'Open command palette', descDe: 'Befehlspalette öffnen' },
   { keys: [isMac ? '⌘ B' : 'Ctrl B'], descEn: 'Toggle sidebar', descDe: 'Seitenleiste ein-/ausblenden' },
   { keys: [isMac ? '⌘ F' : 'Ctrl F'], descEn: 'Focus search', descDe: 'Suche fokussieren' },
   { keys: [isMac ? '⌘ .' : 'Ctrl .'], descEn: 'Open settings', descDe: 'Einstellungen öffnen' },

@@ -40,7 +40,7 @@ const LS_SIDEBAR_COLLAPSED = 'iobroker-explorer-sidebar-collapsed';
 export default function Layout({ sidebar, children, apiConnected = true, realtimeTransport, realtimeStatus, realtimeFallback = false, browserOffline = false, lastUpdated, onManualRefresh, paused = false, onTogglePause, onConfirmScriptRefresh, headerExtra, onExtraReset, onFocusSearch }: LayoutProps) {
   const {
     appSettings, confirmScriptRefresh, scriptLastUpdated,
-    setConfirmScriptRefresh, openSettings, setShortcutsOpen,
+    setConfirmScriptRefresh, openSettings, setShortcutsOpen, setPaletteOpen,
     persistSettings,
   } = useUIContext();
   const { handleSidebarToggle, hasAnyFilter, resetAllFilters, canGoBack, goBack, canGoForward, goForward } = useFilterContext();
@@ -130,6 +130,13 @@ export default function Layout({ sidebar, children, apiConnected = true, realtim
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      // Ctrl/Cmd+K must open the palette even from the search box, so it is
+      // checked before the input early-return below.
+      if (e.key === 'k' && (e.metaKey || e.ctrlKey)) {
+        e.preventDefault();
+        setPaletteOpen(true);
+        return;
+      }
       const tag = (e.target as HTMLElement).tagName;
       const editable = (e.target as HTMLElement).isContentEditable;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || editable) return;
@@ -148,7 +155,7 @@ export default function Layout({ sidebar, children, apiConnected = true, realtim
     };
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [onShowShortcuts, onOpenSettings, onFocusSearch]);
+  }, [onShowShortcuts, onOpenSettings, onFocusSearch, setPaletteOpen]);
 
   const handleMouseDown = useCallback((e: React.MouseEvent) => {
     dragging.current = true;
