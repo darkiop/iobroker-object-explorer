@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useRef, useEffect, useImperativeHandle } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { X, History, Mic2, Trash2, Plus, Minus, Lock, Link2, ChevronDown, ChevronRight, Wrench, FolderOpen, Folder, Cpu, Layers, FileCode2, Copy, Pencil } from 'lucide-react';
+import { X, History, Mic2, Trash2, Plus, Minus, Lock, Link2, ChevronDown, ChevronRight, Wrench, FolderOpen, Folder, Cpu, Layers, FileCode2, Copy, Pencil, Download, Upload, Tag, BarChart2, Wand2, FolderX, Database, RotateCcw, AlignLeft, EyeOff, Maximize2 } from 'lucide-react';
 import { useExtendObject, useAllRoles, useAllUnits, useDeleteObject, useRoomEnums, useUpdateRoomMembership, useUpdateRoomMembershipBatch, useFunctionEnums, useUpdateFunctionMembership, useUpdateFunctionMembershipBatch, useAllScriptSources } from '../../hooks/useStates';
 import { hasHistory, hasSmartName, isGlobPattern } from '../../api/iobroker';
 import { useStateListModals } from '../../hooks/useStateListModals';
@@ -17,6 +17,8 @@ import { ColoredId } from '../../utils/coloredId';
 import { getTypeColor } from '../../utils/typeColor';
 import { useToast } from '../../context/ToastContext';
 import { usePanelContext } from '../../context/PanelContext';
+import { useCommands, type Command } from '../../context/CommandContext';
+import { useRegisterCommands } from '../../hooks/useRegisterCommands';
 import { useFilterContext } from '../../context/FilterContext';
 import { useSelectionContext } from '../../context/SelectionContext';
 import { useAppSettingsContext } from '../../context/UIContext';
@@ -72,7 +74,9 @@ import { DEFAULT_COLS, BUILTIN_DEFAULT_WIDTHS, BUILTIN_MIN_WIDTHS, BUILTIN_MAX_W
 
 
 function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allObjectIds, exportIds, onNavigateTo, onOpenInOtherPanel, forceHideToolbarLabels, visibleColsOverride, onVisibleColsChange, groupByPathOverride, onToggleGroupByPathOverride, historyIds, smartIds, onVisibleIdsChange, dragEnabled = false, onDropAlias }: StateListProps, ref: React.ForwardedRef<StateListHandle>) {
-  const { colFilters, handleColFilterChange: onColFilterChange, pattern, treeFilter, handleClearTreeFilter: onClearTreeFilter, sidebarToggleSeq, fulltextEnabled, handleTreeScope, resetAllFilters } = usePanelContext();
+  const { panelId, colFilters, handleColFilterChange: onColFilterChange, pattern, treeFilter, handleClearTreeFilter: onClearTreeFilter, sidebarToggleSeq, fulltextEnabled, handleTreeScope, resetAllFilters } = usePanelContext();
+  const { setFocusedPanel } = useCommands();
+  const markFocused = React.useCallback(() => setFocusedPanel(panelId), [setFocusedPanel, panelId]);
   const { treeSearch } = useFilterContext();
   const { selectedId, setSelectedId: onSelect, setHistoryModalId: _setHistoryModalId, setEnumManagerOpen, setAliasReplaceInitialStr, setEditInitialTab, setAutoAliasDeviceId, setAutoAliasSourceIds } = useSelectionContext();
   const { appSettings, expertMode, scriptUsedIds, scriptsFetching, scriptLastUpdated, setScriptUsedIds, setConfirmScriptRefresh, handleToggleGroupByPath: _handleToggleGroupByPath, persistSettings } = useAppSettingsContext();
@@ -151,6 +155,8 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
     editObjInitialTab, setEditObjInitialTab,
     exportMenuOpen, setExportMenuOpen,
     exportMenuRef,
+    overflowMenuOpen, setOverflowMenuOpen,
+    overflowMenuRef,
     ctxMenu, setCtxMenu,
     sepCtxMenu, setSepCtxMenu,
   } = useStateListModals();
@@ -788,9 +794,57 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
     }
   }
 
+  // Palette commands. `run` closures delegate through a ref refreshed every
+  // render, so a stored command always calls the current handler (toggles read
+  // live `showDesc`/`hideAliasSubRows`) even though registration only re-runs
+  // when the id set changes — see useRegisterCommands.
+  const cmdHandlersRef = React.useRef<Record<string, () => void>>({});
+  cmdHandlersRef.current = {
+    'new-datapoint': () => setNewDatapointOpen(true),
+    'new-alias': () => setNewAliasOpen(true),
+    'export-csv': () => handleExport('csv'),
+    'export-json': () => handleExport('json'),
+    'import': () => setImportOpen(true),
+    'enums': onOpenEnumManager,
+    'stats': () => setShowStats(true),
+    'optimize': () => { setOptimizePath(undefined); setOptimizeOpen(true); },
+    'virtual-folders': () => setVirtualFoldersOpen(true),
+    'db-overview': () => setDbOverviewOpen(true),
+    'script-index': () => setConfirmScriptRefresh(true),
+    'toggle-group': () => onToggleGroupByPath?.(),
+    'toggle-desc': () => persistSettings({ ...appSettings, showDesc: !showDesc }),
+    'toggle-alias-rows': () => persistSettings({ ...appSettings, hideAliasSubRows: !hideAliasSubRows }),
+    'fit-columns': () => fitToContainer(),
+    'reset-filters': () => resetAllFilters(),
+    'reset-ls': () => setConfirmResetLs(true),
+  };
+  const runCmd = React.useCallback((id: string) => () => cmdHandlersRef.current[id]?.(), []);
+
+  useRegisterCommands(useMemo<Command[]>(() => [
+    { id: 'new-datapoint', titleEn: 'New datapoint', titleDe: 'Neuer Datenpunkt', group: 'create', icon: Plus, panelId, run: runCmd('new-datapoint') },
+    { id: 'new-alias', titleEn: 'New alias', titleDe: 'Neuer Alias', group: 'create', icon: Link2, panelId, run: runCmd('new-alias') },
+    { id: 'export-csv', titleEn: 'Export as CSV', titleDe: 'Als CSV exportieren', group: 'data', icon: Download, panelId, run: runCmd('export-csv') },
+    { id: 'export-json', titleEn: 'Export as JSON', titleDe: 'Als JSON exportieren', group: 'data', icon: Download, panelId, run: runCmd('export-json') },
+    { id: 'import', titleEn: 'Import datapoints', titleDe: 'Datenpunkte importieren', group: 'data', icon: Upload, panelId, run: runCmd('import') },
+    { id: 'enums', titleEn: 'Manage enums', titleDe: 'Enums verwalten', group: 'data', icon: Tag, keywords: ['rooms', 'functions', 'räume', 'funktionen'], panelId, run: runCmd('enums') },
+    { id: 'stats', titleEn: 'Namespace statistics', titleDe: 'Namespace-Statistik', group: 'analyze', icon: BarChart2, panelId, run: runCmd('stats') },
+    { id: 'optimize', titleEn: 'Analyze metadata quality', titleDe: 'Metadaten-Qualität analysieren', group: 'analyze', icon: Wand2, panelId, run: runCmd('optimize') },
+    { id: 'virtual-folders', titleEn: 'Find virtual folders', titleDe: 'Virtuelle Ordner finden', group: 'analyze', icon: FolderX, panelId, run: runCmd('virtual-folders') },
+    { id: 'db-overview', titleEn: 'Database overview', titleDe: 'Datenbank-Übersicht', group: 'analyze', icon: Database, panelId, run: runCmd('db-overview') },
+    { id: 'script-index', titleEn: 'Refresh script index', titleDe: 'Skript-Index aktualisieren', group: 'analyze', icon: RotateCcw, panelId, run: runCmd('script-index') },
+    { id: 'toggle-group', titleEn: 'Toggle grouped view', titleDe: 'Gruppierte Ansicht umschalten', group: 'view', icon: FolderOpen, panelId, run: runCmd('toggle-group') },
+    { id: 'toggle-desc', titleEn: 'Toggle description column', titleDe: 'Beschreibungsspalte umschalten', group: 'view', icon: AlignLeft, panelId, run: runCmd('toggle-desc') },
+    { id: 'toggle-alias-rows', titleEn: 'Toggle alias sub-rows', titleDe: 'Alias-Unterzeilen umschalten', group: 'view', icon: EyeOff, panelId, run: runCmd('toggle-alias-rows') },
+    { id: 'fit-columns', titleEn: 'Stretch columns to fit', titleDe: 'Spalten auf 100% strecken', group: 'view', icon: Maximize2, panelId, run: runCmd('fit-columns') },
+    { id: 'reset-filters', titleEn: 'Reset all filters', titleDe: 'Alle Filter zurücksetzen', group: 'view', icon: X, panelId, run: runCmd('reset-filters') },
+    // Hidden: destructive local-storage reset, reachable only via the SettingsModal
+    // "Danger zone" button (findCommand), never listed one Enter away in the palette.
+    { id: 'reset-ls', titleEn: 'Reset local settings', titleDe: 'Lokale Einstellungen zurücksetzen', group: 'settings', panelId, hidden: true, run: runCmd('reset-ls') },
+  ], [panelId, runCmd]));
+
   return (
     <>
-    <div className="flex flex-col h-full">
+    <div className="flex flex-col h-full" onMouseDownCapture={markFocused} onFocusCapture={markFocused}>
       <StateListToolbar
         isEn={isEn}
         language={language as 'en' | 'de'}
@@ -810,8 +864,11 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
         objects={objects}
         newMenuOpen={newMenuOpen}
         exportMenuOpen={exportMenuOpen}
+        overflowMenuOpen={overflowMenuOpen}
         newMenuRef={newMenuRef}
         exportMenuRef={exportMenuRef}
+        overflowMenuRef={overflowMenuRef}
+        onOverflowMenuToggle={() => setOverflowMenuOpen((v) => !v)}
         onNewMenuToggle={() => setNewMenuOpen((v) => !v)}
         onNewDatapoint={() => { setNewDatapointOpen(true); setNewMenuOpen(false); }}
         onNewAlias={() => { setNewAliasOpen(true); setNewMenuOpen(false); }}
@@ -836,7 +893,6 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
         onToggleGroupByPath={() => onToggleGroupByPath?.()}
         onToggleShortenGroupPaths={() => persistSettings({ ...appSettings, shortenGroupPaths: !shortenGroupPaths })}
         onFitToContainer={fitToContainer}
-        onResetLs={() => setConfirmResetLs(true)}
         onColChange={handleColChange}
       />
       <StateListBatchBar

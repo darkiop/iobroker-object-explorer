@@ -4,6 +4,7 @@ import { X, ChevronDown, Check, Loader2, AlertCircle, Trash2, ExternalLink, Plus
 import type { DateFormatSetting } from '../statelist/StateListColumns';
 import { ALL_COLUMNS, DEFAULT_COLS, getColumnLabel, CONFIGURABLE_WIDTH_COLS, BUILTIN_DEFAULT_WIDTHS, BUILTIN_MIN_WIDTHS, BUILTIN_MAX_WIDTHS } from '../statelist/StateListColumns';
 import { useAppSettingsContext, useUIOverlayContext, DEFAULT_QUICK_PATTERNS, getDefaultAppSettings, normalizeQuickPattern } from '../../context/UIContext';
+import { useCommands } from '../../context/CommandContext';
 import type { AppSettings, UiFontSize, UiRowHeight } from '../../context/UIContext';
 import { useFilterContext } from '../../context/FilterContext';
 import { clearObjectsCache, getConnections, setConnections, getActiveConnectionId, switchToConnection } from '../../api/iobroker';
@@ -73,7 +74,12 @@ export default function SettingsModal({ namespaceSuggestions = [] }: { namespace
   const { theme, setTheme } = useTheme();
   const { setSettingsOpen } = useUIOverlayContext();
   const { setQuickPatterns } = useFilterContext();
+  const { findCommand, dispatch } = useCommands();
   const onClose = () => setSettingsOpen(false);
+  // Reset lives in the focused StateList (it owns the column state). Close
+  // Settings first so its own confirm dialog is not hidden behind this modal.
+  const resetLsCmd = findCommand('reset-ls');
+  const handleResetLs = () => { setSettingsOpen(false); if (resetLsCmd) dispatch(resetLsCmd); };
 
   const [settingsTab, setSettingsTab] = useState<'connections' | 'display' | 'columns' | 'filters' | 'namespaces'>('connections');
   const [settingsDraft, setSettingsDraft] = useState<AppSettings>(() => initDraftFromSettings(appSettings));
@@ -677,6 +683,29 @@ export default function SettingsModal({ namespaceSuggestions = [] }: { namespace
                   </table>
                 </div>
               </div>
+
+              {resetLsCmd && (
+                <>
+                  <div className="border-t border-gray-200 dark:border-gray-700" />
+                  <div className="flex flex-col gap-3">
+                    <SettingsGroupLabel isEn={isEn} en="Danger zone" de="Gefahrenzone" />
+                    <div className="flex items-center justify-between gap-4">
+                      <span className="text-xs text-gray-500 dark:text-gray-400">
+                        {isEn
+                          ? 'Reset visible columns and column widths to their defaults.'
+                          : 'Angezeigte Spalten und Spaltenbreiten auf die Standardwerte zurücksetzen.'}
+                      </span>
+                      <button
+                        onClick={handleResetLs}
+                        className="shrink-0 flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-red-600 bg-red-500/10 hover:bg-red-500/20 dark:text-red-400 dark:hover:bg-red-500/20 transition-colors"
+                      >
+                        <Trash2 size={13} />
+                        {isEn ? 'Reset table layout' : 'Tabellenlayout zurücksetzen'}
+                      </button>
+                    </div>
+                  </div>
+                </>
+              )}
 
             </div>
           )}

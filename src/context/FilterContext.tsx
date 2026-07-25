@@ -487,9 +487,11 @@ export function FilterContextProvider({ children }: { children: ReactNode }) {
   ]);
 
   const panel1Value: PanelContextValue = useMemo(() => ({
+    panelId: 1,
     colFilters,
     handleColFilterChange,
     pattern,
+    handleSearch,
     treeFilter,
     handleClearTreeFilter,
     sidebarToggleSeq,
@@ -497,7 +499,7 @@ export function FilterContextProvider({ children }: { children: ReactNode }) {
     handleTreeScope,
     resetAllFilters,
   }), [
-    colFilters, handleColFilterChange, pattern, treeFilter, handleClearTreeFilter,
+    colFilters, handleColFilterChange, pattern, handleSearch, treeFilter, handleClearTreeFilter,
     sidebarToggleSeq, fulltextEnabled, handleTreeScope, resetAllFilters,
   ]);
 

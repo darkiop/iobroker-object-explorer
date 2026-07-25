@@ -25,6 +25,8 @@ export function useStateListModals() {
   const [editObjInitialTab, setEditObjInitialTab] = useState<'details' | 'json' | 'alias' | 'custom'>('details');
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
   const exportMenuRef = useRef<HTMLDivElement>(null);
+  const [overflowMenuOpen, setOverflowMenuOpen] = useState(false);
+  const overflowMenuRef = useRef<HTMLDivElement>(null);
   const [ctxMenu, setCtxMenu] = useState<{ x: number; y: number; id: string } | null>(null);
   const [sepCtxMenu, setSepCtxMenu] = useState<{ x: number; y: number; prefix: string } | null>(null);
   const [virtualFoldersOpen, setVirtualFoldersOpen] = useState(false);
@@ -52,6 +54,17 @@ export function useStateListModals() {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [newMenuOpen]);
 
+  useEffect(() => {
+    if (!overflowMenuOpen) return;
+    function handleClickOutside(e: MouseEvent) {
+      if (overflowMenuRef.current && !overflowMenuRef.current.contains(e.target as Node)) {
+        setOverflowMenuOpen(false);
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [overflowMenuOpen]);
+
   return {
     newDatapointOpen, setNewDatapointOpen,
     newDatapointPrefix, setNewDatapointPrefix,
@@ -76,6 +89,8 @@ export function useStateListModals() {
     editObjInitialTab, setEditObjInitialTab,
     exportMenuOpen, setExportMenuOpen,
     exportMenuRef,
+    overflowMenuOpen, setOverflowMenuOpen,
+    overflowMenuRef,
     ctxMenu, setCtxMenu,
     sepCtxMenu, setSepCtxMenu,
     virtualFoldersOpen, setVirtualFoldersOpen,

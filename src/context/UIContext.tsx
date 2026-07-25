@@ -277,8 +277,10 @@ export interface AppSettingsContextValue {
 export interface UIOverlayContextValue {
   settingsOpen: boolean;
   shortcutsOpen: boolean;
+  paletteOpen: boolean;
   setSettingsOpen: React.Dispatch<React.SetStateAction<boolean>>;
   setShortcutsOpen: React.Dispatch<React.SetStateAction<boolean>>;
+  setPaletteOpen: React.Dispatch<React.SetStateAction<boolean>>;
   openSettings: () => void;
 }
 
@@ -307,6 +309,7 @@ export function UIContextProvider({ children }: { children: ReactNode }) {
   const [expertMode, setExpertMode] = useState<boolean>(() => localStorage.getItem(LS_EXPERT_MODE) === 'true');
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const [scriptUsedIds, setScriptUsedIds] = useState<Set<string> | null>(() => {
     const ts = localStorage.getItem('iob-script-used-ids-ts');
     if (ts && Date.now() - parseInt(ts) < 60 * 60 * 1000) {
@@ -391,8 +394,8 @@ export function UIContextProvider({ children }: { children: ReactNode }) {
 
   // Volatile value — changes on every modal open/close.
   const overlayValue = useMemo<UIOverlayContextValue>(() => ({
-    settingsOpen, shortcutsOpen, setSettingsOpen, setShortcutsOpen, openSettings,
-  }), [settingsOpen, shortcutsOpen, openSettings]);
+    settingsOpen, shortcutsOpen, paletteOpen, setSettingsOpen, setShortcutsOpen, setPaletteOpen, openSettings,
+  }), [settingsOpen, shortcutsOpen, paletteOpen, openSettings]);
 
   return (
     <AppSettingsCtx.Provider value={appSettingsValue}>

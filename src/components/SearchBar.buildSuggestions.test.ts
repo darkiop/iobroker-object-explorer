@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildSuggestions } from './SearchBar';
+import { buildSuggestions } from '../utils/searchTokens';
 
 const rooms = ['Wohnzimmer', 'Küche', 'Bad Oben'];
 const fns = ['Licht', 'Heizung'];
