@@ -1,5 +1,5 @@
 import React from 'react';
-import { X, History, Maximize2, Trash2, Plus, Link2, Download, Wand2, Upload, Tag, BarChart2, RotateCcw, EyeOff, Indent, FolderOpen, List, AlignLeft, FolderX, Database } from 'lucide-react';
+import { X, History, Maximize2, Trash2, Plus, Link2, Download, Wand2, Upload, Tag, BarChart2, RotateCcw, EyeOff, Indent, FolderOpen, List, AlignLeft, FolderX, Database, MoreHorizontal } from 'lucide-react';
 import { isGlobPattern } from '../../api/iobroker';
 import ColPicker from '../ui/ColPicker';
 import type { SortKey } from './StateListColumns';
@@ -25,8 +25,11 @@ interface StateListToolbarProps {
   objects: Record<string, IoBrokerObject>;
   newMenuOpen: boolean;
   exportMenuOpen: boolean;
+  overflowMenuOpen: boolean;
   newMenuRef: React.Ref<HTMLDivElement>;
   exportMenuRef: React.Ref<HTMLDivElement>;
+  overflowMenuRef: React.Ref<HTMLDivElement>;
+  onOverflowMenuToggle: () => void;
   onNewMenuToggle: () => void;
   onNewDatapoint: () => void;
   onNewAlias: () => void;
@@ -51,7 +54,6 @@ interface StateListToolbarProps {
   onToggleGroupByPath: () => void;
   onToggleShortenGroupPaths: () => void;
   onFitToContainer: () => void;
-  onResetLs: () => void;
   onColChange: (cols: SortKey[]) => void;
 }
 
@@ -62,14 +64,14 @@ export default function StateListToolbar({
   checkedIds, visibleCols,
   scriptsFetching, scriptLastUpdated,
   allHistoryIds, objects,
-  newMenuOpen, exportMenuOpen, newMenuRef, exportMenuRef,
-  onNewMenuToggle, onNewDatapoint, onNewAlias,
+  newMenuOpen, exportMenuOpen, overflowMenuOpen, newMenuRef, exportMenuRef, overflowMenuRef,
+  onNewMenuToggle, onNewDatapoint, onNewAlias, onOverflowMenuToggle,
   onExportMenuToggle, onExportCsv, onExportJson, onExportJsonClipboard,
   onImport, onEnums, onStats, onScriptRefresh, onOptimize, onVirtualFolders, onDbOverview,
   onAliasReplace, onAutoAlias, onHistoryOpen,
   onDeleteSelected, onClearTreeFilter,
   onToggleShowDesc, onToggleHideAliasSubRows, onToggleGroupByPath, onToggleShortenGroupPaths,
-  onFitToContainer, onResetLs, onColChange,
+  onFitToContainer, onColChange,
 }: StateListToolbarProps) {
   const checkedArr = [...checkedIds];
   const historyChecked = checkedArr.filter(id => allHistoryIds.has(id));
@@ -118,162 +120,185 @@ export default function StateListToolbar({
   return (
     <div className="flex items-center justify-between pl-1 pr-3 py-1 shrink-0 border-b border-gray-200 dark:border-gray-800">
       <div className="flex items-center gap-2">
-        <div className="relative" ref={newMenuRef}>
+        {/* ── Create ─────────────────────────────────────────── */}
+        <div className="flex items-center gap-1">
+          <div className="relative" ref={newMenuRef}>
+            <button
+              onClick={onNewMenuToggle}
+              title={isEn ? 'Create new datapoint or alias' : 'Neuen Datenpunkt oder Alias erstellen'}
+              className={`flex items-center gap-1.5 rounded-lg transition-colors ${newMenuOpen ? 'text-blue-600 bg-blue-500/15 dark:text-blue-400 dark:bg-blue-500/20' : 'text-gray-500 hover:text-blue-600 hover:bg-blue-500/10 dark:text-gray-400 dark:hover:text-blue-400 dark:hover:bg-blue-500/10'} ${showToolbarLabels ? 'px-2.5 py-1 text-xs font-medium' : 'justify-center w-7 h-7'}`}
+            >
+              <Plus size={16} />
+              {showToolbarLabels && <span>{isEn ? 'New' : 'Neu'}</span>}
+            </button>
+            {newMenuOpen && (
+              <div className="absolute left-0 top-full mt-1 z-50 flex flex-col bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 rounded shadow-lg overflow-hidden min-w-[150px]">
+                <button
+                  onClick={onNewDatapoint}
+                  className="flex items-center gap-2 px-3 py-1.5 text-xs text-left text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700"
+                >
+                  <Plus size={13} />
+                  {isEn ? 'New datapoint' : 'Neuer Datenpunkt'}
+                </button>
+                <button
+                  onClick={onNewAlias}
+                  className="flex items-center gap-2 px-3 py-1.5 text-xs text-left text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700"
+                >
+                  <Link2 size={13} />
+                  {isEn ? 'New alias' : 'Neuer Alias'}
+                </button>
+              </div>
+            )}
+          </div>
           <button
-            onClick={onNewMenuToggle}
-            title={isEn ? 'Create new datapoint or alias' : 'Neuen Datenpunkt oder Alias erstellen'}
-            className={`flex items-center gap-1.5 rounded-lg transition-colors ${newMenuOpen ? 'text-blue-600 bg-blue-500/15 dark:text-blue-400 dark:bg-blue-500/20' : 'text-gray-500 hover:text-blue-600 hover:bg-blue-500/10 dark:text-gray-400 dark:hover:text-blue-400 dark:hover:bg-blue-500/10'} ${showToolbarLabels ? 'px-2.5 py-1 text-xs font-medium' : 'justify-center w-7 h-7'}`}
-          >
-            <Plus size={16} />
-            {showToolbarLabels && <span>{isEn ? 'New' : 'Neu'}</span>}
-          </button>
-          {newMenuOpen && (
-            <div className="absolute left-0 top-full mt-1 z-50 flex flex-col bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 rounded shadow-lg overflow-hidden min-w-[150px]">
-              <button
-                onClick={onNewDatapoint}
-                className="flex items-center gap-2 px-3 py-1.5 text-xs text-left text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700"
-              >
-                <Plus size={13} />
-                {isEn ? 'New datapoint' : 'Neuer Datenpunkt'}
-              </button>
-              <button
-                onClick={onNewAlias}
-                className="flex items-center gap-2 px-3 py-1.5 text-xs text-left text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700"
-              >
-                <Link2 size={13} />
-                {isEn ? 'New alias' : 'Neuer Alias'}
-              </button>
-            </div>
-          )}
-        </div>
-        <div className="relative" ref={exportMenuRef}>
-          <button
-            onClick={onExportMenuToggle}
-            title={isEn ? 'Export filtered list (CSV or JSON)' : 'Gefilterte Liste exportieren (CSV oder JSON)'}
-            className={`flex items-center gap-1.5 rounded-lg transition-colors ${exportMenuOpen ? 'text-blue-600 bg-blue-500/15 dark:text-blue-400 dark:bg-blue-500/20' : 'text-gray-500 hover:text-blue-600 hover:bg-blue-500/10 dark:text-gray-400 dark:hover:text-blue-400 dark:hover:bg-blue-500/10'} ${showToolbarLabels ? 'px-2.5 py-1 text-xs font-medium' : 'justify-center w-7 h-7'}`}
-          >
-            <Download size={16} />
-            {showToolbarLabels && <span>Export</span>}
-          </button>
-          {exportMenuOpen && (
-            <div className="absolute left-0 top-full mt-1 z-50 flex flex-col bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 rounded shadow-lg overflow-hidden min-w-[130px]">
-              <button onClick={onExportCsv} className="px-3 py-1.5 text-xs text-left text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700">CSV</button>
-              <button onClick={onExportJson} className="px-3 py-1.5 text-xs text-left text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700">JSON</button>
-              <button onClick={onExportJsonClipboard} className="px-3 py-1.5 text-xs text-left text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700" title={isEn ? 'Copy filtered list as JSON to clipboard' : 'Gefilterte Liste als JSON in die Zwischenablage kopieren'}>{isEn ? 'JSON (Clipboard)' : 'JSON (Zwischenablage)'}</button>
-            </div>
-          )}
-        </div>
-        <button
-          onClick={onImport}
-          title={isEn ? 'Import datapoints (JSON)' : 'Datenpunkte importieren (JSON)'}
-          className={`flex items-center gap-1.5 rounded-lg text-gray-500 hover:text-blue-600 hover:bg-blue-500/10 dark:text-gray-400 dark:hover:text-blue-400 dark:hover:bg-blue-500/10 transition-colors ${showToolbarLabels ? 'px-2.5 py-1 text-xs font-medium' : 'justify-center w-7 h-7'}`}
-        >
-          <Upload size={16} />
-          {showToolbarLabels && <span>Import</span>}
-        </button>
-        <button
-          onClick={onEnums}
-          title={isEn ? 'Manage enums (rooms & functions)' : 'Enums verwalten (Räume & Funktionen)'}
-          className={`flex items-center gap-1.5 rounded-lg text-gray-500 hover:text-blue-600 hover:bg-blue-500/10 dark:text-gray-400 dark:hover:text-blue-400 dark:hover:bg-blue-500/10 transition-colors ${showToolbarLabels ? 'px-2.5 py-1 text-xs font-medium' : 'justify-center w-7 h-7'}`}
-        >
-          <Tag size={15} />
-          {showToolbarLabels && <span>{isEn ? 'Enums' : 'Enums'}</span>}
-        </button>
-        <button
-          onClick={onStats}
-          title={isEn ? 'Show namespace statistics' : 'Namespace-Statistik anzeigen'}
-          className={`flex items-center gap-1.5 rounded-lg text-gray-500 hover:text-blue-600 hover:bg-blue-500/10 dark:text-gray-400 dark:hover:text-blue-400 dark:hover:bg-blue-500/10 transition-colors ${showToolbarLabels ? 'px-2.5 py-1 text-xs font-medium' : 'justify-center w-7 h-7'}`}
-        >
-          <BarChart2 size={15} />
-          {showToolbarLabels && <span>{isEn ? 'Statistics' : 'Statistik'}</span>}
-        </button>
-        <button
-          onClick={onScriptRefresh}
-          disabled={scriptsFetching}
-          title={scriptLastUpdated
-            ? `${isEn ? 'Refresh script usage index' : 'Skript-Index aktualisieren'} · ${isEn ? 'Last update' : 'Zuletzt'}: ${new Date(scriptLastUpdated).toLocaleTimeString()}`
-            : isEn ? 'Refresh script usage index' : 'Skript-Index aktualisieren'}
-          className={`flex items-center gap-1.5 rounded-lg text-gray-500 hover:text-blue-600 hover:bg-blue-500/10 dark:text-gray-400 dark:hover:text-blue-400 dark:hover:bg-blue-500/10 transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${showToolbarLabels ? 'px-2.5 py-1 text-xs font-medium' : 'justify-center w-7 h-7'}`}
-        >
-          <RotateCcw size={15} className={scriptsFetching ? 'animate-spin' : ''} />
-          {showToolbarLabels && <span>{isEn ? 'Script Index' : 'Skript-Index'}</span>}
-        </button>
-        <button
-          onClick={onOptimize}
-          title={isEn ? 'Analyze datapoint metadata quality' : 'Metadaten-Qualität der Datenpunkte analysieren'}
-          className={`flex items-center gap-1.5 rounded-lg text-gray-500 hover:text-blue-600 hover:bg-blue-500/10 dark:text-gray-400 dark:hover:text-blue-400 dark:hover:bg-blue-500/10 transition-colors ${showToolbarLabels ? 'px-2.5 py-1 text-xs font-medium' : 'justify-center w-7 h-7'}`}
-        >
-          <Wand2 size={15} />
-          {showToolbarLabels && <span>{isEn ? 'Optimize' : 'Optimieren'}</span>}
-        </button>
-        <button
-          onClick={onVirtualFolders}
-          title={isEn ? 'Find virtual folders (no real ioBroker object)' : 'Virtuelle Ordner finden (kein echtes ioBroker-Objekt)'}
-          className={`flex items-center gap-1.5 rounded-lg text-gray-500 hover:text-yellow-600 hover:bg-yellow-500/10 dark:text-gray-400 dark:hover:text-yellow-400 dark:hover:bg-yellow-500/10 transition-colors ${showToolbarLabels ? 'px-2.5 py-1 text-xs font-medium' : 'justify-center w-7 h-7'}`}
-        >
-          <FolderX size={15} />
-          {showToolbarLabels && <span>{isEn ? 'Virtual Folders' : 'Virt. Ordner'}</span>}
-        </button>
-        <button
-          onClick={onDbOverview}
-          title={isEn ? 'Database overview (datapoints stored in sql.0)' : 'Datenbank-Übersicht (in sql.0 gespeicherte Datenpunkte)'}
-          className={`flex items-center gap-1.5 rounded-lg text-gray-500 hover:text-blue-600 hover:bg-blue-500/10 dark:text-gray-400 dark:hover:text-blue-400 dark:hover:bg-blue-500/10 transition-colors ${showToolbarLabels ? 'px-2.5 py-1 text-xs font-medium' : 'justify-center w-7 h-7'}`}
-        >
-          <Database size={15} />
-          {showToolbarLabels && <span>{isEn ? 'Database' : 'Datenbank'}</span>}
-        </button>
-        {hasAliasChecked && (
-          <button
-            onClick={handleAliasReplace}
-            title={isEn ? 'Find & Replace in alias targets' : 'Alias-Ziele suchen & ersetzen'}
-            className={`flex items-center gap-1.5 rounded-lg text-gray-500 hover:text-blue-600 hover:bg-blue-500/10 dark:text-gray-400 dark:hover:text-blue-400 dark:hover:bg-blue-500/10 transition-colors ${showToolbarLabels ? 'px-2.5 py-1 text-xs font-medium' : 'justify-center w-7 h-7'}`}
+            onClick={() => autoAliasTarget && onAutoAlias(autoAliasTarget, autoAliasSources)}
+            disabled={!autoAliasTarget}
+            title={autoAliasTarget
+              ? (isEn
+                  ? `Auto-create aliases for ${autoAliasSources.length} selected datapoint(s) under ${autoAliasTarget}`
+                  : `Aliases auto-erstellen für ${autoAliasSources.length} ausgewählte Datenpunkte unter ${autoAliasTarget}`)
+              : (isEn ? 'Select the datapoints to create aliases for first' : 'Zuerst die Datenpunkte auswählen, für die Aliase erstellt werden sollen')}
+            className={`flex items-center gap-1.5 rounded-lg text-gray-500 hover:text-blue-600 hover:bg-blue-500/10 dark:text-gray-400 dark:hover:text-blue-400 dark:hover:bg-blue-500/10 transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${showToolbarLabels ? 'px-2.5 py-1 text-xs font-medium' : 'justify-center w-7 h-7'}`}
           >
             <Link2 size={15} />
-            {showToolbarLabels && <span>{isEn ? 'Alias Replace' : 'Alias Ersetzen'}</span>}
+            {showToolbarLabels && <span>{isEn ? 'Auto Alias' : 'Auto Alias'}</span>}
           </button>
-        )}
-        <button
-          onClick={() => autoAliasTarget && onAutoAlias(autoAliasTarget, autoAliasSources)}
-          disabled={!autoAliasTarget}
-          title={autoAliasTarget
-            ? (isEn
-                ? `Auto-create aliases for ${autoAliasSources.length} selected datapoint(s) under ${autoAliasTarget}`
-                : `Aliases auto-erstellen für ${autoAliasSources.length} ausgewählte Datenpunkte unter ${autoAliasTarget}`)
-            : (isEn ? 'Select the datapoints to create aliases for first' : 'Zuerst die Datenpunkte auswählen, für die Aliase erstellt werden sollen')}
-          className={`flex items-center gap-1.5 rounded-lg text-gray-500 hover:text-blue-600 hover:bg-blue-500/10 dark:text-gray-400 dark:hover:text-blue-400 dark:hover:bg-blue-500/10 transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${showToolbarLabels ? 'px-2.5 py-1 text-xs font-medium' : 'justify-center w-7 h-7'}`}
-        >
-          <Link2 size={15} />
-          {showToolbarLabels && <span>{isEn ? 'Auto Alias' : 'Auto Alias'}</span>}
-        </button>
-        <button
-          disabled={!historyEnabled}
-          onClick={handleHistoryClick}
-          title={
-            historyEnabled
-              ? (isEn ? 'Show history chart for selected datapoint(s)' : 'Verlaufsdiagramm für ausgewählte Datenpunkte anzeigen')
-              : hasAnyHistory
-                ? (isEn ? 'Select 1–2 datapoints with history' : '1–2 Datenpunkte mit History auswählen')
-                : (isEn ? 'No datapoint with history selected' : 'Kein Datenpunkt mit History ausgewählt')
-          }
-          className={`flex items-center gap-1.5 rounded-lg transition-colors disabled:cursor-not-allowed ${
-            historyEnabled
-              ? `text-gray-500 hover:text-blue-600 hover:bg-blue-500/10 dark:text-gray-400 dark:hover:text-blue-400 dark:hover:bg-blue-500/10`
-              : `text-gray-300 dark:text-gray-600`
-          } ${showToolbarLabels ? 'px-2.5 py-1 text-xs font-medium' : 'justify-center w-7 h-7'}`}
-        >
-          <History size={15} />
-          {showToolbarLabels && <span>History</span>}
-        </button>
-        {checkedIds.size > 0 && (
+          {hasAliasChecked && (
+            <button
+              onClick={handleAliasReplace}
+              title={isEn ? 'Find & Replace in alias targets' : 'Alias-Ziele suchen & ersetzen'}
+              className={`flex items-center gap-1.5 rounded-lg text-gray-500 hover:text-blue-600 hover:bg-blue-500/10 dark:text-gray-400 dark:hover:text-blue-400 dark:hover:bg-blue-500/10 transition-colors ${showToolbarLabels ? 'px-2.5 py-1 text-xs font-medium' : 'justify-center w-7 h-7'}`}
+            >
+              <Link2 size={15} />
+              {showToolbarLabels && <span>{isEn ? 'Alias Replace' : 'Alias Ersetzen'}</span>}
+            </button>
+          )}
+        </div>
+        <div className="w-px h-5 bg-gray-200 dark:bg-gray-700 mx-1" aria-hidden />
+        {/* ── Data ───────────────────────────────────────────── */}
+        <div className="flex items-center gap-1">
+          <div className="relative" ref={exportMenuRef}>
+            <button
+              onClick={onExportMenuToggle}
+              title={isEn ? 'Export filtered list (CSV or JSON)' : 'Gefilterte Liste exportieren (CSV oder JSON)'}
+              className={`flex items-center gap-1.5 rounded-lg transition-colors ${exportMenuOpen ? 'text-blue-600 bg-blue-500/15 dark:text-blue-400 dark:bg-blue-500/20' : 'text-gray-500 hover:text-blue-600 hover:bg-blue-500/10 dark:text-gray-400 dark:hover:text-blue-400 dark:hover:bg-blue-500/10'} ${showToolbarLabels ? 'px-2.5 py-1 text-xs font-medium' : 'justify-center w-7 h-7'}`}
+            >
+              <Download size={16} />
+              {showToolbarLabels && <span>Export</span>}
+            </button>
+            {exportMenuOpen && (
+              <div className="absolute left-0 top-full mt-1 z-50 flex flex-col bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 rounded shadow-lg overflow-hidden min-w-[130px]">
+                <button onClick={onExportCsv} className="px-3 py-1.5 text-xs text-left text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700">CSV</button>
+                <button onClick={onExportJson} className="px-3 py-1.5 text-xs text-left text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700">JSON</button>
+                <button onClick={onExportJsonClipboard} className="px-3 py-1.5 text-xs text-left text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700" title={isEn ? 'Copy filtered list as JSON to clipboard' : 'Gefilterte Liste als JSON in die Zwischenablage kopieren'}>{isEn ? 'JSON (Clipboard)' : 'JSON (Zwischenablage)'}</button>
+              </div>
+            )}
+          </div>
           <button
-            onClick={onDeleteSelected}
-            title={isEn ? 'Delete selected datapoints' : 'Ausgewählte Datenpunkte löschen'}
-            className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium text-red-600 bg-red-500/10 hover:bg-red-500/20 dark:text-red-400 dark:hover:bg-red-500/20 transition-colors"
+            onClick={onImport}
+            title={isEn ? 'Import datapoints (JSON)' : 'Datenpunkte importieren (JSON)'}
+            className={`flex items-center gap-1.5 rounded-lg text-gray-500 hover:text-blue-600 hover:bg-blue-500/10 dark:text-gray-400 dark:hover:text-blue-400 dark:hover:bg-blue-500/10 transition-colors ${showToolbarLabels ? 'px-2.5 py-1 text-xs font-medium' : 'justify-center w-7 h-7'}`}
           >
-            <Trash2 size={13} />
-            {isEn ? `Delete ${checkedIds.size}` : `${checkedIds.size} löschen`}
+            <Upload size={16} />
+            {showToolbarLabels && <span>Import</span>}
           </button>
-        )}
+          <button
+            disabled={!historyEnabled}
+            onClick={handleHistoryClick}
+            title={
+              historyEnabled
+                ? (isEn ? 'Show history chart for selected datapoint(s)' : 'Verlaufsdiagramm für ausgewählte Datenpunkte anzeigen')
+                : hasAnyHistory
+                  ? (isEn ? 'Select 1–2 datapoints with history' : '1–2 Datenpunkte mit History auswählen')
+                  : (isEn ? 'No datapoint with history selected' : 'Kein Datenpunkt mit History ausgewählt')
+            }
+            className={`flex items-center gap-1.5 rounded-lg transition-colors disabled:cursor-not-allowed ${
+              historyEnabled
+                ? `text-gray-500 hover:text-blue-600 hover:bg-blue-500/10 dark:text-gray-400 dark:hover:text-blue-400 dark:hover:bg-blue-500/10`
+                : `text-gray-300 dark:text-gray-600`
+            } ${showToolbarLabels ? 'px-2.5 py-1 text-xs font-medium' : 'justify-center w-7 h-7'}`}
+          >
+            <History size={15} />
+            {showToolbarLabels && <span>History</span>}
+          </button>
+          {checkedIds.size > 0 && (
+            <button
+              onClick={onDeleteSelected}
+              title={isEn ? 'Delete selected datapoints' : 'Ausgewählte Datenpunkte löschen'}
+              className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium text-red-600 bg-red-500/10 hover:bg-red-500/20 dark:text-red-400 dark:hover:bg-red-500/20 transition-colors"
+            >
+              <Trash2 size={13} />
+              {isEn ? `Delete ${checkedIds.size}` : `${checkedIds.size} löschen`}
+            </button>
+          )}
+        </div>
+        <div className="w-px h-5 bg-gray-200 dark:bg-gray-700 mx-1" aria-hidden />
+        {/* ── Analyze (overflow menu) ────────────────────────── */}
+        <div className="flex items-center gap-1">
+          <div className="relative" ref={overflowMenuRef}>
+            <button
+              onClick={onOverflowMenuToggle}
+              title={isEn ? 'More tools' : 'Weitere Werkzeuge'}
+              className={`flex items-center gap-1.5 rounded-lg transition-colors ${overflowMenuOpen ? 'text-blue-600 bg-blue-500/15 dark:text-blue-400 dark:bg-blue-500/20' : 'text-gray-500 hover:text-blue-600 hover:bg-blue-500/10 dark:text-gray-400 dark:hover:text-blue-400 dark:hover:bg-blue-500/10'} ${showToolbarLabels ? 'px-2.5 py-1 text-xs font-medium' : 'justify-center w-7 h-7'}`}
+            >
+              <MoreHorizontal size={16} />
+              {showToolbarLabels && <span>{isEn ? 'Tools' : 'Werkzeuge'}</span>}
+            </button>
+            {overflowMenuOpen && (
+              <div className="absolute left-0 top-full mt-1 z-50 flex flex-col bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 rounded shadow-lg overflow-hidden min-w-[190px]">
+                <button
+                  onClick={() => { onEnums(); onOverflowMenuToggle(); }}
+                  className="flex items-center gap-2 px-3 py-1.5 text-xs text-left text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700"
+                >
+                  <Tag size={14} />
+                  {isEn ? 'Manage enums' : 'Enums verwalten'}
+                </button>
+                <button
+                  onClick={() => { onStats(); onOverflowMenuToggle(); }}
+                  className="flex items-center gap-2 px-3 py-1.5 text-xs text-left text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700"
+                >
+                  <BarChart2 size={14} />
+                  {isEn ? 'Namespace statistics' : 'Namespace-Statistik'}
+                </button>
+                <button
+                  onClick={() => { onScriptRefresh(); onOverflowMenuToggle(); }}
+                  disabled={scriptsFetching}
+                  title={scriptLastUpdated
+                    ? `${isEn ? 'Last update' : 'Zuletzt'}: ${new Date(scriptLastUpdated).toLocaleTimeString()}`
+                    : undefined}
+                  className="flex items-center gap-2 px-3 py-1.5 text-xs text-left text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 disabled:opacity-40 disabled:cursor-not-allowed"
+                >
+                  <RotateCcw size={14} className={scriptsFetching ? 'animate-spin' : ''} />
+                  {isEn ? 'Refresh script index' : 'Skript-Index aktualisieren'}
+                </button>
+                <button
+                  onClick={() => { onOptimize(); onOverflowMenuToggle(); }}
+                  className="flex items-center gap-2 px-3 py-1.5 text-xs text-left text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700"
+                >
+                  <Wand2 size={14} />
+                  {isEn ? 'Optimize' : 'Optimieren'}
+                </button>
+                <button
+                  onClick={() => { onVirtualFolders(); onOverflowMenuToggle(); }}
+                  className="flex items-center gap-2 px-3 py-1.5 text-xs text-left text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700"
+                >
+                  <FolderX size={14} />
+                  {isEn ? 'Find virtual folders' : 'Virtuelle Ordner finden'}
+                </button>
+                <button
+                  onClick={() => { onDbOverview(); onOverflowMenuToggle(); }}
+                  className="flex items-center gap-2 px-3 py-1.5 text-xs text-left text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700"
+                >
+                  <Database size={14} />
+                  {isEn ? 'Database overview' : 'Datenbank-Übersicht'}
+                </button>
+                <div className="border-t border-gray-200 dark:border-gray-600 px-3 py-1.5 text-[11px] text-gray-400 dark:text-gray-500">
+                  {isEn ? 'More… (Ctrl K)' : 'Mehr… (Strg K)'}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
       </div>
       <div className="flex flex-col items-center gap-0.5">
         {treeFilter && (
@@ -352,13 +377,6 @@ export default function StateListToolbar({
           className="p-2 rounded-lg transition-colors text-gray-400 hover:text-gray-600 hover:bg-gray-200 dark:text-gray-500 dark:hover:text-gray-300 dark:hover:bg-gray-700"
         >
           <Maximize2 size={17} />
-        </button>
-        <button
-          onClick={onResetLs}
-          title={isEn ? 'Reset settings (local storage)' : 'Einstellungen zurücksetzen'}
-          className="p-2 rounded-lg transition-colors text-gray-400 hover:text-red-500 hover:bg-red-500/10 dark:text-gray-500 dark:hover:text-red-400 dark:hover:bg-red-500/10"
-        >
-          <RotateCcw size={17} />
         </button>
         <ColPicker visible={visibleCols} onChange={onColChange} language={language} />
       </div>

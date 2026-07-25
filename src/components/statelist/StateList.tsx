@@ -155,6 +155,8 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
     editObjInitialTab, setEditObjInitialTab,
     exportMenuOpen, setExportMenuOpen,
     exportMenuRef,
+    overflowMenuOpen, setOverflowMenuOpen,
+    overflowMenuRef,
     ctxMenu, setCtxMenu,
     sepCtxMenu, setSepCtxMenu,
   } = useStateListModals();
@@ -814,6 +816,7 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
     'toggle-alias-rows': () => persistSettings({ ...appSettings, hideAliasSubRows: !hideAliasSubRows }),
     'fit-columns': () => fitToContainer(),
     'reset-filters': () => resetAllFilters(),
+    'reset-ls': () => setConfirmResetLs(true),
   };
   const runCmd = React.useCallback((id: string) => () => cmdHandlersRef.current[id]?.(), []);
 
@@ -834,6 +837,9 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
     { id: 'toggle-alias-rows', titleEn: 'Toggle alias sub-rows', titleDe: 'Alias-Unterzeilen umschalten', group: 'view', icon: EyeOff, panelId, run: runCmd('toggle-alias-rows') },
     { id: 'fit-columns', titleEn: 'Stretch columns to fit', titleDe: 'Spalten auf 100% strecken', group: 'view', icon: Maximize2, panelId, run: runCmd('fit-columns') },
     { id: 'reset-filters', titleEn: 'Reset all filters', titleDe: 'Alle Filter zurücksetzen', group: 'view', icon: X, panelId, run: runCmd('reset-filters') },
+    // Hidden: destructive local-storage reset, reachable only via the SettingsModal
+    // "Danger zone" button (findCommand), never listed one Enter away in the palette.
+    { id: 'reset-ls', titleEn: 'Reset local settings', titleDe: 'Lokale Einstellungen zurücksetzen', group: 'settings', panelId, hidden: true, run: runCmd('reset-ls') },
   ], [panelId, runCmd]));
 
   return (
@@ -858,8 +864,11 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
         objects={objects}
         newMenuOpen={newMenuOpen}
         exportMenuOpen={exportMenuOpen}
+        overflowMenuOpen={overflowMenuOpen}
         newMenuRef={newMenuRef}
         exportMenuRef={exportMenuRef}
+        overflowMenuRef={overflowMenuRef}
+        onOverflowMenuToggle={() => setOverflowMenuOpen((v) => !v)}
         onNewMenuToggle={() => setNewMenuOpen((v) => !v)}
         onNewDatapoint={() => { setNewDatapointOpen(true); setNewMenuOpen(false); }}
         onNewAlias={() => { setNewAliasOpen(true); setNewMenuOpen(false); }}
@@ -884,7 +893,6 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
         onToggleGroupByPath={() => onToggleGroupByPath?.()}
         onToggleShortenGroupPaths={() => persistSettings({ ...appSettings, shortenGroupPaths: !shortenGroupPaths })}
         onFitToContainer={fitToContainer}
-        onResetLs={() => setConfirmResetLs(true)}
         onColChange={handleColChange}
       />
       <StateListBatchBar
