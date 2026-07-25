@@ -17,6 +17,7 @@ import { ColoredId } from '../../utils/coloredId';
 import { getTypeColor } from '../../utils/typeColor';
 import { useToast } from '../../context/ToastContext';
 import { usePanelContext } from '../../context/PanelContext';
+import { useCommands } from '../../context/CommandContext';
 import { useFilterContext } from '../../context/FilterContext';
 import { useSelectionContext } from '../../context/SelectionContext';
 import { useAppSettingsContext } from '../../context/UIContext';
@@ -72,7 +73,9 @@ import { DEFAULT_COLS, BUILTIN_DEFAULT_WIDTHS, BUILTIN_MIN_WIDTHS, BUILTIN_MAX_W
 
 
 function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allObjectIds, exportIds, onNavigateTo, onOpenInOtherPanel, forceHideToolbarLabels, visibleColsOverride, onVisibleColsChange, groupByPathOverride, onToggleGroupByPathOverride, historyIds, smartIds, onVisibleIdsChange, dragEnabled = false, onDropAlias }: StateListProps, ref: React.ForwardedRef<StateListHandle>) {
-  const { colFilters, handleColFilterChange: onColFilterChange, pattern, treeFilter, handleClearTreeFilter: onClearTreeFilter, sidebarToggleSeq, fulltextEnabled, handleTreeScope, resetAllFilters } = usePanelContext();
+  const { panelId, colFilters, handleColFilterChange: onColFilterChange, pattern, treeFilter, handleClearTreeFilter: onClearTreeFilter, sidebarToggleSeq, fulltextEnabled, handleTreeScope, resetAllFilters } = usePanelContext();
+  const { setFocusedPanel } = useCommands();
+  const markFocused = React.useCallback(() => setFocusedPanel(panelId), [setFocusedPanel, panelId]);
   const { treeSearch } = useFilterContext();
   const { selectedId, setSelectedId: onSelect, setHistoryModalId: _setHistoryModalId, setEnumManagerOpen, setAliasReplaceInitialStr, setEditInitialTab, setAutoAliasDeviceId, setAutoAliasSourceIds } = useSelectionContext();
   const { appSettings, expertMode, scriptUsedIds, scriptsFetching, scriptLastUpdated, setScriptUsedIds, setConfirmScriptRefresh, handleToggleGroupByPath: _handleToggleGroupByPath, persistSettings } = useAppSettingsContext();
@@ -790,7 +793,7 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
 
   return (
     <>
-    <div className="flex flex-col h-full">
+    <div className="flex flex-col h-full" onMouseDownCapture={markFocused} onFocusCapture={markFocused}>
       <StateListToolbar
         isEn={isEn}
         language={language as 'en' | 'de'}
