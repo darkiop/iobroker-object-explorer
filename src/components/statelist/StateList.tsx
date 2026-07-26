@@ -12,6 +12,7 @@ import DbOverviewModal from '../modals/DbOverviewModal';
 import { useAllObjects } from '../../hooks/useStates';
 import type { IoBrokerState, IoBrokerObject } from '../../types/iobroker';
 import { copyText, copyToClipboard } from '../../utils/clipboard';
+import { buildExportPayload } from '../../utils/exportSchema';
 import { formatValue, formatTimestamp } from '../../utils/format';
 import { ColoredId } from '../../utils/coloredId';
 import { getTypeColor } from '../../utils/typeColor';
@@ -623,13 +624,7 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
     let mime: string;
     let ext: string;
     if (format === 'json') {
-      const result: Record<string, object> = {};
-      for (const id of allIds) {
-        const obj = objects[id] ?? { _id: id };
-        const { enums: _enums, ...rest } = obj as unknown as Record<string, unknown>;
-        result[id] = rest;
-      }
-      content = JSON.stringify(result, null, 2);
+      content = JSON.stringify(buildExportPayload(allIds, objects), null, 2);
       mime = 'application/json';
       ext = 'json';
     } else {
@@ -664,23 +659,11 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
 
   function handleCopyJson() {
     const allIds = checkedIds.size > 0 ? [...checkedIds] : (exportIds ?? ids);
-    const result: Record<string, object> = {};
-    for (const id of allIds) {
-      const obj = objects[id] ?? { _id: id };
-      const { enums: _enums, ...rest } = obj as unknown as Record<string, unknown>;
-      result[id] = rest;
-    }
-    copyText(JSON.stringify(result, null, 2));
+    copyText(JSON.stringify(buildExportPayload(allIds, objects), null, 2));
   }
 
   function exportDatapointsToJson(idsToExport: string[]) {
-    const result: Record<string, object> = {};
-    for (const id of idsToExport) {
-      const obj = objects[id] ?? { _id: id };
-      const { enums: _enums, ...rest } = obj as unknown as Record<string, unknown>;
-      result[id] = rest;
-    }
-    const content = JSON.stringify(result, null, 2);
+    const content = JSON.stringify(buildExportPayload(idsToExport, objects), null, 2);
     const blob = new Blob([content], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
