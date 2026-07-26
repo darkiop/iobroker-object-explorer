@@ -160,7 +160,7 @@ Keine neuen Component-Tests für StateList und StateTree — die Logik liegt vol
 
 ## Risiken
 
-- **Dateigröße:** rund 20 zusätzliche Keys pro Datenpunkt, pretty-printed grob +0,5 KB. Bei 10 000 Datenpunkten wächst die Datei von etwa 5 MB auf etwa 10 MB. Bewusst akzeptiert, Vollständigkeit ist das Ziel.
+- **Dateigröße:** rund 20 zusätzliche Keys pro Datenpunkt. Gemessen an 70 echten `0_userdata.0.*`-States: pretty-printed +341 B pro Datenpunkt, +60 % gegenüber dem alten Format (39,6 KB → 63,4 KB). Bei 10 000 Datenpunkten also grob +3,4 MB. Bewusst akzeptiert, Vollständigkeit ist das Ziel.
 - **Zwischenablage:** Copy-JSON wächst genauso; bei großen Auswahlen spürbar. Keine Gegenmaßnahme.
 - **Fremde Importziele:** Wer die Datei in ein anderes Werkzeug lädt (ioBroker-Admin, eigene Skripte), bekommt eventuell `null` in die Objekte. Wird in der Hilfe erwähnt, nicht technisch verhindert.
 - **Schema-Drift:** Ein neues Feld in `IoBrokerObjectCommon` ohne Eintrag in `COMMON_SCHEMA_KEYS` landet im Zweig für unbekannte Felder — kein Fehler, aber ohne Platzhalter. TypeScript kann Interface-Keys zur Laufzeit nicht prüfen; der Test hält die Liste sichtbar.
