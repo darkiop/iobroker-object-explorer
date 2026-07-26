@@ -36,7 +36,7 @@ export function applyExportSchema(obj: IoBrokerObject | undefined, id: string): 
   const srcCommon = asRecord(src.common);
 
   const common: Record<string, unknown> = {};
-  for (const key of COMMON_SCHEMA_KEYS) common[key] = hasOwn(srcCommon, key) ? srcCommon[key] : null;
+  for (const key of COMMON_SCHEMA_KEYS) common[key] = hasOwn(srcCommon, key) ? (srcCommon[key] ?? null) : null;
   for (const [key, value] of Object.entries(srcCommon)) {
     if (!hasOwn(common, key)) common[key] = value;
   }
@@ -45,7 +45,7 @@ export function applyExportSchema(obj: IoBrokerObject | undefined, id: string): 
   for (const key of OBJECT_SCHEMA_KEYS) {
     if (key === '_id') out._id = id;
     else if (key === 'common') out.common = common;
-    else out[key] = hasOwn(src, key) ? src[key] : null;
+    else out[key] = hasOwn(src, key) ? (src[key] ?? null) : null;
   }
   for (const [key, value] of Object.entries(src)) {
     if (key === 'enums' || hasOwn(out, key)) continue;

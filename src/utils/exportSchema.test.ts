@@ -118,4 +118,17 @@ describe('applyExportSchema', () => {
     expect(common.constructor).toBe('v2');
     expect(out.valueOf).toBe('v3');
   });
+
+  it('normalizes explicitly undefined fields to null', () => {
+    const obj = {
+      _id: 'a.0.b', type: 'state',
+      common: { name: 'X', min: undefined },
+      native: {},
+      from: undefined,
+    } as unknown as IoBrokerObject;
+    const out = applyExportSchema(obj, 'a.0.b');
+    expect((out.common as Record<string, unknown>).min).toBeNull();
+    expect(out.from).toBeNull();
+    expect(JSON.parse(JSON.stringify(out)).common).toHaveProperty('min', null);
+  });
 });
