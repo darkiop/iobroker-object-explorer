@@ -8,6 +8,7 @@ import ConfirmDialog from './modals/ConfirmDialog';
 import { useDeleteSubtree } from '../hooks/useStates';
 import { useToast } from '../context/ToastContext';
 import { copyText } from '../utils/clipboard';
+import { buildExportPayload } from '../utils/exportSchema';
 import { useTreeState } from '../hooks/useTreeState';
 import { useFilterContext } from '../context/FilterContext';
 import { useSelectionContext } from '../context/SelectionContext';
@@ -98,12 +99,8 @@ const TreeNodeComponent = memo(function TreeNodeComponent({
     const idsToExport = node.isLeaf
       ? [node.fullPath]
       : Object.keys(allObjects).filter((id) => id === node.fullPath || id.startsWith(prefix));
-    const out: Record<string, IoBrokerObject> = {};
-    for (const id of idsToExport) {
-      const obj = allObjects[id];
-      if (obj) out[id] = obj;
-    }
-    if (Object.keys(out).length === 0) return;
+    if (idsToExport.length === 0) return;
+    const out = buildExportPayload(idsToExport, allObjects);
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([JSON.stringify(out, null, 2)], { type: 'application/json' }));
     a.download = `iobroker-export-${node.fullPath.replace(/\./g, '_')}-${new Date().toISOString().slice(0, 10)}.json`;
