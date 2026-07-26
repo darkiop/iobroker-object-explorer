@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { IoBrokerObject } from '../types/iobroker';
-import { applyExportSchema, stripNulls, COMMON_SCHEMA_KEYS, OBJECT_SCHEMA_KEYS } from './exportSchema';
+import { applyExportSchema, buildExportPayload, stripNulls, COMMON_SCHEMA_KEYS, OBJECT_SCHEMA_KEYS } from './exportSchema';
 
 const full = {
   _id: 'hm-rpc.0.ABC.1.STATE',
@@ -192,5 +192,40 @@ describe('stripNulls', () => {
     expect(Object.keys(out.common)).toEqual(['__proto__', 'name']);
     expect(Object.getPrototypeOf(out.common)).toBe(Object.prototype);
     expect(out.common.polluted).toBeUndefined();
+  });
+});
+
+describe('buildExportPayload', () => {
+  const objects = {
+    'b.0.two': { _id: 'b.0.two', type: 'state', common: { name: 'Two' }, native: {} },
+    'a.0.one': { _id: 'a.0.one', type: 'state', common: { name: 'One' }, native: {} },
+  } as unknown as Record<string, IoBrokerObject>;
+
+  it('returns an empty object for an empty id list', () => {
+    expect(buildExportPayload([], objects)).toEqual({});
+  });
+
+  it('keeps the order of the given ids', () => {
+    expect(Object.keys(buildExportPayload(['b.0.two', 'a.0.one'], objects)))
+      .toEqual(['b.0.two', 'a.0.one']);
+  });
+
+  it('emits a full schema entry per id', () => {
+    const out = buildExportPayload(['a.0.one'], objects);
+    expect(Object.keys(out['a.0.one'] as object)).toEqual([...OBJECT_SCHEMA_KEYS]);
+  });
+
+  it('emits an all-null entry for an id with no object', () => {
+    const out = buildExportPayload(['ghost.0.dp'], objects);
+    expect((out['ghost.0.dp'] as Record<string, unknown>)._id).toBe('ghost.0.dp');
+    expect((out['ghost.0.dp'] as Record<string, unknown>).type).toBeNull();
+  });
+
+  it('handles ids that collide with Object.prototype members', () => {
+    const out = buildExportPayload(['__proto__', 'toString'], objects);
+    expect(Object.keys(out)).toEqual(['__proto__', 'toString']);
+    expect(Object.getPrototypeOf(out)).toBe(Object.prototype);
+    expect((out['toString'] as Record<string, unknown>).type).toBeNull();
+    expect((out['__proto__'] as Record<string, unknown>)._id).toBe('__proto__');
   });
 });

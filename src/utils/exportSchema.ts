@@ -64,6 +64,28 @@ export function applyExportSchema(obj: IoBrokerObject | undefined, id: string): 
 }
 
 /**
+ * Build the export payload for a list of ids: Record<id, full schema object>.
+ *
+ * Both the write into `out` and the read from `objects` go through `setKey`/
+ * `hasOwn` — `ids` is a list of datapoint IDs, which are arbitrary user/adapter-
+ * controlled strings. A plain `out[id] = ...` would reassign the prototype for
+ * `id === '__proto__'`, and a plain `objects[id]` for a missing id would resolve
+ * to an inherited `Object.prototype` member (e.g. `id === 'toString'`) instead
+ * of `undefined`.
+ */
+export function buildExportPayload(
+  ids: string[],
+  objects: Record<string, IoBrokerObject>,
+): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const id of ids) {
+    const obj = hasOwn(objects, id) ? objects[id] : undefined;
+    setKey(out, id, applyExportSchema(obj, id));
+  }
+  return out;
+}
+
+/**
  * Remove null-valued keys recursively. Import uses this so the null placeholders
  * an export writes never reach ioBroker. Array elements are kept as-is — dropping
  * a null element would shift every following index.
