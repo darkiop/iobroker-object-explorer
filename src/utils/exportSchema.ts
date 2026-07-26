@@ -53,3 +53,21 @@ export function applyExportSchema(obj: IoBrokerObject | undefined, id: string): 
   }
   return out;
 }
+
+/**
+ * Remove null-valued keys recursively. Import uses this so the null placeholders
+ * an export writes never reach ioBroker. Array elements are kept as-is — dropping
+ * a null element would shift every following index.
+ */
+export function stripNulls<T>(value: T): T {
+  if (Array.isArray(value)) {
+    return value.map((v) => (v === null ? v : stripNulls(v))) as unknown as T;
+  }
+  if (value === null || typeof value !== 'object') return value;
+  const out: Record<string, unknown> = {};
+  for (const [key, v] of Object.entries(value as Record<string, unknown>)) {
+    if (v === null) continue;
+    out[key] = stripNulls(v);
+  }
+  return out as unknown as T;
+}

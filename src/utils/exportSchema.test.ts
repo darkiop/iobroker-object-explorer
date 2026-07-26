@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { IoBrokerObject } from '../types/iobroker';
-import { applyExportSchema, COMMON_SCHEMA_KEYS, OBJECT_SCHEMA_KEYS } from './exportSchema';
+import { applyExportSchema, stripNulls, COMMON_SCHEMA_KEYS, OBJECT_SCHEMA_KEYS } from './exportSchema';
 
 const full = {
   _id: 'hm-rpc.0.ABC.1.STATE',
@@ -130,5 +130,50 @@ describe('applyExportSchema', () => {
     expect((out.common as Record<string, unknown>).min).toBeNull();
     expect(out.from).toBeNull();
     expect(JSON.parse(JSON.stringify(out)).common).toHaveProperty('min', null);
+  });
+});
+
+describe('stripNulls', () => {
+  it('removes null keys recursively', () => {
+    expect(stripNulls({ a: 1, b: null, c: { d: null, e: 2, f: { g: null } } }))
+      .toEqual({ a: 1, c: { e: 2, f: {} } });
+  });
+
+  it('keeps falsy non-null values', () => {
+    expect(stripNulls({ a: false, b: 0, c: '', d: [], e: {} }))
+      .toEqual({ a: false, b: 0, c: '', d: [], e: {} });
+  });
+
+  it('leaves null array elements in place so indexes do not shift', () => {
+    expect(stripNulls({ a: [1, null, 2] })).toEqual({ a: [1, null, 2] });
+  });
+
+  it('strips nulls inside objects nested in arrays', () => {
+    expect(stripNulls({ a: [{ b: null, c: 3 }] })).toEqual({ a: [{ c: 3 }] });
+  });
+
+  it('passes primitives through unchanged', () => {
+    expect(stripNulls(5)).toBe(5);
+    expect(stripNulls('x')).toBe('x');
+    expect(stripNulls(null)).toBeNull();
+  });
+
+  it('round-trips an object through applyExportSchema without loss', () => {
+    const obj = {
+      _id: '0_userdata.0.dp', type: 'state',
+      common: { name: 'DP', type: 'number', role: 'value', read: true, write: false, unit: '' },
+      native: {},
+    } as unknown as IoBrokerObject;
+    expect(stripNulls(applyExportSchema(obj, obj._id))).toEqual({ ...obj });
+  });
+
+  it('drops enums on the round-trip', () => {
+    const obj = {
+      _id: '0_userdata.0.dp', type: 'state',
+      common: { name: 'DP' }, native: {},
+      enums: { 'enum.rooms.living': 'Living' },
+    } as unknown as IoBrokerObject;
+    expect(stripNulls(applyExportSchema(obj, obj._id)))
+      .toEqual({ _id: '0_userdata.0.dp', type: 'state', common: { name: 'DP' }, native: {} });
   });
 });
