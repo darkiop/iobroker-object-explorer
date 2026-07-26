@@ -1,0 +1,107 @@
+import { describe, it, expect } from 'vitest';
+import type { IoBrokerObject } from '../types/iobroker';
+import { applyExportSchema, COMMON_SCHEMA_KEYS, OBJECT_SCHEMA_KEYS } from './exportSchema';
+
+const full = {
+  _id: 'hm-rpc.0.ABC.1.STATE',
+  type: 'state',
+  common: {
+    name: 'Licht', type: 'boolean', role: 'switch', unit: '%',
+    read: true, write: true, min: 0, max: 100, step: 1,
+    states: { 0: 'off', 1: 'on' },
+    custom: { 'sql.0': { enabled: true } },
+    desc: 'desc', members: ['a'], smartName: 'Licht',
+    alias: { id: 'x' }, enabled: true, supportCustoms: true,
+    source: 'src', engineType: 'Javascript/js', icon: 'i.png',
+  },
+  native: { RAW: 1 },
+  from: 'system.adapter.hm-rpc.0',
+  user: 'system.user.admin',
+  ts: 1700000000000,
+} as unknown as IoBrokerObject;
+
+const minimal = {
+  _id: '0_userdata.0.dp',
+  type: 'state',
+  common: { name: 'DP' },
+  native: {},
+} as unknown as IoBrokerObject;
+
+describe('applyExportSchema', () => {
+  it('emits every schema key of a complete object, in schema order', () => {
+    const out = applyExportSchema(full, full._id);
+    expect(Object.keys(out)).toEqual([...OBJECT_SCHEMA_KEYS]);
+    expect(Object.keys(out.common as object)).toEqual([...COMMON_SCHEMA_KEYS]);
+  });
+
+  it('keeps every real value of a complete object', () => {
+    const out = applyExportSchema(full, full._id);
+    expect(out).toEqual({ ...full });
+  });
+
+  it('fills missing fields with null', () => {
+    const out = applyExportSchema(minimal, minimal._id);
+    const common = out.common as Record<string, unknown>;
+    expect(common.name).toBe('DP');
+    expect(common.unit).toBeNull();
+    expect(common.min).toBeNull();
+    expect(common.states).toBeNull();
+    expect(common.custom).toBeNull();
+    expect(common.alias).toBeNull();
+    expect(out.native).toEqual({});
+    expect(out.from).toBeNull();
+    expect(out.user).toBeNull();
+    expect(out.ts).toBeNull();
+  });
+
+  it('keeps falsy values instead of turning them into null', () => {
+    const obj = {
+      _id: 'a.0.b', type: 'state',
+      common: { name: '', unit: '', read: false, write: false, min: 0, states: {} },
+      native: {},
+    } as unknown as IoBrokerObject;
+    const common = applyExportSchema(obj, 'a.0.b').common as Record<string, unknown>;
+    expect(common.name).toBe('');
+    expect(common.unit).toBe('');
+    expect(common.read).toBe(false);
+    expect(common.write).toBe(false);
+    expect(common.min).toBe(0);
+    expect(common.states).toEqual({});
+  });
+
+  it('keeps unknown fields and puts them behind the schema keys', () => {
+    const obj = {
+      _id: 'a.0.b', type: 'state',
+      common: { name: 'X', def: 5, color: '#fff' },
+      native: {},
+      acl: { object: 1636 },
+    } as unknown as IoBrokerObject;
+    const out = applyExportSchema(obj, 'a.0.b');
+    expect(out.acl).toEqual({ object: 1636 });
+    expect(Object.keys(out)).toEqual([...OBJECT_SCHEMA_KEYS, 'acl']);
+    const common = out.common as Record<string, unknown>;
+    expect(common.def).toBe(5);
+    expect(common.color).toBe('#fff');
+    expect(Object.keys(common)).toEqual([...COMMON_SCHEMA_KEYS, 'def', 'color']);
+  });
+
+  it('drops the derived enums field', () => {
+    const obj = { ...minimal, enums: { 'enum.rooms.living': 'Living' } } as unknown as IoBrokerObject;
+    expect(applyExportSchema(obj, minimal._id)).not.toHaveProperty('enums');
+  });
+
+  it('returns an all-null schema when the object is missing', () => {
+    const out = applyExportSchema(undefined, 'ghost.0.dp');
+    expect(out._id).toBe('ghost.0.dp');
+    expect(out.type).toBeNull();
+    expect(out.native).toBeNull();
+    const common = out.common as Record<string, unknown>;
+    expect(Object.keys(common)).toEqual([...COMMON_SCHEMA_KEYS]);
+    expect(Object.values(common).every((v) => v === null)).toBe(true);
+  });
+
+  it('lets the map key win over a mismatching obj._id', () => {
+    const out = applyExportSchema(full, 'other.0.id');
+    expect(out._id).toBe('other.0.id');
+  });
+});
