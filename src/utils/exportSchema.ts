@@ -22,6 +22,15 @@ function asRecord(value: unknown): Record<string, unknown> {
 const hasOwn = (obj: Record<string, unknown>, key: string): boolean =>
   Object.prototype.hasOwnProperty.call(obj, key);
 
+// A plain `target[key] = value` invokes the inherited `__proto__` accessor when
+// key === '__proto__', reassigning the object's prototype instead of creating an
+// own property — and `JSON.parse` really does produce an own `__proto__` key, so
+// this is reachable from imported files. defineProperty always creates a real own
+// property, keeping the result a plain object for JSON.stringify / toEqual.
+const setKey = (target: Record<string, unknown>, key: string, value: unknown): void => {
+  Object.defineProperty(target, key, { value, enumerable: true, writable: true, configurable: true });
+};
+
 /**
  * Fill an object up to the full schema. Missing fields become null, unknown
  * fields survive behind the schema keys, `enums` (derived, not part of the
@@ -36,20 +45,20 @@ export function applyExportSchema(obj: IoBrokerObject | undefined, id: string): 
   const srcCommon = asRecord(src.common);
 
   const common: Record<string, unknown> = {};
-  for (const key of COMMON_SCHEMA_KEYS) common[key] = hasOwn(srcCommon, key) ? (srcCommon[key] ?? null) : null;
+  for (const key of COMMON_SCHEMA_KEYS) setKey(common, key, hasOwn(srcCommon, key) ? (srcCommon[key] ?? null) : null);
   for (const [key, value] of Object.entries(srcCommon)) {
-    if (!hasOwn(common, key)) common[key] = value;
+    if (!hasOwn(common, key)) setKey(common, key, value);
   }
 
   const out: Record<string, unknown> = {};
   for (const key of OBJECT_SCHEMA_KEYS) {
     if (key === '_id') out._id = id;
     else if (key === 'common') out.common = common;
-    else out[key] = hasOwn(src, key) ? (src[key] ?? null) : null;
+    else setKey(out, key, hasOwn(src, key) ? (src[key] ?? null) : null);
   }
   for (const [key, value] of Object.entries(src)) {
     if (key === 'enums' || hasOwn(out, key)) continue;
-    out[key] = value;
+    setKey(out, key, value);
   }
   return out;
 }
@@ -58,6 +67,10 @@ export function applyExportSchema(obj: IoBrokerObject | undefined, id: string): 
  * Remove null-valued keys recursively. Import uses this so the null placeholders
  * an export writes never reach ioBroker. Array elements are kept as-is — dropping
  * a null element would shift every following index.
+ *
+ * Note on the generic: `T` describes the shape going in, not what comes out — a
+ * field typed `number | null` reads as absent (`undefined`) after stripping, not
+ * `null`, since the key itself is removed.
  */
 export function stripNulls<T>(value: T): T {
   if (Array.isArray(value)) {
@@ -67,7 +80,7 @@ export function stripNulls<T>(value: T): T {
   const out: Record<string, unknown> = {};
   for (const [key, v] of Object.entries(value as Record<string, unknown>)) {
     if (v === null) continue;
-    out[key] = stripNulls(v);
+    setKey(out, key, stripNulls(v));
   }
   return out as unknown as T;
 }

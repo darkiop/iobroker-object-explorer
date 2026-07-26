@@ -131,6 +131,15 @@ describe('applyExportSchema', () => {
     expect(out.from).toBeNull();
     expect(JSON.parse(JSON.stringify(out)).common).toHaveProperty('min', null);
   });
+
+  it('keeps a __proto__ field as an own property instead of setting the prototype', () => {
+    const obj = JSON.parse('{"_id":"a.0.b","type":"state","common":{"name":"X","__proto__":{"polluted":"yes"}},"native":{}}');
+    const out = applyExportSchema(obj, 'a.0.b');
+    const common = out.common as Record<string, unknown>;
+    expect(Object.keys(common)).toContain('__proto__');
+    expect(Object.getPrototypeOf(common)).toBe(Object.prototype);
+    expect((common as Record<string, unknown>).polluted).toBeUndefined();
+  });
 });
 
 describe('stripNulls', () => {
@@ -175,5 +184,13 @@ describe('stripNulls', () => {
     } as unknown as IoBrokerObject;
     expect(stripNulls(applyExportSchema(obj, obj._id)))
       .toEqual({ _id: '0_userdata.0.dp', type: 'state', common: { name: 'DP' }, native: {} });
+  });
+
+  it('keeps a __proto__ key as an own property instead of setting the prototype', () => {
+    const parsed = JSON.parse('{"common":{"__proto__":{"polluted":"yes"},"name":"x","gone":null}}');
+    const out = stripNulls(parsed) as Record<string, Record<string, unknown>>;
+    expect(Object.keys(out.common)).toEqual(['__proto__', 'name']);
+    expect(Object.getPrototypeOf(out.common)).toBe(Object.prototype);
+    expect(out.common.polluted).toBeUndefined();
   });
 });
