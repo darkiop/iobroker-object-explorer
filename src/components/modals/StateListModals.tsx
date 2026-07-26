@@ -22,6 +22,7 @@ import type { IoBrokerState, IoBrokerObject } from '../../types/iobroker';
 import type { ExtraSeries } from '../history/HistoryChart';
 import { hasHistory } from '../../api/iobroker';
 import { copyText, copyToClipboard } from '../../utils/clipboard';
+import { buildExportPayload } from '../../utils/exportSchema';
 import { formatValue } from '../../utils/format';
 import { getObjectName } from '../statelist/StateListUtils';
 
@@ -371,13 +372,7 @@ export default function StateListModals({
           ? (isEn ? `Copy ${copyJsonIds.length} datapoints as JSON` : `${copyJsonIds.length} Datenpunkte als JSON kopieren`)
           : (isEn ? 'Copy datapoint as JSON' : 'Datenpunkt als JSON kopieren');
         items.push({ icon: <Copy size={13} />, label: copyJsonLabel, onClick: () => {
-          const result: Record<string, object> = {};
-          for (const id of copyJsonIds) {
-            const obj = objects[id] ?? { _id: id };
-            const { enums: _enums, ...rest } = obj as unknown as Record<string, unknown>;
-            result[id] = rest;
-          }
-          copyText(JSON.stringify(result, null, 2));
+          copyText(JSON.stringify(buildExportPayload(copyJsonIds, objects), null, 2));
         }});
         items.push({ separator: true } as const);
         items.push({ icon: <Trash2 size={13} />, label: isEn ? 'Delete datapoint' : 'Datenpunkt löschen', onClick: () => onCtxDelete(ctxId), danger: true });
