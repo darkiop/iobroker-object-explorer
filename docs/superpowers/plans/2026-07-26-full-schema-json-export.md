@@ -4,7 +4,7 @@
 
 **Goal:** Every JSON export writes the complete field set of an ioBroker object — fields the object doesn't have appear as `null` — and the importer strips those `null`s again so the round-trip is lossless.
 
-**Architecture:** One new IO-free util module `src/utils/exportSchema.ts` holds the field schema, the fill-in function, and the null-stripper. All four existing JSON export call sites (three in `StateList.tsx`, one in `StateTree.tsx`) delegate to it instead of hand-rolling their own object copy. `importDatapoints()` in `src/api/iobroker.ts` pipes the object through `stripNulls` before the PUT.
+**Architecture:** One new IO-free util module `src/utils/exportSchema.ts` holds the field schema, the fill-in function, and the null-stripper. All existing JSON export call sites (three in `StateList.tsx`, one in `StateTree.tsx`, plus one in `StateListModals.tsx` found by review during Task 5b — five in total) delegate to it instead of hand-rolling their own object copy. `importDatapoints()` in `src/api/iobroker.ts` pipes the object through `stripNulls` before the PUT.
 
 **Tech Stack:** TypeScript (strict, `noUnusedLocals`/`noUnusedParameters`), React 18, Vitest. No new dependencies.
 
@@ -581,6 +581,27 @@ git commit -m "feat(export): use full schema in tree subtree export"
 
 ---
 
+### Task 5b: Wire the StateListModals copy-as-JSON path (found by review, not in the original plan)
+
+**Files:**
+- Modify: `src/components/modals/StateListModals.tsx` (import block; row context menu "Copy datapoint as JSON")
+
+A code review after Task 5 landed found a fifth hand-rolled JSON copy: the row context menu's "Copy datapoint as JSON" item in `StateListModals.tsx` built its own `result[id] = obj` object instead of going through `buildExportPayload`, so it skipped the full-schema fill-in and still leaked `enums`. Fixed the same way as Tasks 4–5.
+
+- [x] **Step 1:** Add `import { buildExportPayload } from '../../utils/exportSchema';`.
+- [x] **Step 2:** In the context menu item, `copyJsonIds` (checked rows if the clicked row is checked and more than one is checked, else just the clicked id) now feeds `copyText(JSON.stringify(buildExportPayload(copyJsonIds, objects), null, 2))` directly, replacing the ad-hoc loop.
+- [x] **Step 3:** Verified types, lint, and tests.
+- [x] **Step 4: Commit**
+
+```bash
+git add src/components/modals/StateListModals.tsx
+git commit -m "feat: use full schema in context-menu copy-as-JSON"
+```
+
+This brings the total to **five** JSON export call sites, not the four named in the Goal/Architecture section above and in the design spec.
+
+---
+
 ### Task 6: Strip nulls on import
 
 **Files:**
@@ -755,7 +776,7 @@ with
 Add this bullet to the "Key Patterns" list, right after the "Command registry" bullet:
 
 ```markdown
-- **JSON export schema**: all four JSON export paths (`StateList` toolbar / copy / context menu, `StateTree` subtree) go through `buildExportPayload()` in `src/utils/exportSchema.ts`. It emits every field of `IoBrokerObject` / `IoBrokerObjectCommon` in a fixed order, `null` for missing ones, keeps unknown fields behind the schema keys and drops the derived `enums`. `importDatapoints()` runs the object through `stripNulls()` before the PUT, so the null placeholders never reach ioBroker and export → import is lossless. CSV export is unaffected.
+- **JSON export schema**: all five JSON export paths (`StateList` toolbar file/clipboard, `StateList` row context menu, `StateTree` subtree, `StateListModals` copy-as-JSON) go through `buildExportPayload()` in `src/utils/exportSchema.ts`. It emits every field of `IoBrokerObject` / `IoBrokerObjectCommon` in a fixed order, `null` for missing ones, keeps unknown fields behind the schema keys and drops the derived `enums`. Dynamic-key reads/writes use own-property checks plus `Object.defineProperty`, so an id or field named `__proto__` stays data. `importDatapoints()` runs the object through `stripNulls()` before the PUT, so the null placeholders never reach ioBroker and export → import is lossless. CSV export is unaffected.
 ```
 
 - [ ] **Step 7: Verify the build**
@@ -784,4 +805,4 @@ Expected: build succeeds, lint clean, all tests pass. Record the actual test cou
 - [ ] **Step 2: Review the diff against the spec**
 
 Run: `git diff master --stat`
-Expected files: `src/utils/exportSchema.ts`, `src/utils/exportSchema.test.ts`, `src/components/statelist/StateList.tsx`, `src/components/StateTree.tsx`, `src/api/iobroker.ts`, `src/components/modals/HelpModal.tsx`, `docs/features.md`, `README.md`, `CLAUDE.md`. Nothing else — in particular no changes to `src/api/dbBackup.ts`, the CSV branch, or the history chart export.
+Expected files: `src/utils/exportSchema.ts`, `src/utils/exportSchema.test.ts`, `src/components/statelist/StateList.tsx`, `src/components/StateTree.tsx`, `src/components/modals/StateListModals.tsx`, `src/api/iobroker.ts`, `src/components/modals/HelpModal.tsx`, `docs/features.md`, `README.md`, `CLAUDE.md`, `docs/bugs.md`, `docs/superpowers/plans/2026-07-26-full-schema-json-export.md`, `docs/superpowers/specs/2026-07-26-full-schema-json-export-design.md`. Nothing else — in particular no changes to `src/api/dbBackup.ts`, the CSV branch, or the history chart export.

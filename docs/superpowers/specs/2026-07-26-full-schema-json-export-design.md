@@ -15,7 +15,7 @@ Fehlende Felder werden als `null` ausgegeben. Der Import entfernt `null` wieder,
 |---|---|
 | Welche Feldmenge? | Fixes Schema aus `src/types/iobroker.ts` (`IoBrokerObject` + `IoBrokerObjectCommon`) |
 | Platzhalter für fehlende Felder? | Durchgehend `null` |
-| Geltungsbereich? | Immer, alle vier JSON-Pfade. Kein Setting. CSV unverändert |
+| Geltungsbereich? | Immer, alle JSON-Pfade (ursprünglich vier geplant, ein fünfter kam durch Review dazu, siehe unten). Kein Setting. CSV unverändert |
 | Import? | `importDatapoints()` entfernt `null` rekursiv vor dem PUT |
 | Unbekannte Felder? | Bleiben erhalten, hinter den Schema-Feldern |
 | `enums`? | Wird überall entfernt (abgeleitete Daten, kein Teil des Objekts) |
@@ -30,6 +30,8 @@ Vier Stellen bauen heute jeweils eigenhändig `result[id] = obj`:
 - `src/components/StateTree.tsx:96` — `exportSubtree`, Teilbaum-Download
 
 Die drei StateList-Pfade strippen `enums` per Destructuring, der Tree-Pfad nicht. Der Tree-Pfad überspringt außerdem IDs ohne Objekt.
+
+**Nachtrag (Review nach Task 5):** Eine fünfte Stelle mit demselben Muster wurde übersehen — `src/components/modals/StateListModals.tsx`, Kontextmenü-Eintrag „Copy datapoint as JSON". Sie ist in der Tabelle unter „Änderungen an den Call-Sites" nachgetragen und wurde in Task 5b des Implementierungsplans auf `buildExportPayload` umgestellt.
 
 Der Import PUTet in `src/api/iobroker.ts:1701` den geparsten JSON-Body unverändert an `/object/<id>`.
 
@@ -81,6 +83,7 @@ Rekursiv über Objekte: Keys mit Wert `null` fallen weg. Arrays werden elementwe
 | `StateList.tsx:665` | `handleCopyJson` | dito, Ergebnis geht an `copyText` |
 | `StateList.tsx:676` | `exportDatapointsToJson` | dito, Dateiname unverändert |
 | `StateTree.tsx:96` | `exportSubtree` | `out`-Schleife entfällt |
+| `StateListModals.tsx` | Kontextmenü „Copy datapoint as JSON" | dito, Ergebnis geht an `copyText` (Nachtrag, Task 5b) |
 | `api/iobroker.ts:1709` | `importDatapoints` | `body: JSON.stringify(stripNulls({ ...obj, _id: id }))` |
 
 Die ID-Auswahl (`checkedIds.size > 0 ? [...checkedIds] : (exportIds ?? ids)`) bleibt an allen drei StateList-Stellen unverändert.
