@@ -104,4 +104,18 @@ describe('applyExportSchema', () => {
     const out = applyExportSchema(full, 'other.0.id');
     expect(out._id).toBe('other.0.id');
   });
+
+  it('keeps unknown fields whose names collide with Object.prototype members', () => {
+    const obj = {
+      _id: 'a.0.b', type: 'state',
+      common: { name: 'X', toString: 'v1', constructor: 'v2' },
+      native: {},
+      valueOf: 'v3',
+    } as unknown as IoBrokerObject;
+    const out = applyExportSchema(obj, 'a.0.b');
+    const common = out.common as Record<string, unknown>;
+    expect(common.toString).toBe('v1');
+    expect(common.constructor).toBe('v2');
+    expect(out.valueOf).toBe('v3');
+  });
 });
