@@ -254,7 +254,7 @@ Left side (action buttons):
 | Button | Icon | Description |
 |--------|------|-------------|
 | **New** | <img src="https://api.iconify.design/lucide:plus.svg?color=%236b7280" width="16"> | Opens dropdown: **New datapoint** (<img src="https://api.iconify.design/lucide:plus.svg?color=%236b7280" width="14">) or **New alias** (<img src="https://api.iconify.design/lucide:link-2.svg?color=%236b7280" width="14">); ID pre-filled from current search pattern |
-| **Export** | <img src="https://api.iconify.design/lucide:download.svg?color=%236b7280" width="16"> | Dropdown: export filtered datapoints as **JSON file**, **CSV file**, or **JSON to clipboard**. The JSON contains the full field schema — missing fields are written as `null`; the importer strips them again |
+| **Export** | <img src="https://api.iconify.design/lucide:download.svg?color=%236b7280" width="16"> | Dropdown: export filtered datapoints as **JSON file**, **CSV file**, or **JSON to clipboard**. JSON carries every field (empty ones as `null`) and is re-importable; CSV is nine flat columns for Excel — see [Export Datapoints](#export-datapoints) |
 | **Import** | <img src="https://api.iconify.design/lucide:upload.svg?color=%236b7280" width="16"> | Opens ImportDatapointsModal to import datapoints from a JSON file |
 | **Enums** | <img src="https://api.iconify.design/lucide:tag.svg?color=%236b7280" width="16"> | Opens the Enum Manager modal to manage rooms and functions |
 | **Statistics** | <img src="https://api.iconify.design/lucide:bar-chart-2.svg?color=%236b7280" width="16"> | Opens TreeStatsModal — namespace-level statistics table (total objects, states, structure nodes, history-enabled, smart, aliases, scripts) with subtree delete and namespace navigation |
@@ -432,12 +432,30 @@ Opened via **right-click → "Move datapoint"**.
 
 ---
 
+### Export Datapoints
+
+Opened via the **Export button** in the toolbar (or per row / per subtree from the context menus). Two formats with different jobs — pick by what you want to do with the file:
+
+| | **JSON** | **CSV** |
+|---|---|---|
+| Purpose | Complete backup, hand-editing, re-import | Viewing and sorting in Excel / Sheets |
+| Fields | Every field an ioBroker object can have — `_id`, `type`, `common` (all 20 keys), `native`, `from`, `user`, `ts`, plus any extra fields the object carries (`acl`, `common.def`, …) | Nine fixed columns: `id`, `name`, `type`, `role`, `unit`, `room`, `function`, `read`, `write` |
+| Empty fields | Written as `null`, so the structure is always complete and you can see what there is to fill in | Written as an empty string |
+| Nested values | `common.states`, `common.custom`, `common.alias`, `native` come through as real nested objects | Not included — they don't fit a flat table |
+| Room / Function | Not included (they live in `enum.rooms.*` / `enum.functions.*`, not on the object) | Included, resolved from the enums |
+| Re-importable | Yes, via the Import button — `null` fields are ignored, so a round-trip changes nothing | No, there is no CSV import |
+
+So: **JSON is the lossless format**, CSV is the readable one. If you want to edit datapoints outside the app and load them back, use JSON.
+
+---
+
 ### Import Datapoints
 
 Opened via the **Import button** in the toolbar.
 
-- Accepts a JSON file containing an array of ioBroker objects or a single object
+- Accepts a JSON file with one object per datapoint, keyed by ID (`{ "<id>": { … } }`) — the same shape the JSON export writes
 - Preview with syntax-highlighted JSON before import
+- `null` fields are ignored, so an export file can be re-imported unchanged instead of writing empty values into ioBroker
 - Reports success/error per datapoint after import
 
 ---

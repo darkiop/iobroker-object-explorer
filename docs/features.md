@@ -130,6 +130,7 @@
 
 - Export: filtered datapoint list as CSV or JSON (ID-keyed object)
 - JSON export always contains the full field schema — fields the object doesn't have are written as `null`, so the structure is complete and can be filled in by hand
+- CSV export stays nine flat columns (`id`, `name`, `type`, `role`, `unit`, `room`, `function`, `read`, `write`) for Excel/Sheets — no nested values, but it does resolve room and function, which the JSON doesn't carry. JSON is the lossless, re-importable format; there is no CSV import
 - Copy the filtered list as JSON to the clipboard
 - Import: JSON editor with syntax highlighting, file upload via button or drag & drop
 - Import ignores `null` fields, so an export file round-trips without writing empty values into ioBroker
