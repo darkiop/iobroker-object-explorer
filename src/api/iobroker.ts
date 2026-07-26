@@ -1,6 +1,7 @@
 import type { IoBrokerState, IoBrokerObject, IoBrokerObjectCommon, HistoryEntry, HistoryOptions } from '../types/iobroker';
 import { getLocalizedName, getAllNamesForSearch } from '../utils/i18n';
 import { derivePatterns } from '../utils/idPatterns';
+import { stripNulls } from '../utils/exportSchema';
 import type { DumpRow, DumpTable } from './dbBackup';
 
 const LS_HOST_KEY = 'ioBrokerHost';
@@ -1706,7 +1707,7 @@ export async function importDatapoints(data: Record<string, IoBrokerObject>, exi
       await fetch(`${getBaseUrl()}/object/${encodeURIComponent(id)}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...obj, _id: id }),
+        body: JSON.stringify(stripNulls({ ...obj, _id: id })),
       }).then((res) => { if (!res.ok) throw new Error(`${res.status} ${res.statusText}`); });
       items.push({ id, status: isExisting ? 'updated' : 'created' });
     } catch (e) {
