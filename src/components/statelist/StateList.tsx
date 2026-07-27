@@ -31,6 +31,7 @@ import StyledCheckbox from '../ui/StyledCheckbox';
 import StateRow from './StateRow';
 import { Tooltip } from '../ui/Tooltip';
 import EditableRoleCell from '../cells/EditableRoleCell';
+import EditableRoomCell from '../cells/EditableRoomCell';
 import EditableNameCell from '../cells/EditableNameCell';
 import { getObjectName } from './StateListUtils';
 import { DEL_COL_WIDTH, VIRTUAL_OVERSCAN } from './StateListConstants';
@@ -734,20 +735,18 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
   // cells would land in whatever column the offset happens to hit.
   const _sepCols = COLUMN_RENDER_ORDER.filter((k) => visibleCols.includes(k));
   const _sepNameIdx  = _sepCols.indexOf('name');
-  const _sepTypeIdx  = _sepCols.indexOf('type');
-  const _sepRoleIdx  = _sepCols.indexOf('role');
   const _sepNameVis  = _sepNameIdx >= 0;
-  const _sepTypeVis  = _sepTypeIdx >= 0;
-  const _sepRoleVis  = _sepRoleIdx >= 0;
-  const _sepSplitIdx = _sepTypeVis || _sepRoleVis
-    ? Math.min(_sepTypeVis ? _sepTypeIdx : Infinity, _sepRoleVis ? _sepRoleIdx : Infinity)
-    : _sepCols.length;
-  const _sepLastDetailIdx = Math.max(_sepTypeVis ? _sepTypeIdx : -1, _sepRoleVis ? _sepRoleIdx : -1);
+  // Columns a sep row fills with the group object's own metadata.
+  const _sepContentKeys: SortKey[] = ['room', 'type', 'role'];
+  const _sepContentIdxs = _sepContentKeys.map((k) => _sepCols.indexOf(k)).filter((i) => i >= 0);
+  const _sepSplitIdx = _sepContentIdxs.length ? Math.min(..._sepContentIdxs) : _sepCols.length;
+  const _sepLastDetailIdx = _sepContentIdxs.length ? Math.max(..._sepContentIdxs) : -1;
   const _sepMainSpan     = _sepSplitIdx;                                           // cols before first detail col
   const _sepTrailingSpan = _sepCols.length - _sepLastDetailIdx - 1 + 1;            // remaining cols + DEL_COL
-  // type/role tds in visibleCols order
-  const _sepDetailCols = ([['type', _sepTypeIdx], ['role', _sepRoleIdx]] as [SortKey, number][])
-    .filter(([, i]) => i >= 0).sort((a, b) => a[1] - b[1]).map(([k]) => k);
+  // Every column from the first to the last content column gets its own td — the ones
+  // in between (e.g. Function sitting between Room and Role) stay empty but must exist,
+  // or the cells after them slide into the wrong column.
+  const _sepDetailCols = _sepContentIdxs.length ? _sepCols.slice(_sepSplitIdx, _sepLastDetailIdx + 1) : [];
   // name split: main td stops before name col; filler td covers cols between name and first type/role
   const _sepNameBeforeType = _sepNameVis && (_sepNameIdx < _sepSplitIdx);
   const _sepMainSpanWithName = _sepNameBeforeType ? _sepNameIdx - 1 : _sepMainSpan;
@@ -1222,7 +1221,7 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
                         );
                       })()}
                     </td>
-                    <td colSpan={(_sepNameBeforeType ? (_sepMainSpanWithName || 1) : (_sepMainSpan || rowColSpan + 1)) - 1} className="py-1.5 bg-white dark:bg-gray-800/60 border-y border-gray-200/80 dark:border-gray-700/60 group-hover/sep:bg-gray-200/70 dark:group-hover/sep:bg-gray-700/60 transition-colors" style={{ paddingLeft: 12 + item.depth * 10, paddingRight: 12 }}>
+                    <td colSpan={Math.max(1, (_sepNameBeforeType ? (_sepMainSpanWithName || 1) : (_sepMainSpan || rowColSpan + 1)) - 1)} className="py-1.5 bg-white dark:bg-gray-800/60 border-y border-gray-200/80 dark:border-gray-700/60 group-hover/sep:bg-gray-200/70 dark:group-hover/sep:bg-gray-700/60 transition-colors" style={{ paddingLeft: 12 + item.depth * 10, paddingRight: 12 }}>
                       <div className="flex items-center gap-2">
                         {(collapsedPrefixes === null || collapsedPrefixes.has(item.prefix) || collapsingPrefixes.has(item.prefix))
                           ? <ChevronRight size={14} className="text-gray-400 dark:text-gray-500 shrink-0" />
@@ -1333,11 +1332,27 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
                       // allObjects only fills in after phase 2; fall back to the filtered map
                       // so type/role are not blank while the full map is still loading.
                       const sepObj = allObjects[item.prefix] ?? objects[item.prefix];
+                      const sepCellClass = "px-3 py-1.5 bg-white dark:bg-gray-800/60 border-y border-gray-200/80 dark:border-gray-700/60 group-hover/sep:bg-gray-200/70 dark:group-hover/sep:bg-gray-700/60 transition-colors";
                       return _sepDetailCols.map((k) => {
                         const w = colWidths[k];
-                        if (k === 'name') {
-                          // handled separately above
-                          return null;
+                        if (k === 'room') {
+                          const roomEnumId = Object.keys(sepObj?.enums ?? {}).find((e) => e.startsWith('enum.rooms.')) ?? null;
+                          if (sepObj) {
+                            return (
+                              <EditableRoomCell
+                                key="room"
+                                id={item.prefix}
+                                currentRoomEnumId={roomEnumId}
+                                roomName={roomMap[item.prefix] || ''}
+                                roomEnums={roomEnums}
+                                onSelectRoom={handleSelectRoom}
+                                language={language}
+                                cellStyle={{ width: w, minWidth: w }}
+                                cellClassName={`${sepCellClass} text-xs overflow-hidden align-middle group/room`}
+                              />
+                            );
+                          }
+                          return <td key="room" style={{ width: w, minWidth: w }} className={`${sepCellClass} text-xs align-middle`} />;
                         }
                         if (k === 'type') {
                           const t = item.prefix.split('.').length > 2 ? (sepObj?.type ?? 'folder') : sepObj?.type;
@@ -1364,7 +1379,8 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
                           }
                           return <td key="role" style={{ width: w, minWidth: w }} className="px-3 py-1.5 bg-white dark:bg-gray-800/60 border-y border-gray-200/80 dark:border-gray-700/60 group-hover/sep:bg-gray-200/70 dark:group-hover/sep:bg-gray-700/60 transition-colors text-xs font-mono align-middle" />;
                         }
-                        return null;
+                        // Column between two content columns — no content, but the cell has to be there.
+                        return <td key={k} style={{ width: w, minWidth: w }} className={`${sepCellClass} text-xs align-middle`} />;
                       });
                     })()}
                     {_sepDetailCols.length > 0 && (

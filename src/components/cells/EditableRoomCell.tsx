@@ -4,7 +4,7 @@ import { Pencil } from 'lucide-react';
 import { Tooltip } from '../ui/Tooltip';
 import { getEnumColor } from '../../utils/enumColor';
 
-const EditableRoomCell = React.memo(function EditableRoomCell({ id, currentRoomEnumId, roomName, roomEnums, onSelectRoom, forceEdit, onEditEnd, language = 'en' }: {
+const EditableRoomCell = React.memo(function EditableRoomCell({ id, currentRoomEnumId, roomName, roomEnums, onSelectRoom, forceEdit, onEditEnd, language = 'en', cellStyle, cellClassName }: {
   id: string;
   currentRoomEnumId: string | null;
   roomName: string;
@@ -13,6 +13,8 @@ const EditableRoomCell = React.memo(function EditableRoomCell({ id, currentRoomE
   forceEdit?: boolean;
   onEditEnd?: () => void;
   language?: 'en' | 'de';
+  cellStyle?: React.CSSProperties;
+  cellClassName?: string;
 }) {
   const isEn = language === 'en';
   const [editing, setEditing] = useState(false);
@@ -45,7 +47,8 @@ const EditableRoomCell = React.memo(function EditableRoomCell({ id, currentRoomE
     <td
       ref={cellRef}
       data-col="room"
-      className="px-3 py-[var(--row-py)] text-gray-500 dark:text-gray-400 text-xs overflow-hidden group/room"
+      style={cellStyle}
+      className={cellClassName ?? "px-3 py-[var(--row-py)] text-gray-500 dark:text-gray-400 text-xs overflow-hidden group/room"}
       onClick={(e) => { e.stopPropagation(); openEdit(); }}
     >
       <div className="flex items-center gap-1.5">
