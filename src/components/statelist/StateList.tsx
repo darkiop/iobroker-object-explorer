@@ -32,6 +32,7 @@ import StateRow from './StateRow';
 import { Tooltip } from '../ui/Tooltip';
 import EditableRoleCell from '../cells/EditableRoleCell';
 import EditableRoomCell from '../cells/EditableRoomCell';
+import EditableFunctionCell from '../cells/EditableFunctionCell';
 import EditableNameCell from '../cells/EditableNameCell';
 import { getObjectName } from './StateListUtils';
 import { DEL_COL_WIDTH, VIRTUAL_OVERSCAN } from './StateListConstants';
@@ -737,7 +738,7 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
   const _sepNameIdx  = _sepCols.indexOf('name');
   const _sepNameVis  = _sepNameIdx >= 0;
   // Columns a sep row fills with the group object's own metadata.
-  const _sepContentKeys: SortKey[] = ['room', 'type', 'role'];
+  const _sepContentKeys: SortKey[] = ['room', 'function', 'type', 'role'];
   const _sepContentIdxs = _sepContentKeys.map((k) => _sepCols.indexOf(k)).filter((i) => i >= 0);
   const _sepSplitIdx = _sepContentIdxs.length ? Math.min(..._sepContentIdxs) : _sepCols.length;
   const _sepLastDetailIdx = _sepContentIdxs.length ? Math.max(..._sepContentIdxs) : -1;
@@ -1353,6 +1354,25 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
                             );
                           }
                           return <td key="room" style={{ width: w, minWidth: w }} className={`${sepCellClass} text-xs align-middle`} />;
+                        }
+                        if (k === 'function') {
+                          const fnEnumId = Object.keys(sepObj?.enums ?? {}).find((e) => e.startsWith('enum.functions.')) ?? null;
+                          if (sepObj) {
+                            return (
+                              <EditableFunctionCell
+                                key="function"
+                                id={item.prefix}
+                                currentFnEnumId={fnEnumId}
+                                fnName={functionMap[item.prefix] || ''}
+                                fnEnums={fnEnums}
+                                onSelectFunction={handleSelectFunction}
+                                language={language}
+                                cellStyle={{ width: w, minWidth: w }}
+                                cellClassName={`${sepCellClass} text-xs overflow-hidden align-middle group/fn`}
+                              />
+                            );
+                          }
+                          return <td key="function" style={{ width: w, minWidth: w }} className={`${sepCellClass} text-xs align-middle`} />;
                         }
                         if (k === 'type') {
                           const t = item.prefix.split('.').length > 2 ? (sepObj?.type ?? 'folder') : sepObj?.type;

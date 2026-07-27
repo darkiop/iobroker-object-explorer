@@ -4,7 +4,7 @@ import { Pencil } from 'lucide-react';
 import { Tooltip } from '../ui/Tooltip';
 import { getEnumColor } from '../../utils/enumColor';
 
-const EditableFunctionCell = React.memo(function EditableFunctionCell({ id, currentFnEnumId, fnName, fnEnums, onSelectFunction, forceEdit, onEditEnd, language = 'en' }: {
+const EditableFunctionCell = React.memo(function EditableFunctionCell({ id, currentFnEnumId, fnName, fnEnums, onSelectFunction, forceEdit, onEditEnd, language = 'en', cellStyle, cellClassName }: {
   id: string;
   currentFnEnumId: string | null;
   fnName: string;
@@ -13,6 +13,8 @@ const EditableFunctionCell = React.memo(function EditableFunctionCell({ id, curr
   forceEdit?: boolean;
   onEditEnd?: () => void;
   language?: 'en' | 'de';
+  cellStyle?: React.CSSProperties;
+  cellClassName?: string;
 }) {
   const isEn = language === 'en';
   const [editing, setEditing] = useState(false);
@@ -45,7 +47,8 @@ const EditableFunctionCell = React.memo(function EditableFunctionCell({ id, curr
     <td
       ref={cellRef}
       data-col="function"
-      className="px-3 py-[var(--row-py)] text-gray-500 dark:text-gray-400 text-xs overflow-hidden group/fn"
+      style={cellStyle}
+      className={cellClassName ?? "px-3 py-[var(--row-py)] text-gray-500 dark:text-gray-400 text-xs overflow-hidden group/fn"}
       onClick={(e) => { e.stopPropagation(); openEdit(); }}
     >
       <div className="flex items-center gap-1.5">
