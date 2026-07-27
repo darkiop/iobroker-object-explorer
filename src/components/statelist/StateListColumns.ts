@@ -21,6 +21,14 @@ export const ALL_COLUMNS: { key: SortKey; label: string }[] = [
   { key: 'ts',      label: 'Letztes Update' },
 ];
 
+/**
+ * Order the header row and StateRow emit their cells in. Both render via a fixed
+ * chain of `show(key) && <td>`, so the visual column order is this one — not the
+ * order `visibleCols` happens to be stored in (the column picker appends newly
+ * enabled columns at the end). Anything computing colSpans has to use this.
+ */
+export const COLUMN_RENDER_ORDER: SortKey[] = ALL_COLUMNS.map((c) => c.key);
+
 export function getColumnLabel(key: SortKey, language: 'en' | 'de' = 'de'): string {
   const isEn = language === 'en';
   switch (key) {

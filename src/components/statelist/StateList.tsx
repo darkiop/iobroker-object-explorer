@@ -70,7 +70,7 @@ interface StateListProps {
 export type { SortKey, DateFormatSetting } from './StateListColumns';
 export { ALL_COLUMNS, getColumnLabel, DEFAULT_COLS } from './StateListColumns';
 import type { SortKey } from './StateListColumns';
-import { DEFAULT_COLS, BUILTIN_DEFAULT_WIDTHS, BUILTIN_MIN_WIDTHS, BUILTIN_MAX_WIDTHS } from './StateListColumns';
+import { DEFAULT_COLS, BUILTIN_DEFAULT_WIDTHS, BUILTIN_MIN_WIDTHS, BUILTIN_MAX_WIDTHS, COLUMN_RENDER_ORDER } from './StateListColumns';
 
 
 
@@ -728,19 +728,23 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
     return map;
   }, [filteredIds, groupByPath]);
 
-  // Sep row column split: main cell spans up to first of type/role; trailing spans remainder + DEL_COL
-  const _sepNameIdx  = visibleCols.indexOf('name');
-  const _sepTypeIdx  = visibleCols.indexOf('type');
-  const _sepRoleIdx  = visibleCols.indexOf('role');
+  // Sep row column split: main cell spans up to first of type/role; trailing spans remainder + DEL_COL.
+  // Indices must come from the render order, not from visibleCols — the column picker appends
+  // newly enabled columns, so visibleCols order and on-screen order drift apart and the type/role
+  // cells would land in whatever column the offset happens to hit.
+  const _sepCols = COLUMN_RENDER_ORDER.filter((k) => visibleCols.includes(k));
+  const _sepNameIdx  = _sepCols.indexOf('name');
+  const _sepTypeIdx  = _sepCols.indexOf('type');
+  const _sepRoleIdx  = _sepCols.indexOf('role');
   const _sepNameVis  = _sepNameIdx >= 0;
   const _sepTypeVis  = _sepTypeIdx >= 0;
   const _sepRoleVis  = _sepRoleIdx >= 0;
   const _sepSplitIdx = _sepTypeVis || _sepRoleVis
     ? Math.min(_sepTypeVis ? _sepTypeIdx : Infinity, _sepRoleVis ? _sepRoleIdx : Infinity)
-    : visibleCols.length;
+    : _sepCols.length;
   const _sepLastDetailIdx = Math.max(_sepTypeVis ? _sepTypeIdx : -1, _sepRoleVis ? _sepRoleIdx : -1);
   const _sepMainSpan     = _sepSplitIdx;                                           // cols before first detail col
-  const _sepTrailingSpan = visibleCols.length - _sepLastDetailIdx - 1 + 1;         // remaining cols + DEL_COL
+  const _sepTrailingSpan = _sepCols.length - _sepLastDetailIdx - 1 + 1;            // remaining cols + DEL_COL
   // type/role tds in visibleCols order
   const _sepDetailCols = ([['type', _sepTypeIdx], ['role', _sepRoleIdx]] as [SortKey, number][])
     .filter(([, i]) => i >= 0).sort((a, b) => a[1] - b[1]).map(([k]) => k);
@@ -1326,7 +1330,9 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
                       </>;
                     })()}
                     {_sepDetailCols.length > 0 && (() => {
-                      const sepObj = allObjects[item.prefix];
+                      // allObjects only fills in after phase 2; fall back to the filtered map
+                      // so type/role are not blank while the full map is still loading.
+                      const sepObj = allObjects[item.prefix] ?? objects[item.prefix];
                       return _sepDetailCols.map((k) => {
                         const w = colWidths[k];
                         if (k === 'name') {
@@ -1339,7 +1345,10 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
                         }
                         if (k === 'role') {
                           const r = sepObj?.common?.role;
-                          if (sepObj && (sepObj.type === 'device' || sepObj.type === 'channel')) {
+                          // Any real object gets the editable cell — folders carry a role
+                          // just as devices and channels do. Virtual folders have no object
+                          // to write to, so they stay a plain empty cell.
+                          if (sepObj) {
                             return (
                               <EditableRoleCell
                                 key="role"
