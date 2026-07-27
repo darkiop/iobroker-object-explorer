@@ -113,6 +113,7 @@ export interface StateListModalsProps {
   onCtxRename: (id: string) => void;
   onCtxMove: (id: string) => void;
   onCtxCreateAlias: (id: string) => void;
+  onCtxAliasReplace: (initialStr: string) => void;
   onCtxExportJson: (ids: string[]) => void;
   onCtxDelete: (id: string) => void;
   onCtxShowHistory: (id: string, secondaryId?: string) => void;
@@ -157,7 +158,7 @@ export default function StateListModals({
   onCloseStats, onCloseCtxMenu, onCloseSepCtxMenu,
   onCtxSetFilter, onCtxOptimize, onCtxEditRoom, onCtxEditFunction,
   onCtxEditObject, onCtxCopySource, onCtxRename, onCtxMove,
-  onCtxCreateAlias, onCtxExportJson, onCtxDelete, onCtxShowHistory,
+  onCtxCreateAlias, onCtxAliasReplace, onCtxExportJson, onCtxDelete, onCtxShowHistory,
   onSepSetFilter, onSepToggleCollapse, onSepSelectAll,
   onSepAutoAlias, onSepOptimize, onSepDelete,
   onStatsSelectNamespace, onStatsIncludeScriptsChange,
@@ -360,6 +361,12 @@ export default function StateListModals({
         items.push({ icon: <FolderInput size={13} />, label: isEn ? 'Move datapoint' : 'Datenpunkt verschieben', onClick: () => onCtxMove(ctxId) });
         if (!ctxId.startsWith('alias.0.')) {
           items.push({ icon: <Link2 size={13} />, label: isEn ? 'Create alias' : 'Alias anlegen', onClick: () => onCtxCreateAlias(ctxId) });
+        }
+        if (ctxId.startsWith('alias.')) {
+          items.push({ icon: <Link2 size={13} />, label: isEn ? 'Find & Replace in targets…' : 'Ziele suchen & ersetzen…', onClick: () => {
+            const rawTarget = ctxObj?.common?.alias?.id;
+            onCtxAliasReplace(typeof rawTarget === 'string' ? rawTarget : (rawTarget?.read ?? rawTarget?.write ?? ''));
+          } });
         }
         items.push({ separator: true } as const);
         const exportIds = checkedIds.has(ctxId) && checkedIds.size > 1 ? [...checkedIds] : [ctxId];

@@ -1515,6 +1515,7 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
       onCtxRename={(id) => setRenameId(id)}
       onCtxMove={(id) => setMoveId(id)}
       onCtxCreateAlias={(id) => setAliasSourceId(id)}
+      onCtxAliasReplace={(initialStr) => onOpenAliasReplace(initialStr)}
       onCtxExportJson={(ids) => exportDatapointsToJson(ids)}
       onCtxDelete={(id) => setDeletingId(id)}
       onCtxShowHistory={(id, secondaryId) => {

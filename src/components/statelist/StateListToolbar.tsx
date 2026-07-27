@@ -150,29 +150,6 @@ export default function StateListToolbar({
               </div>
             )}
           </div>
-          <button
-            onClick={() => autoAliasTarget && onAutoAlias(autoAliasTarget, autoAliasSources)}
-            disabled={!autoAliasTarget}
-            title={autoAliasTarget
-              ? (isEn
-                  ? `Auto-create aliases for ${autoAliasSources.length} selected datapoint(s) under ${autoAliasTarget}`
-                  : `Aliases auto-erstellen für ${autoAliasSources.length} ausgewählte Datenpunkte unter ${autoAliasTarget}`)
-              : (isEn ? 'Select the datapoints to create aliases for first' : 'Zuerst die Datenpunkte auswählen, für die Aliase erstellt werden sollen')}
-            className={`flex items-center gap-1.5 rounded-lg text-gray-500 hover:text-blue-600 hover:bg-blue-500/10 dark:text-gray-400 dark:hover:text-blue-400 dark:hover:bg-blue-500/10 transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${showToolbarLabels ? 'px-2.5 py-1 text-xs font-medium' : 'justify-center w-7 h-7'}`}
-          >
-            <Link2 size={15} />
-            {showToolbarLabels && <span>{isEn ? 'Auto Alias' : 'Auto Alias'}</span>}
-          </button>
-          {hasAliasChecked && (
-            <button
-              onClick={handleAliasReplace}
-              title={isEn ? 'Find & Replace in alias targets' : 'Alias-Ziele suchen & ersetzen'}
-              className={`flex items-center gap-1.5 rounded-lg text-gray-500 hover:text-blue-600 hover:bg-blue-500/10 dark:text-gray-400 dark:hover:text-blue-400 dark:hover:bg-blue-500/10 transition-colors ${showToolbarLabels ? 'px-2.5 py-1 text-xs font-medium' : 'justify-center w-7 h-7'}`}
-            >
-              <Link2 size={15} />
-              {showToolbarLabels && <span>{isEn ? 'Alias Replace' : 'Alias Ersetzen'}</span>}
-            </button>
-          )}
         </div>
         <div className="w-px h-5 bg-gray-200 dark:bg-gray-700 mx-1" aria-hidden />
         {/* ── Data ───────────────────────────────────────────── */}
@@ -202,35 +179,6 @@ export default function StateListToolbar({
             <Upload size={16} />
             {showToolbarLabels && <span>Import</span>}
           </button>
-          <button
-            disabled={!historyEnabled}
-            onClick={handleHistoryClick}
-            title={
-              historyEnabled
-                ? (isEn ? 'Show history chart for selected datapoint(s)' : 'Verlaufsdiagramm für ausgewählte Datenpunkte anzeigen')
-                : hasAnyHistory
-                  ? (isEn ? 'Select 1–2 datapoints with history' : '1–2 Datenpunkte mit History auswählen')
-                  : (isEn ? 'No datapoint with history selected' : 'Kein Datenpunkt mit History ausgewählt')
-            }
-            className={`flex items-center gap-1.5 rounded-lg transition-colors disabled:cursor-not-allowed ${
-              historyEnabled
-                ? `text-gray-500 hover:text-blue-600 hover:bg-blue-500/10 dark:text-gray-400 dark:hover:text-blue-400 dark:hover:bg-blue-500/10`
-                : `text-gray-300 dark:text-gray-600`
-            } ${showToolbarLabels ? 'px-2.5 py-1 text-xs font-medium' : 'justify-center w-7 h-7'}`}
-          >
-            <History size={15} />
-            {showToolbarLabels && <span>History</span>}
-          </button>
-          {checkedIds.size > 0 && (
-            <button
-              onClick={onDeleteSelected}
-              title={isEn ? 'Delete selected datapoints' : 'Ausgewählte Datenpunkte löschen'}
-              className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium text-red-600 bg-red-500/10 hover:bg-red-500/20 dark:text-red-400 dark:hover:bg-red-500/20 transition-colors"
-            >
-              <Trash2 size={13} />
-              {isEn ? `Delete ${checkedIds.size}` : `${checkedIds.size} löschen`}
-            </button>
-          )}
         </div>
         <div className="w-px h-5 bg-gray-200 dark:bg-gray-700 mx-1" aria-hidden />
         {/* ── Analyze (overflow menu) ────────────────────────── */}
@@ -299,6 +247,74 @@ export default function StateListToolbar({
             )}
           </div>
         </div>
+        {/* ── History ────────────────────────────────────────── */}
+        {hasAnyHistory && (
+          <div className="flex items-center gap-1">
+            <div className="w-px h-5 bg-gray-200 dark:bg-gray-700 mx-1" aria-hidden />
+            <button
+              disabled={!historyEnabled}
+              onClick={handleHistoryClick}
+              title={
+                historyEnabled
+                  ? (isEn ? 'Show history chart for selected datapoint(s)' : 'Verlaufsdiagramm für ausgewählte Datenpunkte anzeigen')
+                  : (isEn ? 'Select 1–2 datapoints with history' : '1–2 Datenpunkte mit History auswählen')
+              }
+              className={`flex items-center gap-1.5 rounded-lg transition-colors disabled:cursor-not-allowed ${
+                historyEnabled
+                  ? `text-gray-500 hover:text-blue-600 hover:bg-blue-500/10 dark:text-gray-400 dark:hover:text-blue-400 dark:hover:bg-blue-500/10`
+                  : `text-gray-300 dark:text-gray-600`
+              } ${showToolbarLabels ? 'px-2.5 py-1 text-xs font-medium' : 'justify-center w-7 h-7'}`}
+            >
+              <History size={15} />
+              {showToolbarLabels && <span>History</span>}
+            </button>
+          </div>
+        )}
+        {/* ── Alias ──────────────────────────────────────────── */}
+        {(autoAliasSources.length > 0 || hasAliasChecked) && (
+          <div className="flex items-center gap-1">
+            <div className="w-px h-5 bg-gray-200 dark:bg-gray-700 mx-1" aria-hidden />
+            {autoAliasSources.length > 0 && (
+              <button
+                onClick={() => autoAliasTarget && onAutoAlias(autoAliasTarget, autoAliasSources)}
+                disabled={!autoAliasTarget}
+                title={autoAliasTarget
+                  ? (isEn
+                      ? `Auto-create aliases for ${autoAliasSources.length} selected datapoint(s) under ${autoAliasTarget}`
+                      : `Aliases auto-erstellen für ${autoAliasSources.length} ausgewählte Datenpunkte unter ${autoAliasTarget}`)
+                  : (isEn ? 'Select the datapoints to create aliases for first' : 'Zuerst die Datenpunkte auswählen, für die Aliase erstellt werden sollen')}
+                className={`flex items-center gap-1.5 rounded-lg text-gray-500 hover:text-blue-600 hover:bg-blue-500/10 dark:text-gray-400 dark:hover:text-blue-400 dark:hover:bg-blue-500/10 transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${showToolbarLabels ? 'px-2.5 py-1 text-xs font-medium' : 'justify-center w-7 h-7'}`}
+              >
+                <Link2 size={15} />
+                {showToolbarLabels && <span>{isEn ? 'Auto Alias' : 'Auto Alias'}</span>}
+              </button>
+            )}
+            {hasAliasChecked && (
+              <button
+                onClick={handleAliasReplace}
+                title={isEn ? 'Find & Replace in alias targets' : 'Alias-Ziele suchen & ersetzen'}
+                className={`flex items-center gap-1.5 rounded-lg text-gray-500 hover:text-blue-600 hover:bg-blue-500/10 dark:text-gray-400 dark:hover:text-blue-400 dark:hover:bg-blue-500/10 transition-colors ${showToolbarLabels ? 'px-2.5 py-1 text-xs font-medium' : 'justify-center w-7 h-7'}`}
+              >
+                <Link2 size={15} />
+                {showToolbarLabels && <span>{isEn ? 'Alias Replace' : 'Alias Ersetzen'}</span>}
+              </button>
+            )}
+          </div>
+        )}
+        {/* ── Delete (always last) ───────────────────────────── */}
+        {checkedIds.size > 0 && (
+          <div className="flex items-center gap-1">
+            <div className="w-px h-5 bg-gray-200 dark:bg-gray-700 mx-1" aria-hidden />
+            <button
+              onClick={onDeleteSelected}
+              title={isEn ? 'Delete selected datapoints' : 'Ausgewählte Datenpunkte löschen'}
+              className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium text-red-600 bg-red-500/10 hover:bg-red-500/20 dark:text-red-400 dark:hover:bg-red-500/20 transition-colors"
+            >
+              <Trash2 size={13} />
+              {isEn ? `Delete ${checkedIds.size}` : `${checkedIds.size} löschen`}
+            </button>
+          </div>
+        )}
       </div>
       <div className="flex flex-col items-center gap-0.5">
         {treeFilter && (
