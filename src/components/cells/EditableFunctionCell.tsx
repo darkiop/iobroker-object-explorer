@@ -4,7 +4,7 @@ import { Pencil } from 'lucide-react';
 import { Tooltip } from '../ui/Tooltip';
 import { getEnumColor } from '../../utils/enumColor';
 
-const EditableFunctionCell = React.memo(function EditableFunctionCell({ id, currentFnEnumId, fnName, fnEnums, onSelectFunction, forceEdit, onEditEnd, language = 'en', cellStyle, cellClassName }: {
+const EditableFunctionCell = React.memo(function EditableFunctionCell({ id, currentFnEnumId, fnName, fnEnums, onSelectFunction, forceEdit, onEditEnd, language = 'en', inherited = false, cellStyle, cellClassName }: {
   id: string;
   currentFnEnumId: string | null;
   fnName: string;
@@ -13,6 +13,8 @@ const EditableFunctionCell = React.memo(function EditableFunctionCell({ id, curr
   forceEdit?: boolean;
   onEditEnd?: () => void;
   language?: 'en' | 'de';
+  /** Function comes from a parent device/channel, not from this object's own enum membership. */
+  inherited?: boolean;
   cellStyle?: React.CSSProperties;
   cellClassName?: string;
 }) {
@@ -51,15 +53,23 @@ const EditableFunctionCell = React.memo(function EditableFunctionCell({ id, curr
       className={cellClassName ?? "px-3 py-[var(--row-py)] text-gray-500 dark:text-gray-400 text-xs overflow-hidden group/fn"}
       onClick={(e) => { e.stopPropagation(); openEdit(); }}
     >
-      <div className="flex items-center gap-1.5">
-        {fnName && <Tooltip content={fnName}><span className={`truncate min-w-0 ${getEnumColor(fnName)}`}>{fnName}</span></Tooltip>}
-        <Tooltip content={isEn ? 'Edit function' : 'Funktion bearbeiten'}>
+      <Tooltip content={
+        <span className="flex flex-col gap-0.5">
+          {fnName && <span>{fnName}</span>}
+          {inherited && <span className="opacity-70">{isEn ? 'Inherited from a parent object' : 'Vom übergeordneten Objekt geerbt'}</span>}
+          <span className="opacity-70">{isEn ? 'Edit function' : 'Funktion bearbeiten'}</span>
+        </span>
+      }>
+        <div className="flex items-center gap-1.5">
+          {fnName && (
+            <span className={`truncate min-w-0 ${getEnumColor(fnName)} ${inherited ? 'opacity-50 italic' : ''}`}>{fnName}</span>
+          )}
           <Pencil
             size={12}
             className="ml-auto opacity-0 group-hover/fn:opacity-100 text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300 shrink-0 transition-opacity"
           />
-        </Tooltip>
-      </div>
+        </div>
+      </Tooltip>
       {editing && cellRect && createPortal(
         <>
           <div className="fixed inset-0 z-[9998]" onMouseDown={close} />

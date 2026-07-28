@@ -3,7 +3,7 @@ import { useMemo } from 'react';
 import {
   getObjectsByPattern, getStateObjectsFastCached, getStatesBatch, getState,
   getObject, getObjectFresh, getHistory, getDpOverview, getDbStats, getDpValues, getDpValueSpan, getDpNumericIdMap, resolveDpNumericId, getAllRoles, getAllUnits,
-  getRoomMap, getAllObjectsCached, getRoomEnums, getFunctionMap, getFunctionEnums,
+  getRoomMap, getAllObjectsCached, getRoomEnums, getFunctionMap, getFunctionEnums, getDirectEnumMembers,
   buildAliasReverseMap, getCustomSupportedInstances, getAllScriptSourcesCached,
   getScriptUsedIds, findScriptsUsingObject, compilePattern, isGlobPattern,
 } from '../api/iobroker';
@@ -229,6 +229,24 @@ export function useFunctionMap() {
   return useQuery({
     queryKey: queryKeys.metadata.functionMap,
     queryFn: getFunctionMap,
+    staleTime: Infinity,
+  });
+}
+
+/** IDs that are listed in an `enum.rooms.*` member array themselves — everything else inherits. */
+export function useDirectRoomMembers() {
+  return useQuery({
+    queryKey: queryKeys.metadata.roomDirect,
+    queryFn: () => getDirectEnumMembers('enum.rooms.'),
+    staleTime: Infinity,
+  });
+}
+
+/** IDs that are listed in an `enum.functions.*` member array themselves — everything else inherits. */
+export function useDirectFunctionMembers() {
+  return useQuery({
+    queryKey: queryKeys.metadata.functionDirect,
+    queryFn: () => getDirectEnumMembers('enum.functions.'),
     staleTime: Infinity,
   });
 }

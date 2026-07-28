@@ -1593,6 +1593,25 @@ export async function getAllRoles(): Promise<string[]> {
   return [...roles].sort();
 }
 
+/**
+ * IDs listed in a `common.members` array of the given enum branch, i.e. the objects that
+ * really are members. The `enums` field the REST API attaches to an object also carries
+ * the memberships it inherits from a parent device or channel, so it cannot tell the two
+ * apart — ioBroker Admin greys inherited entries out and needs this same distinction.
+ */
+export function collectDirectEnumMembers(all: Record<string, IoBrokerObject>, enumPrefix: string): Set<string> {
+  const direct = new Set<string>();
+  for (const [id, obj] of Object.entries(all)) {
+    if (!id.startsWith(enumPrefix)) continue;
+    for (const member of obj.common?.members ?? []) direct.add(member);
+  }
+  return direct;
+}
+
+export async function getDirectEnumMembers(enumPrefix: string): Promise<Set<string>> {
+  return collectDirectEnumMembers(await getAllObjectsCached(), enumPrefix);
+}
+
 export async function getRoomMap(): Promise<Record<string, string>> {
   const all = await getAllObjectsCached();
   const map: Record<string, string> = {};

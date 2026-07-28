@@ -134,9 +134,11 @@ export function useCreateDatapoint() {
     onSettled: (_data, _error, vars) => {
       if (vars.roomEnumId) {
         queryClient.invalidateQueries({ queryKey: queryKeys.metadata.roomMap });
+        queryClient.invalidateQueries({ queryKey: queryKeys.metadata.roomDirect });
       }
       if (vars.functionEnumId) {
         queryClient.invalidateQueries({ queryKey: queryKeys.metadata.functionMap });
+        queryClient.invalidateQueries({ queryKey: queryKeys.metadata.functionDirect });
       }
     },
   });

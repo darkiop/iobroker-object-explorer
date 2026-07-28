@@ -4,7 +4,7 @@ import { Pencil } from 'lucide-react';
 import { Tooltip } from '../ui/Tooltip';
 import { getEnumColor } from '../../utils/enumColor';
 
-const EditableRoomCell = React.memo(function EditableRoomCell({ id, currentRoomEnumId, roomName, roomEnums, onSelectRoom, forceEdit, onEditEnd, language = 'en', cellStyle, cellClassName }: {
+const EditableRoomCell = React.memo(function EditableRoomCell({ id, currentRoomEnumId, roomName, roomEnums, onSelectRoom, forceEdit, onEditEnd, language = 'en', inherited = false, cellStyle, cellClassName }: {
   id: string;
   currentRoomEnumId: string | null;
   roomName: string;
@@ -13,6 +13,8 @@ const EditableRoomCell = React.memo(function EditableRoomCell({ id, currentRoomE
   forceEdit?: boolean;
   onEditEnd?: () => void;
   language?: 'en' | 'de';
+  /** Room comes from a parent device/channel, not from this object's own enum membership. */
+  inherited?: boolean;
   cellStyle?: React.CSSProperties;
   cellClassName?: string;
 }) {
@@ -51,15 +53,23 @@ const EditableRoomCell = React.memo(function EditableRoomCell({ id, currentRoomE
       className={cellClassName ?? "px-3 py-[var(--row-py)] text-gray-500 dark:text-gray-400 text-xs overflow-hidden group/room"}
       onClick={(e) => { e.stopPropagation(); openEdit(); }}
     >
-      <div className="flex items-center gap-1.5">
-        {roomName && <Tooltip content={roomName}><span className={`truncate min-w-0 ${getEnumColor(roomName)}`}>{roomName}</span></Tooltip>}
-        <Tooltip content={isEn ? 'Edit room' : 'Raum bearbeiten'}>
+      <Tooltip content={
+        <span className="flex flex-col gap-0.5">
+          {roomName && <span>{roomName}</span>}
+          {inherited && <span className="opacity-70">{isEn ? 'Inherited from a parent object' : 'Vom übergeordneten Objekt geerbt'}</span>}
+          <span className="opacity-70">{isEn ? 'Edit room' : 'Raum bearbeiten'}</span>
+        </span>
+      }>
+        <div className="flex items-center gap-1.5">
+          {roomName && (
+            <span className={`truncate min-w-0 ${getEnumColor(roomName)} ${inherited ? 'opacity-50 italic' : ''}`}>{roomName}</span>
+          )}
           <Pencil
             size={12}
             className="ml-auto opacity-0 group-hover/room:opacity-100 text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300 shrink-0 transition-opacity"
           />
-        </Tooltip>
-      </div>
+        </div>
+      </Tooltip>
       {editing && cellRect && createPortal(
         <>
           <div className="fixed inset-0 z-[9998]" onMouseDown={close} />

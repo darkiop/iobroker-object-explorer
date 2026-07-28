@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useRef, useEffect, useImperativeHandle } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { X, History, Mic2, Trash2, Plus, Minus, Lock, Link2, ChevronDown, ChevronRight, Wrench, FolderOpen, Folder, Cpu, Layers, FileCode2, Copy, Pencil, Download, Upload, Tag, BarChart2, Wand2, FolderX, Database, RotateCcw, AlignLeft, EyeOff, Maximize2 } from 'lucide-react';
-import { useExtendObject, useAllRoles, useAllUnits, useDeleteObject, useRoomEnums, useUpdateRoomMembership, useUpdateRoomMembershipBatch, useFunctionEnums, useUpdateFunctionMembership, useUpdateFunctionMembershipBatch, useAllScriptSources } from '../../hooks/useStates';
+import { useExtendObject, useAllRoles, useAllUnits, useDeleteObject, useRoomEnums, useDirectRoomMembers, useDirectFunctionMembers, useUpdateRoomMembership, useUpdateRoomMembershipBatch, useFunctionEnums, useUpdateFunctionMembership, useUpdateFunctionMembershipBatch, useAllScriptSources } from '../../hooks/useStates';
 import { hasHistory, hasSmartName, isGlobPattern } from '../../api/iobroker';
 import { useStateListModals } from '../../hooks/useStateListModals';
 import { useStateListView } from '../../hooks/useStateListView';
@@ -178,6 +178,10 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
   const { data: units = [] } = useAllUnits();
   const { data: roomEnums = [] } = useRoomEnums();
   const { data: fnEnums = [] } = useFunctionEnums();
+  // Room/function on a state usually come from the parent device or channel; only IDs listed
+  // in an enum's common.members own their membership. Everything else is rendered as inherited.
+  const { data: directRoomIds } = useDirectRoomMembers();
+  const { data: directFnIds } = useDirectFunctionMembers();
   const updateRoom = useUpdateRoomMembership();
   const updateFn = useUpdateFunctionMembership();
   const updateRoomBatch = useUpdateRoomMembershipBatch();
@@ -1345,6 +1349,7 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
                                 id={item.prefix}
                                 currentRoomEnumId={roomEnumId}
                                 roomName={roomMap[item.prefix] || ''}
+                                inherited={!!roomMap[item.prefix] && !!directRoomIds && !directRoomIds.has(item.prefix)}
                                 roomEnums={roomEnums}
                                 onSelectRoom={handleSelectRoom}
                                 language={language}
@@ -1364,6 +1369,7 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
                                 id={item.prefix}
                                 currentFnEnumId={fnEnumId}
                                 fnName={functionMap[item.prefix] || ''}
+                                inherited={!!functionMap[item.prefix] && !!directFnIds && !directFnIds.has(item.prefix)}
                                 fnEnums={fnEnums}
                                 onSelectFunction={handleSelectFunction}
                                 language={language}
@@ -1421,6 +1427,8 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
                   obj={objects[id]}
                   roomName={roomMap[id] || ''}
                   fnName={functionMap[id] || ''}
+                  roomInherited={!!roomMap[id] && !!directRoomIds && !directRoomIds.has(id)}
+                  fnInherited={!!functionMap[id] && !!directFnIds && !directFnIds.has(id)}
                   isSelected={selectedId === id}
                   isChecked={checkedIds.has(id)}
                   aliasIds={aliasMap?.get(id)}

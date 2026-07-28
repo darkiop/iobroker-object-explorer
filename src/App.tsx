@@ -22,6 +22,7 @@ const CreateAliasModal = lazy(() => import('./components/modals/CreateAliasModal
 const SettingsModal = lazy(() => import('./components/modals/SettingsModal'));
 const CommandPalette = lazy(() => import('./components/ui/CommandPalette'));
 import { useAllObjects, useFilteredObjects, useStateValues, useRoomMap, useFunctionMap, useRoomEnums, useFunctionEnums, useAliasMap } from './hooks/useStates';
+import { queryKeys } from './hooks/queryKeys';
 import { matchesTreeSearchStandalone } from './hooks/useTreeState';
 import { useApiConnectivity } from './hooks/useApiConnectivity';
 import { useLongPolling } from './hooks/useLongPolling';
@@ -494,8 +495,10 @@ function AppContent() {
     void Promise.allSettled([
       refetchFilteredObjects(), refetchAllObjects(), refetchRoomMap(),
       refetchFunctionMap(), refetchStateValues(), refetchRoomEnums(), refetchFunctionEnums(),
+      queryClient.invalidateQueries({ queryKey: queryKeys.metadata.roomDirect }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.metadata.functionDirect }),
     ]).finally(() => { clearTimeout(timeout); setIsRefreshing(false); });
-  }, [refetchFilteredObjects, refetchAllObjects, refetchRoomMap, refetchFunctionMap, refetchStateValues, refetchRoomEnums, refetchFunctionEnums]);
+  }, [refetchFilteredObjects, refetchAllObjects, refetchRoomMap, refetchFunctionMap, refetchStateValues, refetchRoomEnums, refetchFunctionEnums, queryClient]);
 
   // On resume (paused true → false) refetch everything immediately so values are
   // fresh right away instead of waiting for the next poll tick.

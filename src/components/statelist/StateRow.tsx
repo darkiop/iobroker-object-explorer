@@ -25,6 +25,9 @@ export interface StateRowProps {
   obj: IoBrokerObject | undefined;
   roomName: string;
   fnName: string;
+  /** Room/function come from a parent object rather than this row's own enum membership. */
+  roomInherited?: boolean;
+  fnInherited?: boolean;
   isSelected: boolean;
   isChecked: boolean;
   aliasIds: string[] | undefined;
@@ -84,6 +87,7 @@ const StateRow = React.memo(function StateRow({
   id, state, obj, roomName, fnName,
   isSelected, isChecked, aliasIds, ownTargetExists,
   visibleCols, colWidths, roles, units, roomEnums, fnEnums,
+  roomInherited = false, fnInherited = false,
   onSelect, onEditClick, onCheck, onContextMenu, onHistoryClick, onScriptsClick, onCustomClick, onAliasClick, onSmartNameClick, onNavigateTo, onDeleteClick, onEditJson,
   onSelectRoom, onSelectFunction, onOpenValueModal,
   roomEditForced, fnEditForced, onRoomEditEnd, onFnEditEnd,
@@ -488,6 +492,7 @@ const StateRow = React.memo(function StateRow({
           id={id}
           currentRoomEnumId={roomEnumId}
           roomName={roomName}
+          inherited={roomInherited}
           roomEnums={roomEnums}
           onSelectRoom={onSelectRoom}
           forceEdit={roomEditForced}
@@ -500,6 +505,7 @@ const StateRow = React.memo(function StateRow({
           id={id}
           currentFnEnumId={fnEnumId}
           fnName={fnName}
+          inherited={fnInherited}
           fnEnums={fnEnums}
           onSelectFunction={onSelectFunction}
           forceEdit={fnEditForced}
@@ -545,6 +551,8 @@ const StateRow = React.memo(function StateRow({
     prevObj === nextObj &&
     prev.roomName === next.roomName &&
     prev.fnName === next.fnName &&
+    prev.roomInherited === next.roomInherited &&
+    prev.fnInherited === next.fnInherited &&
     prev.isSelected === next.isSelected &&
     prev.isChecked === next.isChecked &&
     aliasIdsEqual(prev.aliasIds, next.aliasIds) &&

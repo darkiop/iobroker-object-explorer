@@ -4,6 +4,7 @@ import {
   compilePattern,
   scoreObject,
   buildAliasReverseMap,
+  collectDirectEnumMembers,
   hasHistory,
   hasSmartName,
   pickDuplicateRows,
@@ -152,6 +153,47 @@ describe('buildAliasReverseMap', () => {
 
   it('empty objects → empty map', () => {
     expect(buildAliasReverseMap({}).size).toBe(0)
+  })
+})
+
+describe('collectDirectEnumMembers', () => {
+  const objects: Record<string, IoBrokerObject> = {
+    'enum.rooms.garage': {
+      _id: 'enum.rooms.garage', type: 'enum', native: {},
+      common: { name: 'Garage', members: ['alias.0.fridge'] },
+    },
+    'enum.rooms.bad': {
+      _id: 'enum.rooms.bad', type: 'enum', native: {},
+      common: { name: 'Bad', members: ['alias.0.motion.bad', 'alias.0.fridge'] },
+    },
+    'enum.functions.light': {
+      _id: 'enum.functions.light', type: 'enum', native: {},
+      common: { name: 'Licht', members: ['alias.0.lamp'] },
+    },
+    // A child of the device above: the REST API reports the room on it through
+    // inheritance, but it is not listed in any members array.
+    'alias.0.fridge.state': {
+      _id: 'alias.0.fridge.state', type: 'state', native: {},
+      common: { name: 'State' },
+    },
+  }
+
+  it('collects members of the requested enum branch only', () => {
+    expect(collectDirectEnumMembers(objects, 'enum.rooms.')).toEqual(
+      new Set(['alias.0.fridge', 'alias.0.motion.bad']),
+    )
+    expect(collectDirectEnumMembers(objects, 'enum.functions.')).toEqual(new Set(['alias.0.lamp']))
+  })
+
+  it('leaves out objects that only inherit the membership', () => {
+    expect(collectDirectEnumMembers(objects, 'enum.rooms.').has('alias.0.fridge.state')).toBe(false)
+  })
+
+  it('tolerates enums without a members array', () => {
+    const withoutMembers: Record<string, IoBrokerObject> = {
+      'enum.rooms.empty': { _id: 'enum.rooms.empty', type: 'enum', native: {}, common: { name: 'Leer' } },
+    }
+    expect(collectDirectEnumMembers(withoutMembers, 'enum.rooms.')).toEqual(new Set())
   })
 })
 

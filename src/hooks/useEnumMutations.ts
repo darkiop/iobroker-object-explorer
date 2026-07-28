@@ -6,6 +6,26 @@ import {
 } from '../api/iobroker';
 import { queryKeys } from './queryKeys';
 
+/**
+ * Keeps the "listed in a common.members array" set in step with a membership write, so a
+ * freshly assigned room or function is not rendered as inherited until the next refetch.
+ */
+function patchDirectMembers(
+  queryClient: ReturnType<typeof useQueryClient>,
+  key: readonly string[],
+  objectIds: string[],
+  assigned: boolean,
+) {
+  const prev = queryClient.getQueryData<Set<string>>(key);
+  if (!prev) return;
+  const next = new Set(prev);
+  for (const objectId of objectIds) {
+    if (assigned) next.add(objectId);
+    else next.delete(objectId);
+  }
+  queryClient.setQueryData(key, next);
+}
+
 export function useUpdateFunctionMembership() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -23,13 +43,17 @@ export function useUpdateFunctionMembership() {
         delete next[objectId];
       }
       queryClient.setQueryData(queryKeys.metadata.functionMap, next);
-      return { prev };
+      const prevDirect = queryClient.getQueryData<Set<string>>(queryKeys.metadata.functionDirect);
+      patchDirectMembers(queryClient, queryKeys.metadata.functionDirect, [objectId], !!newFnEnumId);
+      return { prev, prevDirect };
     },
     onError: (_error, _vars, context) => {
       queryClient.setQueryData(queryKeys.metadata.functionMap, context?.prev);
+      queryClient.setQueryData(queryKeys.metadata.functionDirect, context?.prevDirect);
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.metadata.functionMap });
+      queryClient.invalidateQueries({ queryKey: queryKeys.metadata.functionDirect });
     },
   });
 }
@@ -53,13 +77,17 @@ export function useUpdateFunctionMembershipBatch() {
         }
       }
       queryClient.setQueryData(queryKeys.metadata.functionMap, next);
-      return { prev };
+      const prevDirect = queryClient.getQueryData<Set<string>>(queryKeys.metadata.functionDirect);
+      patchDirectMembers(queryClient, queryKeys.metadata.functionDirect, objectIds, !!newFnEnumId);
+      return { prev, prevDirect };
     },
     onError: (_error, _vars, context) => {
       queryClient.setQueryData(queryKeys.metadata.functionMap, context?.prev);
+      queryClient.setQueryData(queryKeys.metadata.functionDirect, context?.prevDirect);
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.metadata.functionMap });
+      queryClient.invalidateQueries({ queryKey: queryKeys.metadata.functionDirect });
     },
   });
 }
@@ -81,13 +109,17 @@ export function useUpdateRoomMembership() {
         delete next[objectId];
       }
       queryClient.setQueryData(queryKeys.metadata.roomMap, next);
-      return { prev };
+      const prevDirect = queryClient.getQueryData<Set<string>>(queryKeys.metadata.roomDirect);
+      patchDirectMembers(queryClient, queryKeys.metadata.roomDirect, [objectId], !!newRoomEnumId);
+      return { prev, prevDirect };
     },
     onError: (_error, _vars, context) => {
       queryClient.setQueryData(queryKeys.metadata.roomMap, context?.prev);
+      queryClient.setQueryData(queryKeys.metadata.roomDirect, context?.prevDirect);
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.metadata.roomMap });
+      queryClient.invalidateQueries({ queryKey: queryKeys.metadata.roomDirect });
     },
   });
 }
@@ -111,13 +143,17 @@ export function useUpdateRoomMembershipBatch() {
         }
       }
       queryClient.setQueryData(queryKeys.metadata.roomMap, next);
-      return { prev };
+      const prevDirect = queryClient.getQueryData<Set<string>>(queryKeys.metadata.roomDirect);
+      patchDirectMembers(queryClient, queryKeys.metadata.roomDirect, objectIds, !!newRoomEnumId);
+      return { prev, prevDirect };
     },
     onError: (_error, _vars, context) => {
       queryClient.setQueryData(queryKeys.metadata.roomMap, context?.prev);
+      queryClient.setQueryData(queryKeys.metadata.roomDirect, context?.prevDirect);
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.metadata.roomMap });
+      queryClient.invalidateQueries({ queryKey: queryKeys.metadata.roomDirect });
     },
   });
 }
@@ -143,6 +179,8 @@ export function useRenameEnum() {
       queryClient.invalidateQueries({ queryKey: queryKeys.metadata.functionEnums });
       queryClient.invalidateQueries({ queryKey: queryKeys.metadata.roomMap });
       queryClient.invalidateQueries({ queryKey: queryKeys.metadata.functionMap });
+      queryClient.invalidateQueries({ queryKey: queryKeys.metadata.roomDirect });
+      queryClient.invalidateQueries({ queryKey: queryKeys.metadata.functionDirect });
       queryClient.invalidateQueries({ queryKey: queryKeys.objects.all });
     },
   });
@@ -157,6 +195,8 @@ export function useDeleteEnum() {
       queryClient.invalidateQueries({ queryKey: queryKeys.metadata.functionEnums });
       queryClient.invalidateQueries({ queryKey: queryKeys.metadata.roomMap });
       queryClient.invalidateQueries({ queryKey: queryKeys.metadata.functionMap });
+      queryClient.invalidateQueries({ queryKey: queryKeys.metadata.roomDirect });
+      queryClient.invalidateQueries({ queryKey: queryKeys.metadata.functionDirect });
       queryClient.invalidateQueries({ queryKey: queryKeys.objects.all });
     },
   });

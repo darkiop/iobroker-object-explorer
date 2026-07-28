@@ -49,8 +49,10 @@ export const queryKeys = {
     units: ['metadata', 'units'] as const,
     roomMap: ['metadata', 'rooms', 'map'] as const,
     roomEnums: ['metadata', 'rooms', 'enums'] as const,
+    roomDirect: ['metadata', 'rooms', 'direct'] as const,
     functionMap: ['metadata', 'functions', 'map'] as const,
     functionEnums: ['metadata', 'functions', 'enums'] as const,
+    functionDirect: ['metadata', 'functions', 'direct'] as const,
   },
   scripts: {
     usages: (objectId: string) => ['scripts', 'usages', objectId] as const,
