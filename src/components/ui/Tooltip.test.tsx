@@ -67,4 +67,35 @@ describe('Tooltip', () => {
 
     await user.unhover(trigger);
   });
+
+  it('shows only the innermost tooltip when triggers are nested', async () => {
+    render(
+      <TooltipProvider delayDuration={0}>
+        <Tooltip content="Row tooltip">
+          <div>
+            Row
+            <Tooltip content="Cell tooltip">
+              <span>Cell</span>
+            </Tooltip>
+          </div>
+        </Tooltip>
+      </TooltipProvider>
+    );
+
+    const row = screen.getByText('Row');
+    const cell = screen.getByText('Cell');
+
+    fireEvent.mouseEnter(row, { clientX: 10, clientY: 10 });
+    await waitFor(() => expect(screen.queryAllByText('Row tooltip').length).toBeGreaterThan(0));
+
+    fireEvent.mouseEnter(cell, { clientX: 12, clientY: 12 });
+    await waitFor(() => expect(screen.queryAllByText('Cell tooltip').length).toBeGreaterThan(0));
+    expect(screen.queryAllByText('Row tooltip')).toHaveLength(0);
+
+    // Back on the row itself the outer tooltip takes over again.
+    fireEvent.mouseLeave(cell, { clientX: 10, clientY: 10 });
+    fireEvent.mouseMove(row, { clientX: 10, clientY: 10 });
+    await waitFor(() => expect(screen.queryAllByText('Row tooltip').length).toBeGreaterThan(0));
+    expect(screen.queryAllByText('Cell tooltip')).toHaveLength(0);
+  });
 });

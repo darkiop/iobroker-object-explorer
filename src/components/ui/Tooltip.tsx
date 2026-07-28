@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 interface TooltipContextValue {
@@ -29,15 +29,35 @@ const CURSOR_OFFSET_X = 14;
 const CURSOR_OFFSET_Y = 18;
 const VIEWPORT_MARGIN = 8;
 
+/**
+ * Lets a tooltip tell the one wrapping it that the pointer reached a more specific
+ * trigger. Rows carry a tooltip of their own (StateRow wraps the whole `<tr>`), so
+ * without this both the row and the hovered cell would pop up a box at once.
+ */
+const TooltipNestingContext = createContext<{ setChildActive: (active: boolean) => void } | null>(null);
+
 export function Tooltip({ content, children, className }: TooltipProps) {
   const { delayDuration } = useContext(TooltipContext);
+  const parent = useContext(TooltipNestingContext);
+  const [childActive, setChildActive] = useState(false);
   const [visible, setVisible] = useState(false);
   const [anchor, setAnchor] = useState<{ x: number; y: number } | null>(null);
   const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const timeoutRef = useRef<ReturnType<typeof setTimeout>>();
+  const pendingRef = useRef(false);
+  const nesting = useMemo(() => ({ setChildActive }), []);
 
   useEffect(() => () => clearTimeout(timeoutRef.current), []);
+
+  // A nested trigger took over: drop whatever this tooltip was about to show.
+  useEffect(() => {
+    if (!childActive) return;
+    clearTimeout(timeoutRef.current);
+    pendingRef.current = false;
+    setVisible(false);
+    setPos(null);
+  }, [childActive]);
 
   useLayoutEffect(() => {
     if (!visible || !anchor || !contentRef.current) return;
@@ -58,11 +78,17 @@ export function Tooltip({ content, children, className }: TooltipProps) {
   function scheduleShow(x: number, y: number) {
     setAnchor({ x, y });
     clearTimeout(timeoutRef.current);
-    timeoutRef.current = setTimeout(() => setVisible(true), delayDuration);
+    if (childActive) return;
+    // The pointer sits on this trigger, so any tooltip further out must stand down.
+    parent?.setChildActive(true);
+    pendingRef.current = true;
+    timeoutRef.current = setTimeout(() => { pendingRef.current = false; setVisible(true); }, delayDuration);
   }
 
   function hide() {
     clearTimeout(timeoutRef.current);
+    pendingRef.current = false;
+    parent?.setChildActive(false);
     setVisible(false);
     setPos(null);
   }
@@ -74,7 +100,10 @@ export function Tooltip({ content, children, className }: TooltipProps) {
     },
     onMouseMove: (e: React.MouseEvent) => {
       children.props.onMouseMove?.(e);
-      setAnchor({ x: e.clientX, y: e.clientY });
+      // Nothing scheduled and nothing shown means a nested trigger had suppressed this
+      // tooltip and the pointer has since moved back out of it — start over.
+      if (!visible && !pendingRef.current) scheduleShow(e.clientX, e.clientY);
+      else setAnchor({ x: e.clientX, y: e.clientY });
     },
     onMouseLeave: (e: React.MouseEvent) => {
       children.props.onMouseLeave?.(e);
@@ -92,7 +121,7 @@ export function Tooltip({ content, children, className }: TooltipProps) {
   });
 
   return (
-    <>
+    <TooltipNestingContext.Provider value={nesting}>
       {child}
       {visible &&
         anchor &&
@@ -115,6 +144,6 @@ export function Tooltip({ content, children, className }: TooltipProps) {
           </div>,
           document.body
         )}
-    </>
+    </TooltipNestingContext.Provider>
   );
 }
