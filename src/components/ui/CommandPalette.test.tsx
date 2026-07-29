@@ -12,7 +12,7 @@ function cmd(id: string, titleEn: string, run = () => {}): Command {
   return { id, titleEn, titleDe: titleEn, group: 'data', run };
 }
 
-function Harness({ cmds, onClose, ids = [] }: { cmds: Command[]; onClose?: () => void; ids?: string[] }) {
+function Harness({ cmds, onClose, ids = [], rooms = [], onApplyPattern }: { cmds: Command[]; onClose?: () => void; ids?: string[]; rooms?: string[]; onApplyPattern?: (p: string) => void }) {
   function Reg() { useRegisterCommands(cmds); return null; }
   return (
     <CommandProvider>
@@ -22,8 +22,8 @@ function Harness({ cmds, onClose, ids = [] }: { cmds: Command[]; onClose?: () =>
         language="en"
         allObjectIds={ids}
         onNavigateTo={() => {}}
-        onApplyPattern={() => {}}
-        roomNames={[]}
+        onApplyPattern={onApplyPattern ?? (() => {})}
+        roomNames={rooms}
         functionNames={[]}
         roleNames={[]}
       />
@@ -78,5 +78,32 @@ describe('CommandPalette', () => {
     render(<Harness cmds={[]} />);
     await user.keyboard('room:Kitchen');
     expect(screen.getByText(/room:Kitchen/)).toBeTruthy();
+  });
+
+  it('lists room value suggestions after a room: prefix', async () => {
+    const user = userEvent.setup();
+    render(<Harness cmds={[]} rooms={['Kitchen', 'Living Room', 'Bath']} />);
+    await user.keyboard('room:');
+    expect(screen.getByText('Kitchen')).toBeTruthy();
+    expect(screen.getByText('Living Room')).toBeTruthy();
+    expect(screen.getByText('Bath')).toBeTruthy();
+  });
+
+  it('filters value suggestions as the value is typed', async () => {
+    const user = userEvent.setup();
+    render(<Harness cmds={[]} rooms={['Kitchen', 'Living Room', 'Bath']} />);
+    await user.keyboard('room:kit');
+    expect(screen.getByText('Kitchen')).toBeTruthy();
+    expect(screen.queryByText('Bath')).toBeNull();
+  });
+
+  it('applies the picked room value on Enter and closes', async () => {
+    const user = userEvent.setup();
+    const onApplyPattern = vi.fn();
+    const onClose = vi.fn();
+    render(<Harness cmds={[]} rooms={['Kitchen']} onApplyPattern={onApplyPattern} onClose={onClose} />);
+    await user.keyboard('room:kit{Enter}');
+    expect(onApplyPattern).toHaveBeenCalledWith('room:Kitchen');
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });

@@ -3,7 +3,7 @@ import { Search } from 'lucide-react';
 import Modal from './Modal';
 import { useCommands, type Command } from '../../context/CommandContext';
 import { rankBy } from '../../utils/commandMatch';
-import { COMMANDS as TOKEN_PREFIXES } from '../../utils/searchTokens';
+import { COMMANDS as TOKEN_PREFIXES, buildSuggestions, cmdColor, cmdLabel } from '../../utils/searchTokens';
 
 const MAX_IDS = 8;
 
@@ -21,10 +21,14 @@ interface Props {
 type Row =
   | { kind: 'command'; command: Command }
   | { kind: 'id'; id: string }
-  | { kind: 'token'; pattern: string };
+  // A token suggestion (room:, function:, …). `keepOpen` prefixes refine the
+  // query in place; the rest apply as a filter. `raw` is the free-form fallback
+  // for a value that is not in any enum list.
+  | { kind: 'token'; insert: string; display: string; keepOpen?: boolean; raw?: boolean };
 
 export default function CommandPalette({
   onClose, language, allObjectIds, onNavigateTo, onApplyPattern,
+  roomNames, functionNames, roleNames,
 }: Props) {
   const isEn = language === 'en';
   const { commands, dispatch } = useCommands();
@@ -37,9 +41,28 @@ export default function CommandPalette({
 
   const rows = useMemo<Row[]>(() => {
     const trimmed = query.trim();
+    const lower = trimmed.toLowerCase();
 
-    const isToken = TOKEN_PREFIXES.some((c) => trimmed.toLowerCase().startsWith(c.prefix))
-      && trimmed.length > trimmed.indexOf(':') + 1;
+    // Token section is active once a prefix is in play — either fully typed
+    // (`room:`) or being typed (`roo` → offer `room:`). Mirrors the SearchBar.
+    const hasPrefix = TOKEN_PREFIXES.some((c) => lower.startsWith(c.prefix));
+    const prefixInProgress = lower.length >= 1 && !lower.includes(':')
+      && TOKEN_PREFIXES.some((c) => c.prefix.startsWith(lower));
+    const tokenActive = hasPrefix || prefixInProgress;
+
+    const suggestions = tokenActive
+      ? buildSuggestions(trimmed, roomNames, functionNames, roleNames, allObjectIds, false)
+      : [];
+    const tokenRows: Row[] = suggestions.map((s) => ({
+      kind: 'token', insert: s.insert, display: s.display, keepOpen: s.keepOpen,
+    }));
+
+    // Free-form fallback: a value typed past the colon that matched no enum
+    // entry still applies verbatim (e.g. `room:Kitchen` with no room list).
+    const hasValue = hasPrefix && trimmed.length > trimmed.indexOf(':') + 1;
+    if (hasValue && !suggestions.some((s) => s.insert === trimmed)) {
+      tokenRows.push({ kind: 'token', insert: trimmed, display: trimmed, raw: true });
+    }
 
     const cmdRows: Row[] = rankBy(
       commands,
@@ -52,15 +75,15 @@ export default function CommandPalette({
         .slice(0, MAX_IDS)
         .map((id) => ({ kind: 'id', id }));
 
-    const tokenRows: Row[] = isToken ? [{ kind: 'token', pattern: trimmed }] : [];
-
     return [...tokenRows, ...cmdRows, ...idRows];
-  }, [query, commands, allObjectIds, isEn]);
+  }, [query, commands, allObjectIds, isEn, roomNames, functionNames, roleNames]);
 
   function activate(row: Row) {
-    if (row.kind === 'command') dispatch(row.command);
-    else if (row.kind === 'id') onNavigateTo(row.id);
-    else onApplyPattern(row.pattern);
+    if (row.kind === 'command') { dispatch(row.command); onClose(); return; }
+    if (row.kind === 'id') { onNavigateTo(row.id); onClose(); return; }
+    // token
+    if (row.keepOpen) { setQuery(row.insert); return; } // refine in place, stay open
+    onApplyPattern(row.insert);
     onClose();
   }
 
@@ -107,11 +130,15 @@ export default function CommandPalette({
         )}
         {rows.map((row, i) => {
           const key = row.kind === 'command' ? `c:${row.command.id}`
-            : row.kind === 'id' ? `i:${row.id}` : `t:${row.pattern}`;
+            : row.kind === 'id' ? `i:${row.id}`
+            : `t:${row.raw ? 'raw:' : ''}${row.keepOpen ? 'k:' : ''}${row.insert}`;
           const Icon = row.kind === 'command' ? row.command.icon : undefined;
+          const badge = row.kind === 'token' ? cmdLabel(row.insert) : undefined;
           const label = row.kind === 'command' ? (isEn ? row.command.titleEn : row.command.titleDe)
             : row.kind === 'id' ? row.id
-            : `${isEn ? 'Apply filter' : 'Filter anwenden'}: ${row.pattern}`;
+            : row.raw ? `${isEn ? 'Apply filter' : 'Filter anwenden'}: ${row.insert}`
+            : row.keepOpen ? row.insert
+            : row.display;
           return (
             <button
               key={key}
@@ -124,6 +151,11 @@ export default function CommandPalette({
               }`}
             >
               {Icon && <Icon size={14} className="shrink-0" />}
+              {badge && (
+                <span className={`shrink-0 px-1 py-0.5 rounded text-[10px] font-sans ${cmdColor(row.kind === 'token' ? row.insert : '')}`}>
+                  {badge}
+                </span>
+              )}
               <span className={row.kind === 'id' ? 'font-mono truncate' : 'truncate'}>{label}</span>
             </button>
           );
