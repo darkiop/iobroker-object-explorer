@@ -1,6 +1,10 @@
 import { describe, it, expect } from 'vitest'
-import { estimateObjectsBytes, estimateHistoryBytes, exceedsTrashCap, TRASH_BYTES_PER_ROW } from './trash'
+import {
+  estimateObjectsBytes, estimateHistoryBytes, exceedsTrashCap, TRASH_BYTES_PER_ROW,
+  buildObjectsEntry, buildHistoryEntry,
+} from './trash'
 import type { IoBrokerObject } from '../types/iobroker'
+import type { Dump } from './dbBackup'
 
 const OBJ: IoBrokerObject = {
   _id: 'test.0.a',
@@ -39,5 +43,63 @@ describe('exceedsTrashCap', () => {
 
   it('treats a cap of 0 as "nothing fits"', () => {
     expect(exceedsTrashCap(1, 0)).toBe(true)
+  })
+})
+
+const DUMP: Dump = {
+  format: 'iobroker-object-explorer/db-dump',
+  version: 1,
+  trigger: 'purge',
+  truncated: false,
+  createdAt: 1000,
+  source: { db: 'iobroker', host: 'h' },
+  series: [
+    {
+      kind: 'named', id: 'test.0.a', table: 'ts_number', type: 'number',
+      range: { from: 1, to: 2 }, count: 2, rows: [[1, 1, 1, 1, null], [2, 2, 1, 1, null]],
+    },
+    {
+      kind: 'named', id: 'test.0.a', table: 'ts_bool', type: 'boolean',
+      range: { from: 3, to: 3 }, count: 1, rows: [[3, true, 1, 1, null]],
+    },
+  ],
+} as Dump
+
+describe('buildObjectsEntry', () => {
+  it('labels a single object with its id', () => {
+    const entry = buildObjectsEntry({
+      objects: { 'test.0.a': OBJ }, source: 'row', now: 5000, id: 'fixed-1',
+    })
+    expect(entry.meta).toMatchObject({
+      id: 'fixed-1', kind: 'objects', source: 'row', deletedAt: 5000, itemCount: 1, label: 'test.0.a',
+    })
+    expect(entry.meta.bytes).toBeGreaterThan(0)
+    expect(entry.payload).toEqual({ kind: 'objects', objects: { 'test.0.a': OBJ } })
+  })
+
+  it('labels a multi-object entry with a subject and a count', () => {
+    const entry = buildObjectsEntry({
+      objects: { 'a.0.x': OBJ, 'a.0.y': OBJ }, source: 'subtree', subject: 'a.0', now: 5000, id: 'fixed-2',
+    })
+    expect(entry.meta.itemCount).toBe(2)
+    expect(entry.meta.label).toBe('a.0 (2)')
+  })
+
+  it('falls back to a bare count when no subject is given', () => {
+    const entry = buildObjectsEntry({
+      objects: { 'a.0.x': OBJ, 'a.0.y': OBJ }, source: 'multi', now: 5000, id: 'fixed-3',
+    })
+    expect(entry.meta.label).toBe('2 IDs')
+  })
+})
+
+describe('buildHistoryEntry', () => {
+  it('sums the rows across all series and uses the row estimate', () => {
+    const entry = buildHistoryEntry({ dump: DUMP, source: 'purge', subject: 'test.0.a', now: 5000, id: 'fixed-4' })
+    expect(entry.meta).toMatchObject({
+      id: 'fixed-4', kind: 'history', source: 'purge', deletedAt: 5000, itemCount: 3, label: 'test.0.a',
+    })
+    expect(entry.meta.bytes).toBe(3 * TRASH_BYTES_PER_ROW)
+    expect(entry.payload).toEqual({ kind: 'history', dump: DUMP })
   })
 })

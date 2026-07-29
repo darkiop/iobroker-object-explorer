@@ -64,3 +64,65 @@ export function estimateHistoryBytes(rowCount: number): number {
 export function exceedsTrashCap(bytes: number, maxMB: number): boolean {
   return bytes > maxMB * 1024 * 1024;
 }
+
+export interface BuildObjectsEntryInput {
+  objects: Record<string, IoBrokerObject>;
+  source: TrashSource;
+  /** Shown in the label for multi-object entries, e.g. the subtree root. */
+  subject?: string;
+  /** Injected in tests; defaults to Date.now(). */
+  now?: number;
+  /** Injected in tests; defaults to a random uuid. */
+  id?: string;
+}
+
+export interface BuildHistoryEntryInput {
+  dump: Dump;
+  source: TrashSource;
+  subject: string;
+  now?: number;
+  id?: string;
+}
+
+function newId(): string {
+  const c = globalThis.crypto;
+  if (c && typeof c.randomUUID === 'function') return c.randomUUID();
+  return `t${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
+}
+
+export function buildObjectsEntry(input: BuildObjectsEntryInput): TrashEntry {
+  const ids = Object.keys(input.objects);
+  const label = ids.length === 1
+    ? ids[0]
+    : input.subject
+      ? `${input.subject} (${ids.length})`
+      : `${ids.length} IDs`;
+  return {
+    meta: {
+      id: input.id ?? newId(),
+      kind: 'objects',
+      deletedAt: input.now ?? Date.now(),
+      label,
+      source: input.source,
+      itemCount: ids.length,
+      bytes: estimateObjectsBytes(input.objects),
+    },
+    payload: { kind: 'objects', objects: input.objects },
+  };
+}
+
+export function buildHistoryEntry(input: BuildHistoryEntryInput): TrashEntry {
+  const rows = input.dump.series.reduce((n, s) => n + s.rows.length, 0);
+  return {
+    meta: {
+      id: input.id ?? newId(),
+      kind: 'history',
+      deletedAt: input.now ?? Date.now(),
+      label: input.subject,
+      source: input.source,
+      itemCount: rows,
+      bytes: estimateHistoryBytes(rows),
+    },
+    payload: { kind: 'history', dump: input.dump },
+  };
+}
