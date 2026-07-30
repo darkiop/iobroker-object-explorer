@@ -17,8 +17,8 @@ Legend: ✅ done · ⚠️ partial · ❌ open
 | [done/2026-07-20-db-backup-restore.md](done/2026-07-20-db-backup-restore.md) | ✅ done | `src/api/dbBackup.ts`, `src/hooks/useDbBackup.ts`, `src/components/modals/DbBackupModal.tsx` exist; merged in `39968e2` |
 | [done/2026-07-20-db-backup-restore-design.md](done/2026-07-20-db-backup-restore-design.md) | ✅ done | design document for the plan above |
 | [plans/2026-07-21-rest-api-auth.md](plans/2026-07-21-rest-api-auth.md) | ❌ open | no auth code in `src/api/iobroker.ts`; CLAUDE.md still states "no auth support" |
-| [plans/2026-07-26-full-schema-json-export.md](plans/2026-07-26-full-schema-json-export.md) | ✅ done | `src/utils/exportSchema.ts` exists and all five export paths route through `buildExportPayload()`; plan not yet filed to `done/` |
 | [specs/2026-07-21-optimization-performance.md](specs/2026-07-21-optimization-performance.md) | ⚠️ partial | merge of optimization-plan + performance-analysis, verified against the code; see the measures table below |
+| [specs/2026-07-21-i18n-language-files-design.md](specs/2026-07-21-i18n-language-files-design.md) | ❌ open | design only, no plan written yet |
 
 ### Moved to `done/` (2026-07-30)
 
@@ -26,6 +26,8 @@ Legend: ✅ done · ⚠️ partial · ❌ open
 |---|---|---|
 | [done/2026-07-21-command-palette.md](done/2026-07-21-command-palette.md) | ✅ done | all 10 tasks implemented (see below) |
 | [done/2026-07-21-modal-shell.md](done/2026-07-21-modal-shell.md) | ✅ done | `ui/Modal.tsx`, `useFocusTrap.ts`, `useModalStack.ts` all exist; filed to `done/` earlier |
+| [done/2026-07-26-full-schema-json-export.md](done/2026-07-26-full-schema-json-export.md) | ✅ done | `src/utils/exportSchema.ts` + test; all five export paths and `importDatapoints` routed through it (see below) |
+| [done/2026-07-26-full-schema-json-export-design.md](done/2026-07-26-full-schema-json-export-design.md) | ✅ done | design document for the plan above |
 
 ### Moved to `done/` (2026-07-21)
 
@@ -91,6 +93,22 @@ were never ticked during execution — the file's location is the status marker.
 
 Beyond the plan: token value autocompletion in the palette (`32d57ba`), which the
 plan listed as a known limitation.
+
+### ✅ 2026-07-26-full-schema-json-export.md — full-schema JSON export
+
+`src/utils/exportSchema.ts` + `exportSchema.test.ts` exist, and every consumer named
+by the plan routes through them:
+
+| Call site | Evidence |
+|---|---|
+| toolbar JSON file + clipboard | `StateList.tsx:637`, `:672` |
+| row context menu | `StateList.tsx:676` |
+| subtree export | `StateTree.tsx:103` |
+| copy-as-JSON | `StateListModals.tsx:384` |
+| import (`stripNulls`) | `iobroker.ts:1729` |
+
+Task 9's documentation steps landed in `docs/features.md:132`, `README.md:257`, the
+`CLAUDE.md` Key Patterns list, and the `HelpModal` toolbar/editing accordions.
 
 ### ✅ 2026-07-21-modal-shell.md — unified modal shell
 
