@@ -5,6 +5,8 @@ import {
   createEnumObject, renameEnumObject, deleteObject,
 } from '../api/iobroker';
 import { queryKeys } from './queryKeys';
+import { useTrash } from './useTrash';
+import type { IoBrokerObject } from '../types/iobroker';
 
 /**
  * Keeps the "listed in a common.members array" set in step with a membership write, so a
@@ -188,8 +190,18 @@ export function useRenameEnum() {
 
 export function useDeleteEnum() {
   const queryClient = useQueryClient();
+  const { writeObjects } = useTrash();
   return useMutation({
     mutationFn: (enumId: string) => deleteObject(enumId),
+    onMutate: (enumId: string) => {
+      const all = queryClient.getQueryData<Record<string, IoBrokerObject>>(queryKeys.objects.all) ?? {};
+      const obj = Object.prototype.hasOwnProperty.call(all, enumId) ? all[enumId] : undefined;
+      return { snapshot: obj ? { [enumId]: obj } : {} };
+    },
+    // Written only after the delete succeeded, same rule as the object deletes.
+    onSuccess: async (_data, _enumId, ctx) => {
+      await writeObjects({ objects: ctx?.snapshot ?? {}, source: 'enum' });
+    },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.metadata.roomEnums });
       queryClient.invalidateQueries({ queryKey: queryKeys.metadata.functionEnums });
