@@ -454,9 +454,38 @@ export default function SettingsModal({ namespaceSuggestions = [] }: { namespace
                       value={settingsDraft.dbBackupBeforeDelete ?? true} onToggle={() => setSettingsDraft((prev) => ({ ...prev, dbBackupBeforeDelete: !prev.dbBackupBeforeDelete }))} />
                     <p className="text-[11px] text-gray-400 dark:text-gray-500 leading-relaxed">
                       {isEn
-                        ? 'Downloads a JSON dump of the affected rows before delete-all, 3-month purge, dedupe and orphan delete. If the export fails, nothing is deleted.'
-                        : 'Lädt vor Delete-all, 3-Monats-Purge, Dedupe und Orphan-Delete einen JSON-Dump der betroffenen Zeilen herunter. Schlägt der Export fehl, wird nichts gelöscht.'}
+                        ? 'Downloads a JSON dump of the affected rows before delete-all, 3-month purge, dedupe and orphan delete. If the export fails, nothing is deleted. Independent of the trash bin below.'
+                        : 'Lädt vor Delete-all, 3-Monats-Purge, Dedupe und Orphan-Delete einen JSON-Dump der betroffenen Zeilen herunter. Schlägt der Export fehl, wird nichts gelöscht. Unabhängig vom Papierkorb unten.'}
                     </p>
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <SettingsToggleRow isEn={isEn} labelEn="Keep deleted data in the trash" labelDe="Gelöschte Daten im Papierkorb behalten"
+                      value={settingsDraft.trashEnabled ?? true} onToggle={() => setSettingsDraft((prev) => ({ ...prev, trashEnabled: !prev.trashEnabled }))} />
+                    <p className="text-[11px] text-gray-400 dark:text-gray-500 leading-relaxed">
+                      {isEn
+                        ? 'Deleted objects and deleted history rows are kept in the browser (IndexedDB) and can be restored from the trash. If the trash write fails, nothing is deleted.'
+                        : 'Gelöschte Objekte und gelöschte History-Zeilen bleiben im Browser (IndexedDB) und lassen sich aus dem Papierkorb wiederherstellen. Schlägt das Schreiben fehl, wird nichts gelöscht.'}
+                    </p>
+                    <div className="flex items-center gap-4 mt-1">
+                      <label className="flex items-center gap-2 text-xs text-gray-600 dark:text-gray-300">
+                        {isEn ? 'Keep for (days)' : 'Aufbewahren (Tage)'}
+                        <input
+                          type="number" min={1} max={3650}
+                          value={settingsDraft.trashRetentionDays ?? 30}
+                          onChange={(e) => setSettingsDraft((prev) => ({ ...prev, trashRetentionDays: Math.max(1, Number(e.target.value) || 30) }))}
+                          className="w-20 px-2 py-1 rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800"
+                        />
+                      </label>
+                      <label className="flex items-center gap-2 text-xs text-gray-600 dark:text-gray-300">
+                        {isEn ? 'Max size (MB)' : 'Maximalgröße (MB)'}
+                        <input
+                          type="number" min={1} max={10000}
+                          value={settingsDraft.trashMaxMB ?? 200}
+                          onChange={(e) => setSettingsDraft((prev) => ({ ...prev, trashMaxMB: Math.max(1, Number(e.target.value) || 200) }))}
+                          className="w-20 px-2 py-1 rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800"
+                        />
+                      </label>
+                    </div>
                   </div>
                   <div className="flex flex-col gap-1">
                     <SettingsToggleRow isEn={isEn} labelEn="Show database warning banner" labelDe="DB-Warnhinweis anzeigen"
