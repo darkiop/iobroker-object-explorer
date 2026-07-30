@@ -58,6 +58,10 @@ export const queryKeys = {
     usages: (objectId: string) => ['scripts', 'usages', objectId] as const,
     sources: ['scripts', 'sources'] as const,
   },
+  trash: {
+    root: ['trash'] as const,
+    list: ['trash', 'list'] as const,
+  },
 };
 
 export function usePageVisible() {
