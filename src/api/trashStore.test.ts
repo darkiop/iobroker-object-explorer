@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest'
 import 'fake-indexeddb/auto'
 import { IDBFactory } from 'fake-indexeddb'
 import { putEntry, listEntries, readPayload, deleteEntries, clearTrash, markRestored } from './trashStore'
+import { commitEntry, TrashTooLargeError } from './trashStore'
 import { buildObjectsEntry } from './trash'
 import type { IoBrokerObject } from '../types/iobroker'
 
@@ -66,5 +67,68 @@ describe('trashStore', () => {
     await markRestored('a', 9999)
     expect((await listEntries())[0].restoredAt).toBe(9999)
     expect(await readPayload('a')).not.toBeNull()
+  })
+})
+
+const MB = 1024 * 1024
+const DAY = 24 * 60 * 60 * 1000
+
+function bigEntry(id: string, deletedAt: number, bytes: number) {
+  const e = entry(id, deletedAt)
+  return { ...e, meta: { ...e.meta, bytes } }
+}
+
+describe('commitEntry', () => {
+  const OPTS = { now: 100 * DAY, retentionDays: 30, maxMB: 200 }
+
+  beforeEach(() => {
+    globalThis.indexedDB = new IDBFactory()
+  })
+
+  it('stores the entry and evicts what no longer fits', async () => {
+    await putEntry(bigEntry('oldest', 100 * DAY - 3 * DAY, 150 * MB))
+    await commitEntry(bigEntry('fresh', 100 * DAY, 100 * MB), OPTS)
+    expect((await listEntries()).map((m) => m.id)).toEqual(['fresh'])
+    expect(await readPayload('oldest')).toBeNull()
+  })
+
+  it('drops expired entries even when the new one is tiny', async () => {
+    await putEntry(bigEntry('expired', 100 * DAY - 40 * DAY, 1 * MB))
+    await commitEntry(bigEntry('fresh', 100 * DAY, 1 * MB), OPTS)
+    expect((await listEntries()).map((m) => m.id)).toEqual(['fresh'])
+  })
+
+  it('rejects an entry that exceeds the cap on its own, and stores nothing', async () => {
+    await expect(commitEntry(bigEntry('huge', 100 * DAY, 300 * MB), OPTS))
+      .rejects.toBeInstanceOf(TrashTooLargeError)
+    expect(await listEntries()).toEqual([])
+  })
+
+  // The write is injected rather than faking IDB internals: what matters is that
+  // a quota failure triggers an aggressive eviction and exactly one more attempt.
+  it('retries once after a quota error, then succeeds', async () => {
+    await putEntry(bigEntry('a', 100 * DAY - 3 * DAY, 10 * MB))
+    await putEntry(bigEntry('b', 100 * DAY - 2 * DAY, 10 * MB))
+
+    let attempts = 0
+    const write = async () => {
+      attempts += 1
+      if (attempts === 1) {
+        const err = new Error('quota') as Error & { name: string }
+        err.name = 'QuotaExceededError'
+        throw err
+      }
+    }
+    await commitEntry(bigEntry('c', 100 * DAY, 1 * MB), OPTS, write)
+    expect(attempts).toBe(2)
+  })
+
+  it('gives up after the second quota failure', async () => {
+    const write = async () => {
+      const err = new Error('quota') as Error & { name: string }
+      err.name = 'QuotaExceededError'
+      throw err
+    }
+    await expect(commitEntry(bigEntry('c', 100 * DAY, 1 * MB), OPTS, write)).rejects.toThrow('quota')
   })
 })
