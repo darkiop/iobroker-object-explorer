@@ -26,6 +26,12 @@ vi.mock('../api/iobroker', () => ({
   tsTableForType: (t: unknown) => (t === 'string' ? 'ts_string' : t === 'boolean' ? 'ts_bool' : 'ts_number'),
 }))
 
+// The hook now also feeds a trash sink, which needs React Query and the settings
+// context. The sink itself is covered by trashStore.test.ts, so stub it out here.
+vi.mock('./useTrash', () => ({
+  useTrash: () => ({ writeHistory: async () => {} }),
+}))
+
 // Capture what the hook would download instead of touching the DOM.
 const downloads: { name: string; text: string }[] = []
 

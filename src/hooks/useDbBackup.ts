@@ -26,6 +26,8 @@ import {
   type DumpSeriesInput,
   type RestoreStatus,
 } from '../api/dbBackup';
+import { useTrash } from './useTrash';
+import { estimateHistoryBytes, exceedsTrashCap, type BuildHistoryEntryInput, type TrashSource } from '../api/trash';
 
 export interface RestorePlanSeries {
   index: number;
@@ -59,7 +61,15 @@ export interface BackupProgress {
 export type ExportOutcome =
   | { ok: true; rows: number; truncated: boolean }
   | { ok: false; needsCapDecision: true; total: number; cap: number }
+  | { ok: false; needsTrashCapDecision: true; estimatedBytes: number; capMB: number }
   | { ok: false; error: string };
+
+/** Which sinks this export feeds. Defaults to download-only, so the manual
+ *  export button keeps working regardless of the delete-guard settings. */
+export interface ExportSinks {
+  download?: boolean;
+  trash?: boolean;
+}
 
 export interface ExportNamedArgs {
   id: string;
@@ -69,12 +79,18 @@ export interface ExportNamedArgs {
   endTs: number | null;
   /** Set after the user confirmed the cap dialog — exports the newest cap rows. */
   acceptCap?: boolean;
+  sinks?: ExportSinks;
+  /** Set once the user confirmed the "too large for the trash" prompt; the export
+   *  then proceeds with the download sink only. */
+  acceptTrashCap?: boolean;
 }
 
 export interface ExportAllTablesArgs {
   id: string;
   trigger: DumpTrigger;
   acceptCap?: boolean;
+  sinks?: ExportSinks;
+  acceptTrashCap?: boolean;
 }
 
 export interface ExportOrphanArgs {
@@ -84,6 +100,8 @@ export interface ExportOrphanArgs {
   acceptCap?: boolean;
   /** Defaults to the delete-guard trigger; a manual export passes 'manual'. */
   trigger?: DumpTrigger;
+  sinks?: ExportSinks;
+  acceptTrashCap?: boolean;
 }
 
 export interface ExportRowsArgs {
@@ -91,13 +109,19 @@ export interface ExportRowsArgs {
   type: unknown;
   trigger: DumpTrigger;
   rows: DumpRow[];
+  sinks?: ExportSinks;
+  acceptTrashCap?: boolean;
 }
 
 interface Options {
   /** Injected so tests can capture the payload instead of hitting the DOM. */
   onDownload?: (filename: string, text: string) => void;
+  /** Injected so tests can observe the trash sink without IndexedDB. */
+  onTrashWrite?: (input: BuildHistoryEntryInput) => Promise<void>;
   /** Host label recorded in the dump for provenance. */
   host?: string;
+  /** Size cap for one trash entry, in MB. */
+  trashMaxMB?: number;
 }
 
 function browserDownload(filename: string, text: string) {
@@ -120,8 +144,18 @@ export function useDbBackup(opts: Options = {}) {
     abortRef.current?.abort();
   }, []);
 
+  const trash = useTrash();
+  const trashWrite = opts.onTrashWrite ?? trash.writeHistory;
+  const trashMaxMB = opts.trashMaxMB ?? 200;
+
   const emit = useCallback(
-    (trigger: DumpTrigger, subject: string, truncated: boolean, series: DumpSeriesInput[]) => {
+    async (
+      trigger: DumpTrigger,
+      subject: string,
+      truncated: boolean,
+      series: DumpSeriesInput[],
+      sinks: ExportSinks = { download: true },
+    ) => {
       setProgress({ phase: 'writing', done: 1, total: 1 });
       const dump = buildDump({
         trigger,
@@ -130,9 +164,19 @@ export function useDbBackup(opts: Options = {}) {
         source: { db: 'iobroker', host },
         series,
       });
-      download(dumpFilename(trigger, subject, new Date()), serializeDump(dump));
+      if (sinks.download) {
+        download(dumpFilename(trigger, subject, new Date()), serializeDump(dump));
+      }
+      // 'manual' is an export, not a delete — it must never create a trash entry,
+      // and it is the one DumpTrigger with no TrashSource counterpart.
+      if (sinks.trash && trigger !== 'manual') {
+        // Throws on failure — the caller's catch turns that into ok:false, which
+        // aborts the delete. An enabled sink that silently drops data is worse
+        // than no trash at all.
+        await trashWrite({ dump, source: trigger as TrashSource, subject });
+      }
     },
-    [download, host],
+    [download, host, trashWrite],
   );
 
   const exportNamed = useCallback(
@@ -144,6 +188,13 @@ export function useDbBackup(opts: Options = {}) {
         const total = await getDpValueCount(args.id, args.type, args.startTs, args.endTs);
         if (total > DB_DUMP_MAX_ROWS && !args.acceptCap) {
           return { ok: false, needsCapDecision: true, total, cap: DB_DUMP_MAX_ROWS };
+        }
+        const wantsTrash = args.sinks?.trash === true && !args.acceptTrashCap;
+        if (wantsTrash) {
+          const estimated = estimateHistoryBytes(Math.min(total, DB_DUMP_MAX_ROWS));
+          if (exceedsTrashCap(estimated, trashMaxMB)) {
+            return { ok: false, needsTrashCapDecision: true, estimatedBytes: estimated, capMB: trashMaxMB };
+          }
         }
         const truncated = total > DB_DUMP_MAX_ROWS;
         const capped = Math.min(total, DB_DUMP_MAX_ROWS);
@@ -157,13 +208,13 @@ export function useDbBackup(opts: Options = {}) {
           onProgress: (done) => setProgress({ phase: 'fetching', done, total: capped }),
         });
 
-        emit(args.trigger, args.id, truncated, [{
+        await emit(args.trigger, args.id, truncated, [{
           kind: 'named',
           id: args.id,
           table: tsTableForType(args.type) as DumpTable,
           type: String(args.type),
           rows,
-        }]);
+        }], { download: args.sinks?.download ?? true, trash: (args.sinks?.trash ?? false) && !args.acceptTrashCap });
         return { ok: true, rows: rows.length, truncated };
       } catch (err) {
         // No partial file is written: half a dump that looks like a backup is the
@@ -174,7 +225,7 @@ export function useDbBackup(opts: Options = {}) {
         abortRef.current = null;
       }
     },
-    [emit],
+    [emit, trashMaxMB],
   );
 
   const exportOrphan = useCallback(
@@ -184,6 +235,13 @@ export function useDbBackup(opts: Options = {}) {
       try {
         if (args.count > DB_DUMP_MAX_ROWS && !args.acceptCap) {
           return { ok: false, needsCapDecision: true, total: args.count, cap: DB_DUMP_MAX_ROWS };
+        }
+        const wantsTrash = args.sinks?.trash === true && !args.acceptTrashCap;
+        if (wantsTrash) {
+          const estimated = estimateHistoryBytes(Math.min(args.count, DB_DUMP_MAX_ROWS));
+          if (exceedsTrashCap(estimated, trashMaxMB)) {
+            return { ok: false, needsTrashCapDecision: true, estimatedBytes: estimated, capMB: trashMaxMB };
+          }
         }
         const truncated = args.count > DB_DUMP_MAX_ROWS;
         const capped = Math.min(args.count, DB_DUMP_MAX_ROWS);
@@ -196,13 +254,13 @@ export function useDbBackup(opts: Options = {}) {
         });
 
         const type = args.table === 'ts_string' ? 'string' : args.table === 'ts_bool' ? 'boolean' : 'number';
-        emit(args.trigger ?? 'orphan-delete', `${args.table}-${args.dbId}`, truncated, [{
+        await emit(args.trigger ?? 'orphan-delete', `${args.table}-${args.dbId}`, truncated, [{
           kind: 'orphan',
           dbId: args.dbId,
           table: args.table,
           type,
           rows,
-        }]);
+        }], { download: args.sinks?.download ?? true, trash: (args.sinks?.trash ?? false) && !args.acceptTrashCap });
         return { ok: true, rows: rows.length, truncated };
       } catch (err) {
         return { ok: false, error: err instanceof Error ? err.message : String(err) };
@@ -211,7 +269,7 @@ export function useDbBackup(opts: Options = {}) {
         abortRef.current = null;
       }
     },
-    [emit],
+    [emit, trashMaxMB],
   );
 
   /** Dumps a datapoint's rows from every value table that holds any, as one
@@ -228,6 +286,13 @@ export function useDbBackup(opts: Options = {}) {
         if (total > DB_DUMP_MAX_ROWS && !args.acceptCap) {
           return { ok: false, needsCapDecision: true, total, cap: DB_DUMP_MAX_ROWS };
         }
+        const wantsTrash = args.sinks?.trash === true && !args.acceptTrashCap;
+        if (wantsTrash) {
+          const estimated = estimateHistoryBytes(Math.min(total, DB_DUMP_MAX_ROWS));
+          if (exceedsTrashCap(estimated, trashMaxMB)) {
+            return { ok: false, needsTrashCapDecision: true, estimatedBytes: estimated, capMB: trashMaxMB };
+          }
+        }
         const truncated = total > DB_DUMP_MAX_ROWS;
         const capped = Math.min(total, DB_DUMP_MAX_ROWS);
 
@@ -239,13 +304,13 @@ export function useDbBackup(opts: Options = {}) {
         });
 
         const rowCount = perTable.reduce((n, t) => n + t.rows.length, 0);
-        emit(args.trigger, args.id, truncated, perTable.map((t) => ({
+        await emit(args.trigger, args.id, truncated, perTable.map((t) => ({
           kind: 'named' as const,
           id: args.id,
           table: t.table,
           type: t.table === 'ts_string' ? 'string' : t.table === 'ts_bool' ? 'boolean' : 'number',
           rows: t.rows,
-        })));
+        })), { download: args.sinks?.download ?? true, trash: (args.sinks?.trash ?? false) && !args.acceptTrashCap });
         return { ok: true, rows: rowCount, truncated };
       } catch (err) {
         return { ok: false, error: err instanceof Error ? err.message : String(err) };
@@ -254,7 +319,7 @@ export function useDbBackup(opts: Options = {}) {
         abortRef.current = null;
       }
     },
-    [emit],
+    [emit, trashMaxMB],
   );
 
   /** Dumps rows the caller already holds — used by dedupe, whose scan has to read
@@ -262,13 +327,20 @@ export function useDbBackup(opts: Options = {}) {
   const exportRows = useCallback(
     async (args: ExportRowsArgs): Promise<ExportOutcome> => {
       try {
-        emit(args.trigger, args.id, false, [{
+        const wantsTrash = args.sinks?.trash === true && !args.acceptTrashCap;
+        if (wantsTrash) {
+          const estimated = estimateHistoryBytes(args.rows.length);
+          if (exceedsTrashCap(estimated, trashMaxMB)) {
+            return { ok: false, needsTrashCapDecision: true, estimatedBytes: estimated, capMB: trashMaxMB };
+          }
+        }
+        await emit(args.trigger, args.id, false, [{
           kind: 'named',
           id: args.id,
           table: tsTableForType(args.type) as DumpTable,
           type: String(args.type),
           rows: args.rows,
-        }]);
+        }], { download: args.sinks?.download ?? true, trash: (args.sinks?.trash ?? false) && !args.acceptTrashCap });
         return { ok: true, rows: args.rows.length, truncated: false };
       } catch (err) {
         return { ok: false, error: err instanceof Error ? err.message : String(err) };
@@ -276,7 +348,7 @@ export function useDbBackup(opts: Options = {}) {
         setProgress(null);
       }
     },
-    [emit],
+    [emit, trashMaxMB],
   );
 
   const prepareRestore = useCallback(async (text: string): Promise<RestorePlan> => {
