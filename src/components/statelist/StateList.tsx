@@ -550,16 +550,16 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
     }
   }
 
-  function handleDeleteOne(id: string) {
-    deleteObject.mutate(id, {
+  function handleDeleteOne(id: string, permanent = false) {
+    deleteObject.mutate({ id, permanent }, {
       onSuccess: () => showToast(isEn ? `Deleted: ${id}` : `Gelöscht: ${id}`, 'success'),
       onError: (err) => showToast((isEn ? 'Delete failed: ' : 'Löschen fehlgeschlagen: ') + String(err)),
     });
     setCheckedIds((prev) => { const next = new Set(prev); next.delete(id); return next; });
   }
 
-  function handleDeleteAll(ids: string[]) {
-    deleteObjectsMany.mutate({ ids }, {
+  function handleDeleteAll(ids: string[], permanent = false) {
+    deleteObjectsMany.mutate({ ids, permanent }, {
       onSuccess: () => {
         setCheckedIds((prev) => { const next = new Set(prev); ids.forEach((id) => next.delete(id)); return next; });
         showToast(isEn ? `${ids.length} datapoints deleted` : `${ids.length} Datenpunkte gelöscht`, 'success');
@@ -1541,7 +1541,7 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
       onOpenEditFromOptimize={(id) => { setOptimizeOpen(false); setOptimizePath(undefined); onSelect(id); }}
       onCloseHistory={() => { setHistoryModalId(null); setHistoryInitialExtra([]); }}
       onCloseValueEdit={() => setValueEditId(null)}
-      onConfirmDeleteId={() => { deleteObject.mutate(deletingId!); setDeletingId(null); }}
+      onConfirmDeleteId={(permanent) => { deleteObject.mutate({ id: deletingId!, permanent }); setDeletingId(null); }}
       onCancelDeleteId={() => { setDeletingId(null); setDeletingGroupPrefix(null); }}
       onConfirmResetLs={() => {
         localStorage.removeItem(LS_WIDTHS_KEY);

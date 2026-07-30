@@ -1,29 +1,34 @@
 import { useState } from 'react';
 import { AlertTriangle, X, Trash2 } from 'lucide-react';
 import Modal from '../ui/Modal';
+import PermanentDeleteToggle from './PermanentDeleteToggle';
+import { useAppSettingsContext } from '../../context/UIContext';
 
 interface Props {
   ids: string[];
-  onDeleteOne: (id: string) => void;
-  onDeleteAll: (ids: string[]) => void;
+  onDeleteOne: (id: string, permanent: boolean) => void;
+  onDeleteAll: (ids: string[], permanent: boolean) => void;
   onClose: () => void;
   language?: 'en' | 'de';
 }
 
 export default function MultiDeleteDialog({ ids, onDeleteOne, onDeleteAll, onClose, language = 'en' }: Props) {
   const isEn = language === 'en';
+  const { appSettings } = useAppSettingsContext();
   const [remaining, setRemaining] = useState<string[]>([...ids]);
-
+  const [permanent, setPermanent] = useState(false);
+  const trashEnabled = appSettings.trashEnabled;
+  const skipTrash = permanent && trashEnabled;
 
   function handleDeleteOne(id: string) {
-    onDeleteOne(id);
+    onDeleteOne(id, skipTrash);
     const next = remaining.filter((x) => x !== id);
     setRemaining(next);
     if (next.length === 0) onClose();
   }
 
   function handleDeleteAll() {
-    onDeleteAll(remaining);
+    onDeleteAll(remaining, skipTrash);
     onClose();
   }
 
@@ -72,9 +77,14 @@ export default function MultiDeleteDialog({ ids, onDeleteOne, onDeleteAll, onClo
 
         {/* Footer */}
         <div className="flex justify-between items-center gap-2 px-5 py-3 border-t border-gray-200 dark:border-gray-700 shrink-0">
-          <p className="text-xs text-gray-400 dark:text-gray-500">
-            {isEn ? 'Permanent - delete individually or all at once' : 'Unwiderruflich - einzeln oder alle auf einmal löschen'}
-          </p>
+          <div className="flex flex-col gap-1.5">
+            <p className="text-xs text-gray-400 dark:text-gray-500">
+              {trashEnabled && !permanent
+                ? (isEn ? 'Recoverable from the trash - delete individually or all at once' : 'Aus dem Papierkorb wiederherstellbar - einzeln oder alle auf einmal löschen')
+                : (isEn ? 'Permanent - delete individually or all at once' : 'Unwiderruflich - einzeln oder alle auf einmal löschen')}
+            </p>
+            <PermanentDeleteToggle checked={permanent} onChange={setPermanent} language={isEn ? 'en' : 'de'} />
+          </div>
           <div className="flex gap-2 shrink-0">
             <button
               onClick={onClose}

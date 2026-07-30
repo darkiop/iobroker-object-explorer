@@ -13,6 +13,7 @@ import MoveDatapointModal from './MoveDatapointModal';
 const HistoryModal = lazy(() => import('./HistoryModal'));
 import ConfirmDialog from './ConfirmDialog';
 import DeleteGroupDialog from './DeleteGroupDialog';
+import DeleteConfirmDialog from './DeleteConfirmDialog';
 import MultiDeleteDialog from './MultiDeleteDialog';
 import ValueEditModal from './ValueEditModal';
 import TreeStatsModal from './TreeStatsModal';
@@ -83,13 +84,13 @@ export interface StateListModalsProps {
   onOpenEditFromOptimize: (id: string) => void;
   onCloseHistory: () => void;
   onCloseValueEdit: () => void;
-  onConfirmDeleteId: () => void;
+  onConfirmDeleteId: (permanent: boolean) => void;
   onCancelDeleteId: () => void;
   onConfirmResetLs: () => void;
   onCancelResetLs: () => void;
   onCloseMultiDelete: () => void;
-  onDeleteOne: (id: string) => void;
-  onDeleteAll: (ids: string[]) => void;
+  onDeleteOne: (id: string, permanent: boolean) => void;
+  onDeleteAll: (ids: string[], permanent: boolean) => void;
   onCloseAliasSource: () => void;
   onAliasSourceCreated: (newId: string) => void;
   onCloseCopySource: () => void;
@@ -238,9 +239,10 @@ export default function StateListModals({
         />
       )}
       {deletingId && (
-        <ConfirmDialog
+        <DeleteConfirmDialog
           title={isEn ? 'Delete 1 datapoint' : '1 Datenpunkt löschen'}
           message={deletingId}
+          count={1}
           onConfirm={onConfirmDeleteId}
           onCancel={onCancelDeleteId}
           language={language}
@@ -252,7 +254,7 @@ export default function StateListModals({
           filteredIds={filteredIds}
           allObjects={allObjects}
           language={language}
-          onConfirm={(ids) => { onDeleteAll(ids); onCancelDeleteId(); }}
+          onConfirm={(ids, permanent) => { onDeleteAll(ids, permanent); onCancelDeleteId(); }}
           onCancel={onCancelDeleteId}
         />
       )}

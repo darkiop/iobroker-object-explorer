@@ -187,16 +187,23 @@ function dropFromObjectCaches(
   );
 }
 
+/** `permanent` bypasses the trash — the delete confirmations offer it as an
+ *  opt-in checkbox, so the default stays recoverable. */
+export interface DeleteObjectVars {
+  id: string;
+  permanent?: boolean;
+}
+
 export function useDeleteObject() {
   const queryClient = useQueryClient();
   const { writeObjects } = useTrash();
   return useMutation({
-    mutationFn: (id: string) => deleteObject(id),
-    onMutate: (id: string) => ({ snapshot: snapshotObjects(queryClient, [id]) }),
+    mutationFn: ({ id }: DeleteObjectVars) => deleteObject(id),
+    onMutate: ({ id }: DeleteObjectVars) => ({ snapshot: snapshotObjects(queryClient, [id]) }),
     // Written only after the delete succeeded — a trash entry for an object that
     // is still live would offer a restore that does nothing.
-    onSuccess: async (_data, id, ctx) => {
-      await writeObjects({ objects: ctx?.snapshot ?? {}, source: 'row' });
+    onSuccess: async (_data, { id, permanent }, ctx) => {
+      if (!permanent) await writeObjects({ objects: ctx?.snapshot ?? {}, source: 'row' });
       dropFromObjectCaches(queryClient, new Set([id]));
     },
   });
@@ -208,31 +215,37 @@ export function useDeleteObjectsMany() {
   const queryClient = useQueryClient();
   const { writeObjects } = useTrash();
   return useMutation({
-    mutationFn: ({ ids }: { ids: string[] }) => deleteObjectsMany(ids),
-    onMutate: ({ ids }: { ids: string[] }) => ({ snapshot: snapshotObjects(queryClient, ids) }),
-    onSuccess: async (_data, { ids }, ctx) => {
-      await writeObjects({ objects: ctx?.snapshot ?? {}, source: 'multi' });
+    mutationFn: ({ ids }: { ids: string[]; permanent?: boolean }) => deleteObjectsMany(ids),
+    onMutate: ({ ids }: { ids: string[]; permanent?: boolean }) => ({ snapshot: snapshotObjects(queryClient, ids) }),
+    onSuccess: async (_data, { ids, permanent }, ctx) => {
+      if (!permanent) await writeObjects({ objects: ctx?.snapshot ?? {}, source: 'multi' });
       dropFromObjectCaches(queryClient, new Set(ids));
     },
   });
+}
+
+export interface DeleteSubtreeVars {
+  id: string;
+  allObjects: Record<string, IoBrokerObject>;
+  permanent?: boolean;
 }
 
 export function useDeleteSubtree() {
   const queryClient = useQueryClient();
   const { writeObjects } = useTrash();
   return useMutation({
-    mutationFn: ({ id, allObjects }: { id: string; allObjects: Record<string, IoBrokerObject> }) => {
+    mutationFn: ({ id, allObjects }: DeleteSubtreeVars) => {
       const prefix = id + '.';
       const ids = Object.keys(allObjects).filter(k => k === id || k.startsWith(prefix));
       return deleteObjectsMany(ids.length > 0 ? ids : [id]);
     },
-    onMutate: ({ id, allObjects }: { id: string; allObjects: Record<string, IoBrokerObject> }) => {
+    onMutate: ({ id, allObjects }: DeleteSubtreeVars) => {
       const prefix = id + '.';
       const ids = Object.keys(allObjects).filter(k => k === id || k.startsWith(prefix));
       return { snapshot: snapshotObjects(queryClient, ids.length > 0 ? ids : [id]) };
     },
-    onSuccess: async (_data, { id, allObjects }, ctx) => {
-      await writeObjects({ objects: ctx?.snapshot ?? {}, source: 'subtree', subject: id });
+    onSuccess: async (_data, { id, allObjects, permanent }, ctx) => {
+      if (!permanent) await writeObjects({ objects: ctx?.snapshot ?? {}, source: 'subtree', subject: id });
       const prefix = id + '.';
       const idsToRemove = new Set(Object.keys(allObjects).filter(k => k === id || k.startsWith(prefix)));
       idsToRemove.add(id);

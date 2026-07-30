@@ -226,7 +226,7 @@ export default function EnumManagerModal({ allObjects, language, onClose }: Enum
                       <span className="text-xs text-red-500 dark:text-red-400">{isEn ? 'Delete?' : 'Löschen?'}</span>
                       <button
                         onClick={() => {
-                          deleteEnum.mutate(entry.id);
+                          deleteEnum.mutate({ enumId: entry.id });
                           setDeleteConfirmId(null);
                           if (expandedId === entry.id) setExpandedId(null);
                         }}

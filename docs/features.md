@@ -190,6 +190,8 @@ Gelöschte Objekte (Kontextmenü, Multi-Delete, ObjectEditModal, Subtree-Delete,
 
 Einstellungen: `trashEnabled` (Standard an), `trashRetentionDays` (30), `trashMaxMB` (200). Der Datei-Download vor DB-Löschungen (`dbBackupBeforeDelete`) bleibt davon unabhängig. Jede aktivierte Senke muss erfolgreich schreiben, sonst wird nicht gelöscht.
 
+Die Löschdialoge (Zeile, Gruppe, Multi-Delete, Baum-Subtree, ObjectEditModal, TreeStatsModal) sagen jetzt, was tatsächlich passiert („wandert in den Papierkorb" statt „unwiderruflich") und bieten eine Checkbox **Unwiderruflich löschen (ohne Papierkorb)** — Standard aus, also immer Papierkorb. Bei `trashEnabled: false` verschwindet die Checkbox und der Text nennt die Löschung wieder unwiderruflich.
+
 Grenzen: Objekt zuerst wiederherstellen, dann die History — ohne Datenpunkt in `datapoints` meldet der History-Restore `missing`. Orphan-Serien, deren numerische ID neu vergeben wurde, sind `blocked`.
 
 ## Metadata Optimization (OptimizeModal)

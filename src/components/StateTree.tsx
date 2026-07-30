@@ -4,7 +4,7 @@ import type { TreeNode, IoBrokerObject } from '../types/iobroker';
 const ObjectEditModal = lazy(() => import('./modals/ObjectEditModal'));
 import ContextMenu from './ui/ContextMenu';
 import type { ContextMenuEntry } from './ui/ContextMenu';
-import ConfirmDialog from './modals/ConfirmDialog';
+import DeleteConfirmDialog from './modals/DeleteConfirmDialog';
 import { useDeleteSubtree } from '../hooks/useStates';
 import { useToast } from '../context/ToastContext';
 import { copyText } from '../utils/clipboard';
@@ -227,15 +227,15 @@ const TreeNodeComponent = memo(function TreeNodeComponent({
         </Suspense>
       )}
       {confirmDelete && (
-        <ConfirmDialog
+        <DeleteConfirmDialog
           title={isEn ? `Delete ${deleteCount} object${deleteCount !== 1 ? 's' : ''}` : `${deleteCount} Objekt${deleteCount !== 1 ? 'e' : ''} löschen`}
-          description={node.isLeaf
-            ? undefined
+          message={node.isLeaf
+            ? node.fullPath
             : (isEn
-                ? `${deleteStateCount} state${deleteStateCount !== 1 ? 's' : ''}, ${deleteCount - deleteStateCount} folder/device/channel will be permanently deleted:`
-                : `${deleteStateCount} State${deleteStateCount !== 1 ? 's' : ''}, ${deleteCount - deleteStateCount} Ordner/Gerät/Kanal werden unwiderruflich gelöscht:`)}
-          message={node.fullPath}
-          onConfirm={() => { deleteSubtree.mutate({ id: node.fullPath, allObjects }, { onError: (err) => showToast((isEn ? 'Delete failed: ' : 'Löschen fehlgeschlagen: ') + String(err)) }); setConfirmDelete(false); }}
+                ? `${node.fullPath}\n${deleteStateCount} state${deleteStateCount !== 1 ? 's' : ''}, ${deleteCount - deleteStateCount} folder/device/channel`
+                : `${node.fullPath}\n${deleteStateCount} State${deleteStateCount !== 1 ? 's' : ''}, ${deleteCount - deleteStateCount} Ordner/Gerät/Kanal`)}
+          count={deleteCount}
+          onConfirm={(permanent) => { deleteSubtree.mutate({ id: node.fullPath, allObjects, permanent }, { onError: (err) => showToast((isEn ? 'Delete failed: ' : 'Löschen fehlgeschlagen: ') + String(err)) }); setConfirmDelete(false); }}
           onCancel={() => setConfirmDelete(false)}
           language={language}
         />

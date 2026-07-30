@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react';
-import ConfirmDialog from './ConfirmDialog';
+import DeleteConfirmDialog from './DeleteConfirmDialog';
 import StyledCheckbox from '../ui/StyledCheckbox';
 import { collectGroupDeleteIds } from '../statelist/StateListUtils';
 import type { IoBrokerObject } from '../../types/iobroker';
@@ -11,7 +11,7 @@ interface Props {
   filteredIds: string[];
   allObjects: Record<string, IoBrokerObject>;
   language: 'en' | 'de';
-  onConfirm: (ids: string[]) => void;
+  onConfirm: (ids: string[], permanent: boolean) => void;
   onCancel: () => void;
 }
 
@@ -34,10 +34,10 @@ export default function DeleteGroupDialog({ prefix, filteredIds, allObjects, lan
       : '');
 
   return (
-    <ConfirmDialog
+    <DeleteConfirmDialog
       title={isEn ? `Delete group (${ids.length})` : `Gruppe löschen (${ids.length})`}
-      description={isEn ? 'The following objects will be deleted permanently:' : 'Folgende Objekte werden unwiderruflich gelöscht:'}
       message={message}
+      count={ids.length}
       confirmDisabled={ids.length === 0}
       extra={recursivePossible ? (
         <div className="flex items-center gap-2 text-xs text-gray-600 dark:text-gray-300">
@@ -47,7 +47,7 @@ export default function DeleteGroupDialog({ prefix, filteredIds, allObjects, lan
           </span>
         </div>
       ) : undefined}
-      onConfirm={() => { if (ids.length > 0) onConfirm(ids); }}
+      onConfirm={(permanent) => { if (ids.length > 0) onConfirm(ids, permanent); }}
       onCancel={onCancel}
       language={language}
     />

@@ -172,7 +172,7 @@ describe('delete mutations — trash capture', () => {
     mockDeleteObject.mockResolvedValue(undefined)
 
     const { result } = renderHook(() => useDeleteObject(), { wrapper: makeWrapper(qc) })
-    await act(async () => { await result.current.mutateAsync('test.0.a') })
+    await act(async () => { await result.current.mutateAsync({ id: 'test.0.a' }) })
 
     await waitFor(() => expect(mockWriteObjects).toHaveBeenCalledTimes(1))
     expect(mockWriteObjects).toHaveBeenCalledWith({
@@ -186,9 +186,29 @@ describe('delete mutations — trash capture', () => {
 
     const { result } = renderHook(() => useDeleteObject(), { wrapper: makeWrapper(qc) })
     await act(async () => {
-      await result.current.mutateAsync('test.0.a').catch(() => {})
+      await result.current.mutateAsync({ id: 'test.0.a' }).catch(() => {})
     })
 
+    expect(mockWriteObjects).not.toHaveBeenCalled()
+  })
+
+  it('skips the trash when the delete is marked permanent', async () => {
+    mockDeleteObject.mockResolvedValue(undefined)
+
+    const { result } = renderHook(() => useDeleteObject(), { wrapper: makeWrapper(qc) })
+    await act(async () => { await result.current.mutateAsync({ id: 'test.0.a', permanent: true }) })
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true))
+    expect(mockWriteObjects).not.toHaveBeenCalled()
+  })
+
+  it('skips the trash for a permanent multi-delete', async () => {
+    mockDeleteObjectsMany.mockResolvedValue(undefined)
+
+    const { result } = renderHook(() => useDeleteObjectsMany(), { wrapper: makeWrapper(qc) })
+    await act(async () => { await result.current.mutateAsync({ ids: ['test.0.a', 'test.0.b'], permanent: true }) })
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true))
     expect(mockWriteObjects).not.toHaveBeenCalled()
   })
 

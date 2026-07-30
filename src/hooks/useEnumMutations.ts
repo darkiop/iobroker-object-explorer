@@ -188,19 +188,24 @@ export function useRenameEnum() {
   });
 }
 
+export interface DeleteEnumVars {
+  enumId: string;
+  permanent?: boolean;
+}
+
 export function useDeleteEnum() {
   const queryClient = useQueryClient();
   const { writeObjects } = useTrash();
   return useMutation({
-    mutationFn: (enumId: string) => deleteObject(enumId),
-    onMutate: (enumId: string) => {
+    mutationFn: ({ enumId }: DeleteEnumVars) => deleteObject(enumId),
+    onMutate: ({ enumId }: DeleteEnumVars) => {
       const all = queryClient.getQueryData<Record<string, IoBrokerObject>>(queryKeys.objects.all) ?? {};
       const obj = Object.prototype.hasOwnProperty.call(all, enumId) ? all[enumId] : undefined;
       return { snapshot: obj ? { [enumId]: obj } : {} };
     },
     // Written only after the delete succeeded, same rule as the object deletes.
-    onSuccess: async (_data, _enumId, ctx) => {
-      await writeObjects({ objects: ctx?.snapshot ?? {}, source: 'enum' });
+    onSuccess: async (_data, { permanent }, ctx) => {
+      if (!permanent) await writeObjects({ objects: ctx?.snapshot ?? {}, source: 'enum' });
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.metadata.roomEnums });

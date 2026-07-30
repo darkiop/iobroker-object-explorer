@@ -4,6 +4,7 @@ import { X, Save, Wrench, Trash2, Copy, PenLine, FolderInput, Lock } from 'lucid
 import { usePutObject, useExtendObject, useStateDetail, useSetState, useAllRoles, useAllUnits, useDeleteObject, useAllObjects, useRoomEnums, useFunctionEnums, useUpdateRoomMembership, useUpdateFunctionMembership, useCustomSupportedInstances, useObjectFresh, useScriptUsages } from '../../hooks/useStates';
 import { hasHistory } from '../../api/iobroker';
 import ConfirmDialog from './ConfirmDialog';
+import DeleteConfirmDialog from './DeleteConfirmDialog';
 import CopyDatapointModal from './CopyDatapointModal';
 import RenameDatapointModal from './RenameDatapointModal';
 import MoveDatapointModal from './MoveDatapointModal';
@@ -311,10 +312,11 @@ export default function ObjectEditModal({ id, obj, onClose, onOpenHistory, langu
         />
       )}
       {confirmDelete && (
-        <ConfirmDialog
+        <DeleteConfirmDialog
           title={isEn ? 'Delete 1 datapoint' : '1 Datenpunkt löschen'}
           message={id}
-          onConfirm={() => { deleteObject.mutate(id, { onSuccess: onClose }); setConfirmDelete(false); }}
+          count={1}
+          onConfirm={(permanent) => { deleteObject.mutate({ id, permanent }, { onSuccess: onClose }); setConfirmDelete(false); }}
           onCancel={() => setConfirmDelete(false)}
           language={language}
         />
