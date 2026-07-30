@@ -7,6 +7,7 @@ import {
 } from '../api/iobroker';
 import type { IoBrokerObject, IoBrokerObjectCommon, IoBrokerState } from '../types/iobroker';
 import { queryKeys } from './queryKeys';
+import { useTrash } from './useTrash';
 
 export function useDeleteHistory() {
   const queryClient = useQueryClient();
@@ -154,45 +155,88 @@ export function useImportDatapoints() {
   });
 }
 
+/** Reads the object bodies out of the cached `allObjects` map. The delete
+ *  endpoint returns nothing, so the snapshot has to be taken before the call. */
+function snapshotObjects(
+  queryClient: ReturnType<typeof useQueryClient>,
+  ids: string[],
+): Record<string, IoBrokerObject> {
+  const all = queryClient.getQueryData<Record<string, IoBrokerObject>>(queryKeys.objects.all) ?? {};
+  const out: Record<string, IoBrokerObject> = {};
+  for (const id of ids) {
+    if (Object.prototype.hasOwnProperty.call(all, id)) out[id] = all[id];
+  }
+  return out;
+}
+
+function dropFromObjectCaches(
+  queryClient: ReturnType<typeof useQueryClient>,
+  ids: Set<string>,
+) {
+  queryClient.setQueriesData(
+    { queryKey: queryKeys.objects.root },
+    (old: Record<string, IoBrokerObject> | undefined) => {
+      if (!old) return old;
+      let touched = false;
+      const next = { ...old };
+      for (const id of ids) {
+        if (id in next) { delete next[id]; touched = true; }
+      }
+      return touched ? next : old;
+    }
+  );
+}
+
 export function useDeleteObject() {
   const queryClient = useQueryClient();
+  const { writeObjects } = useTrash();
   return useMutation({
     mutationFn: (id: string) => deleteObject(id),
-    onSuccess: (_data, id) => {
-      queryClient.setQueriesData(
-        { queryKey: queryKeys.objects.root },
-        (old: Record<string, IoBrokerObject> | undefined) => {
-          if (!old || !(id in old)) return old;
-          const next = { ...old };
-          delete next[id];
-          return next;
-        }
-      );
+    onMutate: (id: string) => ({ snapshot: snapshotObjects(queryClient, [id]) }),
+    // Written only after the delete succeeded — a trash entry for an object that
+    // is still live would offer a restore that does nothing.
+    onSuccess: async (_data, id, ctx) => {
+      await writeObjects({ objects: ctx?.snapshot ?? {}, source: 'row' });
+      dropFromObjectCaches(queryClient, new Set([id]));
+    },
+  });
+}
+
+/** Deletes a checked set in one mutation. Exists so the trash holds one entry
+ *  for the whole batch instead of one per id. */
+export function useDeleteObjectsMany() {
+  const queryClient = useQueryClient();
+  const { writeObjects } = useTrash();
+  return useMutation({
+    mutationFn: ({ ids }: { ids: string[] }) => deleteObjectsMany(ids),
+    onMutate: ({ ids }: { ids: string[] }) => ({ snapshot: snapshotObjects(queryClient, ids) }),
+    onSuccess: async (_data, { ids }, ctx) => {
+      await writeObjects({ objects: ctx?.snapshot ?? {}, source: 'multi' });
+      dropFromObjectCaches(queryClient, new Set(ids));
     },
   });
 }
 
 export function useDeleteSubtree() {
   const queryClient = useQueryClient();
+  const { writeObjects } = useTrash();
   return useMutation({
     mutationFn: ({ id, allObjects }: { id: string; allObjects: Record<string, IoBrokerObject> }) => {
       const prefix = id + '.';
       const ids = Object.keys(allObjects).filter(k => k === id || k.startsWith(prefix));
       return deleteObjectsMany(ids.length > 0 ? ids : [id]);
     },
-    onSuccess: (_data, { id, allObjects }) => {
+    onMutate: ({ id, allObjects }: { id: string; allObjects: Record<string, IoBrokerObject> }) => {
+      const prefix = id + '.';
+      const ids = Object.keys(allObjects).filter(k => k === id || k.startsWith(prefix));
+      return { snapshot: snapshotObjects(queryClient, ids.length > 0 ? ids : [id]) };
+    },
+    onSuccess: async (_data, { id, allObjects }, ctx) => {
+      await writeObjects({ objects: ctx?.snapshot ?? {}, source: 'subtree', subject: id });
       const prefix = id + '.';
       const idsToRemove = new Set(Object.keys(allObjects).filter(k => k === id || k.startsWith(prefix)));
       idsToRemove.add(id);
-      queryClient.setQueriesData(
-        { queryKey: queryKeys.objects.root },
-        (old: Record<string, IoBrokerObject> | undefined) => {
-          if (!old) return old;
-          const next = { ...old };
-          for (const k of idsToRemove) delete next[k];
-          return next;
-        }
-      );
+      dropFromObjectCaches(queryClient, idsToRemove);
     },
   });
 }

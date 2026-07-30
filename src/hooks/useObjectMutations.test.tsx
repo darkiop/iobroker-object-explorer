@@ -2,9 +2,9 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { renderHook, act, waitFor } from '@testing-library/react'
 import React from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { useSetState, useCreateDatapoint } from './useObjectMutations'
+import { useSetState, useCreateDatapoint, useDeleteObject, useDeleteObjectsMany } from './useObjectMutations'
 import { queryKeys } from './queryKeys'
-import type { IoBrokerState } from '../types/iobroker'
+import type { IoBrokerState, IoBrokerObject } from '../types/iobroker'
 
 vi.mock('../api/iobroker', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../api/iobroker')>()
@@ -14,12 +14,24 @@ vi.mock('../api/iobroker', async (importOriginal) => {
     createObject: vi.fn(),
     updateRoomMembership: vi.fn(),
     updateFunctionMembership: vi.fn(),
+    deleteObject: vi.fn(),
+    deleteObjectsMany: vi.fn(),
   }
 })
 
-const { setState, createObject } = await import('../api/iobroker')
+// vi.mock is hoisted above the const declarations, so the spy has to be created
+// inside vi.hoisted — a plain const would still be in its TDZ when the factory runs.
+const { mockWriteObjects } = vi.hoisted(() => ({ mockWriteObjects: vi.fn(async () => {}) }))
+
+vi.mock('./useTrash', () => ({
+  useTrash: () => ({ writeObjects: mockWriteObjects }),
+}))
+
+const { setState, createObject, deleteObject, deleteObjectsMany } = await import('../api/iobroker')
 const mockSetState = setState as ReturnType<typeof vi.fn>
 const mockCreateObject = createObject as ReturnType<typeof vi.fn>
+const mockDeleteObject = deleteObject as ReturnType<typeof vi.fn>
+const mockDeleteObjectsMany = deleteObjectsMany as ReturnType<typeof vi.fn>
 
 const STATE_ID = 'test.0.x'
 const INITIAL_STATE: IoBrokerState = { val: 42, ts: 1000, ack: true, q: 0, from: '', user: '', lc: 1000, id: STATE_ID }
@@ -141,5 +153,55 @@ describe('useCreateDatapoint', () => {
     expect(invalidateSpy).not.toHaveBeenCalledWith(
       expect.objectContaining({ queryKey: queryKeys.objects.root })
     )
+  })
+})
+
+const OBJ_A = { _id: 'test.0.a', type: 'state', common: { name: 'A' }, native: {} } as IoBrokerObject
+const OBJ_B = { _id: 'test.0.b', type: 'state', common: { name: 'B' }, native: {} } as IoBrokerObject
+
+describe('delete mutations — trash capture', () => {
+  let qc: QueryClient
+
+  beforeEach(() => {
+    qc = makeQueryClient()
+    qc.setQueryData(queryKeys.objects.all, { 'test.0.a': OBJ_A, 'test.0.b': OBJ_B })
+    vi.clearAllMocks()
+  })
+
+  it('writes one trash entry with the object body on success', async () => {
+    mockDeleteObject.mockResolvedValue(undefined)
+
+    const { result } = renderHook(() => useDeleteObject(), { wrapper: makeWrapper(qc) })
+    await act(async () => { await result.current.mutateAsync('test.0.a') })
+
+    await waitFor(() => expect(mockWriteObjects).toHaveBeenCalledTimes(1))
+    expect(mockWriteObjects).toHaveBeenCalledWith({
+      objects: { 'test.0.a': OBJ_A },
+      source: 'row',
+    })
+  })
+
+  it('writes nothing when the delete fails', async () => {
+    mockDeleteObject.mockRejectedValue(new Error('boom'))
+
+    const { result } = renderHook(() => useDeleteObject(), { wrapper: makeWrapper(qc) })
+    await act(async () => {
+      await result.current.mutateAsync('test.0.a').catch(() => {})
+    })
+
+    expect(mockWriteObjects).not.toHaveBeenCalled()
+  })
+
+  it('useDeleteObjectsMany writes exactly one entry for N ids', async () => {
+    mockDeleteObjectsMany.mockResolvedValue(undefined)
+
+    const { result } = renderHook(() => useDeleteObjectsMany(), { wrapper: makeWrapper(qc) })
+    await act(async () => { await result.current.mutateAsync({ ids: ['test.0.a', 'test.0.b'] }) })
+
+    await waitFor(() => expect(mockWriteObjects).toHaveBeenCalledTimes(1))
+    expect(mockWriteObjects).toHaveBeenCalledWith({
+      objects: { 'test.0.a': OBJ_A, 'test.0.b': OBJ_B },
+      source: 'multi',
+    })
   })
 })
