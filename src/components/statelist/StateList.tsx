@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useRef, useEffect, useImperativeHandle } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { X, History, Mic2, Trash2, Plus, Minus, Lock, Link2, ChevronDown, ChevronRight, Wrench, FolderOpen, Folder, Cpu, Layers, FileCode2, Copy, Pencil, Download, Upload, Tag, BarChart2, Wand2, FolderX, Database, RotateCcw, AlignLeft, EyeOff, Maximize2 } from 'lucide-react';
-import { useExtendObject, useAllRoles, useAllUnits, useDeleteObject, useRoomEnums, useDirectRoomMembers, useDirectFunctionMembers, useUpdateRoomMembership, useUpdateRoomMembershipBatch, useFunctionEnums, useUpdateFunctionMembership, useUpdateFunctionMembershipBatch, useAllScriptSources } from '../../hooks/useStates';
+import { useExtendObject, useAllRoles, useAllUnits, useDeleteObject, useDeleteObjectsMany, useRoomEnums, useDirectRoomMembers, useDirectFunctionMembers, useUpdateRoomMembership, useUpdateRoomMembershipBatch, useFunctionEnums, useUpdateFunctionMembership, useUpdateFunctionMembershipBatch, useAllScriptSources } from '../../hooks/useStates';
 import { hasHistory, hasSmartName, isGlobPattern } from '../../api/iobroker';
 import { useStateListModals } from '../../hooks/useStateListModals';
 import { useStateListView } from '../../hooks/useStateListView';
@@ -173,6 +173,7 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
   const propagatingRef = useRef(false);
   const showToast = useToast();
   const deleteObject = useDeleteObject();
+  const deleteObjectsMany = useDeleteObjectsMany();
   const extend = useExtendObject();
   const { data: roles = [] } = useAllRoles();
   const { data: units = [] } = useAllUnits();
@@ -556,12 +557,13 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
   }
 
   function handleDeleteAll(ids: string[]) {
-    Promise.all(ids.map((id) => deleteObject.mutateAsync(id)))
-      .then(() => {
+    deleteObjectsMany.mutate({ ids }, {
+      onSuccess: () => {
         setCheckedIds((prev) => { const next = new Set(prev); ids.forEach((id) => next.delete(id)); return next; });
         showToast(isEn ? `${ids.length} datapoints deleted` : `${ids.length} Datenpunkte gelöscht`, 'success');
-      })
-      .catch((err) => showToast((isEn ? 'Delete failed: ' : 'Löschen fehlgeschlagen: ') + String(err)));
+      },
+      onError: (err) => showToast((isEn ? 'Delete failed: ' : 'Löschen fehlgeschlagen: ') + String(err)),
+    });
   }
 
   const lastCheckedIdRef = useRef<string | null>(null);
