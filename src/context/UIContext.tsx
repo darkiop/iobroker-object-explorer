@@ -94,6 +94,14 @@ export interface AppSettings {
    *  dedupe, orphan delete) downloads a JSON dump of the affected rows first and
    *  aborts the delete if that export fails. On by default. */
   dbBackupBeforeDelete: boolean;
+  /** When on, deleted objects and deleted history rows are kept in an IndexedDB
+   *  trash bin so they can be restored from the TrashModal. On by default. */
+  trashEnabled: boolean;
+  /** Trash entries older than this are dropped on app start and after every
+   *  write. */
+  trashRetentionDays: number;
+  /** Upper bound for the summed payload size of all trash entries. */
+  trashMaxMB: number;
   /** When on, the DB modals (DbOverviewModal, DpValuesModal) show the red
    *  "acts directly on the database" banner. On by default; the banner's X
    *  turns it off permanently, the settings toggle brings it back. */
@@ -146,6 +154,9 @@ export function getDefaultAppSettings(): AppSettings {
     includeIdPrefixes: [],
     dragDropEnabled: false,
     dbBackupBeforeDelete: true,
+    trashEnabled: true,
+    trashRetentionDays: 30,
+    trashMaxMB: 200,
     showDbWarning: true,
     defaultAliasFilterOnStartup: true,
   };
@@ -166,6 +177,12 @@ export function parseColWidthMap(raw: unknown): Partial<Record<SortKey, number>>
       .filter(([k, v]) => ALL_COLUMNS.some((c) => c.key === k) && typeof v === 'number' && (v as number) > 0)
       .map(([k, v]) => [k, v as number])
   ) as Partial<Record<SortKey, number>>;
+}
+
+/** Whole positive number or the fallback — a stored 0, NaN or garbage would turn
+ *  the trash limits into "keep nothing". */
+function positiveIntOr(raw: unknown, fallback: number): number {
+  return typeof raw === 'number' && Number.isFinite(raw) && raw > 0 ? Math.floor(raw) : fallback;
 }
 
 export function loadAppSettings(): AppSettings {
@@ -241,6 +258,9 @@ export function loadAppSettings(): AppSettings {
       // Default on: an absent key (settings saved before this feature existed)
       // must mean "backup enabled", so `!== false` rather than `=== true`.
       dbBackupBeforeDelete: parsed.dbBackupBeforeDelete !== false,
+      trashEnabled: parsed.trashEnabled !== false,
+      trashRetentionDays: positiveIntOr(parsed.trashRetentionDays, 30),
+      trashMaxMB: positiveIntOr(parsed.trashMaxMB, 200),
       showDbWarning: parsed.showDbWarning !== false,
       defaultAliasFilterOnStartup: parsed.defaultAliasFilterOnStartup !== false,
     };

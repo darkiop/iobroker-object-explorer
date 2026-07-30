@@ -157,6 +157,9 @@ export default function SettingsModal({ namespaceSuggestions = [] }: { namespace
       includeIdPrefixes: settingsDraft.includeIdPrefixes ?? [],
       dragDropEnabled: settingsDraft.dragDropEnabled ?? false,
       dbBackupBeforeDelete: settingsDraft.dbBackupBeforeDelete ?? true,
+      trashEnabled: settingsDraft.trashEnabled ?? true,
+      trashRetentionDays: settingsDraft.trashRetentionDays ?? 30,
+      trashMaxMB: settingsDraft.trashMaxMB ?? 200,
       showDbWarning: settingsDraft.showDbWarning ?? true,
       defaultAliasFilterOnStartup: settingsDraft.defaultAliasFilterOnStartup ?? true,
     };
