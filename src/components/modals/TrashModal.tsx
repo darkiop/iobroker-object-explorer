@@ -9,6 +9,7 @@ import { buildExportPayload } from '../../utils/exportSchema';
 import { serializeDump } from '../../api/dbBackup';
 import { useToast } from '../../context/ToastContext';
 import ConfirmDialog from './ConfirmDialog';
+import { ColoredId } from '../../utils/coloredId';
 import type { TrashEntryMeta, TrashKind } from '../../api/trash';
 
 interface Props {
@@ -134,14 +135,14 @@ export default function TrashModal({ onClose, language }: Props) {
   return (
     <Modal
       onClose={onClose}
-      panelClassName="w-full max-w-5xl max-h-[85vh] flex flex-col"
+      panelClassName="w-full max-w-7xl flex flex-col h-[85vh]"
       closeOnEscape={busyId === null}
       closeOnBackdrop={busyId === null}
       titleId="trash-title"
     >
       <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200 dark:border-gray-700">
         <h2 id="trash-title" className="flex items-center gap-2 text-sm font-semibold text-gray-800 dark:text-gray-100">
-          <Archive size={16} />
+          <Archive size={16} className="text-gray-500 dark:text-gray-400" />
           {isEn ? 'Trash' : 'Papierkorb'}
         </h2>
         <button onClick={onClose} className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200" aria-label={isEn ? 'Close' : 'Schließen'}>
@@ -170,11 +171,11 @@ export default function TrashModal({ onClose, language }: Props) {
           <p className="text-xs text-gray-400">{isEn ? 'The trash is empty.' : 'Der Papierkorb ist leer.'}</p>
         ) : (
           <table className="w-full text-xs">
-            <thead className="text-gray-500 dark:text-gray-400">
+            <thead className="sticky top-0 bg-white dark:bg-gray-900 z-10 text-gray-500 dark:text-gray-400">
               <tr className="text-left">
+                <th className="py-1 pr-3 font-medium">ID</th>
                 <th className="py-1 pr-3 font-medium">{isEn ? 'Deleted' : 'Gelöscht'}</th>
                 <th className="py-1 pr-3 font-medium">{isEn ? 'Type' : 'Typ'}</th>
-                <th className="py-1 pr-3 font-medium">{isEn ? 'Subject' : 'Bezeichnung'}</th>
                 <th className="py-1 pr-3 font-medium">{isEn ? 'Source' : 'Quelle'}</th>
                 <th className="py-1 pr-3 font-medium text-right">{isEn ? 'Count' : 'Anzahl'}</th>
                 <th className="py-1 pr-3 font-medium text-right">{isEn ? 'Size' : 'Größe'}</th>
@@ -252,6 +253,23 @@ export default function TrashModal({ onClose, language }: Props) {
   );
 }
 
+function SubjectCell({ meta }: { meta: TrashEntryMeta }) {
+  const withCount = /^(.*) \((\d+)\)$/.exec(meta.label);
+  if (withCount) {
+    return (
+      <span className="inline-flex items-baseline gap-1 min-w-0">
+        <ColoredId id={withCount[1]} />
+        <span className="text-gray-400 dark:text-gray-500 shrink-0">({withCount[2]})</span>
+      </span>
+    );
+  }
+  // Multi-id entries without a common subject ("12 IDs") have no id to colour.
+  if (/^\d+ IDs$/.test(meta.label)) {
+    return <span className="text-gray-500 dark:text-gray-400">{meta.label}</span>;
+  }
+  return <ColoredId id={meta.label} />;
+}
+
 function TrashRow({ meta, isEn, busy, taken, onRestore, onExport, onDelete }: {
   meta: TrashEntryMeta;
   isEn: boolean;
@@ -263,14 +281,16 @@ function TrashRow({ meta, isEn, busy, taken, onRestore, onExport, onDelete }: {
 }) {
   return (
     <tr className="border-t border-gray-100 dark:border-gray-800">
-      <td className="py-1.5 pr-3 whitespace-nowrap text-gray-500">{formatWhen(meta.deletedAt, isEn)}</td>
+      <td className="py-1.5 pr-3 font-mono max-w-[28rem]"><SubjectCell meta={meta} /></td>
+      <td className="py-1.5 pr-3 whitespace-nowrap text-gray-500 dark:text-gray-400">{formatWhen(meta.deletedAt, isEn)}</td>
       <td className="py-1.5 pr-3">
-        {meta.kind === 'objects' ? <FileJson size={13} /> : <Database size={13} />}
+        {meta.kind === 'objects'
+          ? <FileJson size={13} className="text-sky-600 dark:text-sky-400" />
+          : <Database size={13} className="text-amber-600 dark:text-amber-400" />}
       </td>
-      <td className="py-1.5 pr-3 font-mono text-gray-700 dark:text-gray-200">{meta.label}</td>
-      <td className="py-1.5 pr-3 text-gray-500">{meta.source}</td>
-      <td className="py-1.5 pr-3 text-right tabular-nums">{meta.itemCount}</td>
-      <td className="py-1.5 pr-3 text-right tabular-nums">{formatBytes(meta.bytes)}</td>
+      <td className="py-1.5 pr-3 text-gray-500 dark:text-gray-400">{meta.source}</td>
+      <td className="py-1.5 pr-3 text-right tabular-nums text-gray-600 dark:text-gray-300">{meta.itemCount}</td>
+      <td className="py-1.5 pr-3 text-right tabular-nums text-gray-600 dark:text-gray-300">{formatBytes(meta.bytes)}</td>
       <td className="py-1.5 pr-3">
         {meta.restoredAt
           ? <span className="text-green-600 dark:text-green-400">{isEn ? 'restored' : 'wiederhergestellt'}</span>
@@ -284,7 +304,7 @@ function TrashRow({ meta, isEn, busy, taken, onRestore, onExport, onDelete }: {
           <RotateCcw size={13} />
         </button>
         <button onClick={onExport} disabled={busy} title={isEn ? 'Export as JSON' : 'Als JSON exportieren'}
-          className="ml-2 text-gray-500 hover:text-gray-700 dark:hover:text-gray-300 disabled:opacity-40">
+          className="ml-2 text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 disabled:opacity-40">
           <Download size={13} />
         </button>
         <button onClick={onDelete} disabled={busy} title={isEn ? 'Delete entry' : 'Eintrag löschen'}
