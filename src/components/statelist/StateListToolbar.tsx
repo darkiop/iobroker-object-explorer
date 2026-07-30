@@ -1,5 +1,5 @@
 import React from 'react';
-import { X, History, Maximize2, Trash2, Plus, Link2, Download, Wand2, Upload, Tag, BarChart2, RotateCcw, EyeOff, Indent, FolderOpen, List, AlignLeft, FolderX, Database, MoreHorizontal } from 'lucide-react';
+import { X, History, Maximize2, Trash2, Plus, Link2, Download, Wand2, Upload, Tag, BarChart2, RotateCcw, EyeOff, Indent, FolderOpen, List, AlignLeft, FolderX, Database, ArchiveRestore, MoreHorizontal } from 'lucide-react';
 import { isGlobPattern } from '../../api/iobroker';
 import ColPicker from '../ui/ColPicker';
 import type { SortKey } from './StateListColumns';
@@ -44,6 +44,7 @@ interface StateListToolbarProps {
   onOptimize: () => void;
   onVirtualFolders: () => void;
   onDbOverview: () => void;
+  onTrash: () => void;
   onAliasReplace: (initialStr: string) => void;
   onAutoAlias: (target: string, sourceIds: string[]) => void;
   onHistoryOpen: (primary: string, extra: ExtraSeries[]) => void;
@@ -67,7 +68,7 @@ export default function StateListToolbar({
   newMenuOpen, exportMenuOpen, overflowMenuOpen, newMenuRef, exportMenuRef, overflowMenuRef,
   onNewMenuToggle, onNewDatapoint, onNewAlias, onOverflowMenuToggle,
   onExportMenuToggle, onExportCsv, onExportJson, onExportJsonClipboard,
-  onImport, onEnums, onStats, onScriptRefresh, onOptimize, onVirtualFolders, onDbOverview,
+  onImport, onEnums, onStats, onScriptRefresh, onOptimize, onVirtualFolders, onDbOverview, onTrash,
   onAliasReplace, onAutoAlias, onHistoryOpen,
   onDeleteSelected, onClearTreeFilter,
   onToggleShowDesc, onToggleHideAliasSubRows, onToggleGroupByPath, onToggleShortenGroupPaths,
@@ -239,6 +240,13 @@ export default function StateListToolbar({
                 >
                   <Database size={14} />
                   {isEn ? 'Database overview' : 'Datenbank-Übersicht'}
+                </button>
+                <button
+                  onClick={() => { onTrash(); onOverflowMenuToggle(); }}
+                  className="flex items-center gap-2 px-3 py-1.5 text-xs text-left text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700"
+                >
+                  <ArchiveRestore size={14} />
+                  {isEn ? 'Trash' : 'Papierkorb'}
                 </button>
                 <div className="border-t border-gray-200 dark:border-gray-600 px-3 py-1.5 text-[11px] text-gray-400 dark:text-gray-500">
                   {isEn ? 'More… (Ctrl K)' : 'Mehr… (Strg K)'}

@@ -47,6 +47,7 @@ import type { SortKey } from './components/statelist/StateListColumns';
 import { TooltipProvider } from './components/ui/Tooltip';
 import Modal from './components/ui/Modal';
 import { hasOpenModal } from './hooks/useModalStack';
+import { useTrash } from './hooks/useTrash';
 
 const PANEL2_DEFAULT_COLS: SortKey[] = DEFAULT_COLS.filter(
   (k) => !(['write', 'history', 'custom', 'smart', 'alias', 'scripts', 'name', 'ack', 'ts'] as SortKey[]).includes(k)
@@ -511,6 +512,11 @@ function AppContent() {
   const handleCreateDatapointAtPath = useCallback((prefix: string) => {
     setNewDatapointInitialId(prefix);
   }, [setNewDatapointInitialId]);
+
+  // Cleans up after a browser that sat closed past the retention window — the
+  // per-write eviction alone never runs in that case.
+  const { sweep } = useTrash();
+  useEffect(() => { void sweep(); }, [sweep]);
 
   // ── Keyboard shortcuts ───────────────────────────────────────────────────
   useEffect(() => {

@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useRef, useEffect, useImperativeHandle } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { X, History, Mic2, Trash2, Plus, Minus, Lock, Link2, ChevronDown, ChevronRight, Wrench, FolderOpen, Folder, Cpu, Layers, FileCode2, Copy, Pencil, Download, Upload, Tag, BarChart2, Wand2, FolderX, Database, RotateCcw, AlignLeft, EyeOff, Maximize2 } from 'lucide-react';
+import { X, History, Mic2, Trash2, Plus, Minus, Lock, Link2, ChevronDown, ChevronRight, Wrench, FolderOpen, Folder, Cpu, Layers, FileCode2, Copy, Pencil, Download, Upload, Tag, BarChart2, Wand2, FolderX, Database, ArchiveRestore, RotateCcw, AlignLeft, EyeOff, Maximize2 } from 'lucide-react';
 import { useExtendObject, useAllRoles, useAllUnits, useDeleteObject, useDeleteObjectsMany, useRoomEnums, useDirectRoomMembers, useDirectFunctionMembers, useUpdateRoomMembership, useUpdateRoomMembershipBatch, useFunctionEnums, useUpdateFunctionMembership, useUpdateFunctionMembershipBatch, useAllScriptSources } from '../../hooks/useStates';
 import { hasHistory, hasSmartName, isGlobPattern } from '../../api/iobroker';
 import { useStateListModals } from '../../hooks/useStateListModals';
@@ -8,6 +8,7 @@ import { useStateListView } from '../../hooks/useStateListView';
 import StateListToolbar from './StateListToolbar';
 import StateListModals from '../modals/StateListModals';
 import VirtualFoldersModal from '../modals/VirtualFoldersModal';
+import TrashModal from '../modals/TrashModal';
 import DbOverviewModal from '../modals/DbOverviewModal';
 import { useAllObjects } from '../../hooks/useStates';
 import type { IoBrokerState, IoBrokerObject } from '../../types/iobroker';
@@ -143,6 +144,7 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
     optimizePath, setOptimizePath,
     virtualFoldersOpen, setVirtualFoldersOpen,
     dbOverviewOpen, setDbOverviewOpen,
+    trashOpen, setTrashOpen,
     historyModalId, setHistoryModalId,
     historyInitialExtra, setHistoryInitialExtra,
     deletingId, setDeletingId,
@@ -803,6 +805,7 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
     'optimize': () => { setOptimizePath(undefined); setOptimizeOpen(true); },
     'virtual-folders': () => setVirtualFoldersOpen(true),
     'db-overview': () => setDbOverviewOpen(true),
+    'trash': () => setTrashOpen(true),
     'script-index': () => setConfirmScriptRefresh(true),
     'toggle-group': () => onToggleGroupByPath?.(),
     'toggle-desc': () => persistSettings({ ...appSettings, showDesc: !showDesc }),
@@ -824,6 +827,7 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
     { id: 'optimize', titleEn: 'Analyze metadata quality', titleDe: 'Metadaten-Qualität analysieren', group: 'analyze', icon: Wand2, panelId, run: runCmd('optimize') },
     { id: 'virtual-folders', titleEn: 'Find virtual folders', titleDe: 'Virtuelle Ordner finden', group: 'analyze', icon: FolderX, panelId, run: runCmd('virtual-folders') },
     { id: 'db-overview', titleEn: 'Database overview', titleDe: 'Datenbank-Übersicht', group: 'analyze', icon: Database, panelId, run: runCmd('db-overview') },
+    { id: 'trash', titleEn: 'Trash', titleDe: 'Papierkorb', group: 'analyze', icon: ArchiveRestore, keywords: ['restore', 'undelete', 'wiederherstellen', 'gelöscht'], panelId, run: runCmd('trash') },
     { id: 'script-index', titleEn: 'Refresh script index', titleDe: 'Skript-Index aktualisieren', group: 'analyze', icon: RotateCcw, panelId, run: runCmd('script-index') },
     { id: 'toggle-group', titleEn: 'Toggle grouped view', titleDe: 'Gruppierte Ansicht umschalten', group: 'view', icon: FolderOpen, panelId, run: runCmd('toggle-group') },
     { id: 'toggle-desc', titleEn: 'Toggle description column', titleDe: 'Beschreibungsspalte umschalten', group: 'view', icon: AlignLeft, panelId, run: runCmd('toggle-desc') },
@@ -876,6 +880,7 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
         onOptimize={() => { setOptimizePath(undefined); setOptimizeOpen(true); }}
         onVirtualFolders={() => setVirtualFoldersOpen(true)}
         onDbOverview={() => setDbOverviewOpen(true)}
+        onTrash={() => setTrashOpen(true)}
         onAliasReplace={(str) => onOpenAliasReplace?.(str)}
         onAutoAlias={(target, sourceIds) => { setAutoAliasSourceIds(sourceIds); setAutoAliasDeviceId(target); }}
         onHistoryOpen={(id, extra) => { setHistoryInitialExtra(extra); setHistoryModalId(id); }}
@@ -1621,6 +1626,12 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
     {dbOverviewOpen && (
       <DbOverviewModal
         onClose={() => setDbOverviewOpen(false)}
+        language={language as 'en' | 'de'}
+      />
+    )}
+    {trashOpen && (
+      <TrashModal
+        onClose={() => setTrashOpen(false)}
         language={language as 'en' | 'de'}
       />
     )}
