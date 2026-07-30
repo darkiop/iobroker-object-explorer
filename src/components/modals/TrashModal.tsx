@@ -141,10 +141,24 @@ export default function TrashModal({ onClose, language }: Props) {
       titleId="trash-title"
     >
       <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200 dark:border-gray-700">
-        <h2 id="trash-title" className="flex items-center gap-2 text-sm font-semibold text-gray-800 dark:text-gray-100">
-          <Archive size={16} className="text-gray-500 dark:text-gray-400" />
-          {isEn ? 'Trash' : 'Papierkorb'}
-        </h2>
+        <div className="flex items-center gap-4 min-w-0">
+          <h2 id="trash-title" className="flex items-center gap-2 text-sm font-semibold text-gray-800 dark:text-gray-100">
+            <Archive size={16} className="text-gray-500 dark:text-gray-400" />
+            {isEn ? 'Trash' : 'Papierkorb'}
+          </h2>
+          {/* The Typ column is icon-only to keep it narrow, so the two icons are
+              spelled out once here instead of per row. */}
+          <div className="flex items-center gap-3 text-[11px] text-gray-500 dark:text-gray-400">
+            <span className="flex items-center gap-1">
+              <FileJson size={12} className="text-sky-600 dark:text-sky-400" />
+              DP
+            </span>
+            <span className="flex items-center gap-1">
+              <Database size={12} className="text-amber-600 dark:text-amber-400" />
+              History
+            </span>
+          </div>
+        </div>
         <button onClick={onClose} className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200" aria-label={isEn ? 'Close' : 'Schließen'}>
           <X size={16} />
         </button>
