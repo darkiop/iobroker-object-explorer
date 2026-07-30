@@ -184,6 +184,14 @@
 - Manual JSON export without deleting: per row in the overview, per group in the orphan view, and for the active timestamp filter in the stored-values view
 - Restore from a dump: every series is classified against the live `datapoints` table as ok / missing / blocked, only ok is preselected, and writes use `INSERT IGNORE` so re-running the same file is safe
 
+### Papierkorb
+
+Gelöschte Objekte (Kontextmenü, Multi-Delete, ObjectEditModal, Subtree-Delete, Enum-Manager) und gelöschte History-Zeilen (Delete-all, 3-Monats-Purge, Dedupe, Orphan-Delete) landen in einem Papierkorb im Browser (IndexedDB). Das `TrashModal` — Overflow-Menü „Weitere Werkzeuge" oder Ctrl+K → *Papierkorb* — listet die Einträge und stellt sie per Zeile wieder her.
+
+Einstellungen: `trashEnabled` (Standard an), `trashRetentionDays` (30), `trashMaxMB` (200). Der Datei-Download vor DB-Löschungen (`dbBackupBeforeDelete`) bleibt davon unabhängig. Jede aktivierte Senke muss erfolgreich schreiben, sonst wird nicht gelöscht.
+
+Grenzen: Objekt zuerst wiederherstellen, dann die History — ohne Datenpunkt in `datapoints` meldet der History-Restore `missing`. Orphan-Serien, deren numerische ID neu vergeben wurde, sind `blocked`.
+
 ## Metadata Optimization (OptimizeModal)
 
 - Quality scanner: checks all visible datapoints for missing metadata (room, function, role, name, description, unit, min/max, type, SmartName)
@@ -237,6 +245,7 @@
 - Performance: object auto-refresh, cache settings (reloads + TTL)
 - Enable drag & drop (dual-pane only)
 - Back up database values before deleting (`dbBackupBeforeDelete`, on by default)
+- Keep deleted data in the trash (`trashEnabled`, on by default) with retention (`trashRetentionDays`) and size cap (`trashMaxMB`)
 - Changes live in a settings draft — applied on "Save"; a few toggles (expertMode, toolbarLabels, groupByPath) save immediately
 
 ## UI & General
