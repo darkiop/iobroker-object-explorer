@@ -100,6 +100,13 @@ describe('parseDump', () => {
     expect(() => parseDump(JSON.stringify(d))).toThrow(/version 99/i)
   })
 
+  // 'row-delete' was added when the single-row delete in DpValuesModal started
+  // feeding the dump sinks; a dump written by that path has to parse back.
+  it('accepts the row-delete trigger', () => {
+    const d = { ...valid(), trigger: 'row-delete' as const }
+    expect(parseDump(serializeDump(d)).trigger).toBe('row-delete')
+  })
+
   it('rejects a table outside the whitelist', () => {
     const d = valid()
     ;(d.series[0] as { table: string }).table = 'ts_evil; DROP TABLE datapoints'

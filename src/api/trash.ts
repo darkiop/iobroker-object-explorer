@@ -18,7 +18,7 @@ export type TrashKind = 'objects' | 'history';
 
 export type TrashSource =
   | 'row' | 'multi' | 'edit-modal' | 'subtree' | 'enum'
-  | 'delete-all' | 'purge' | 'dedupe' | 'orphan-delete';
+  | 'delete-all' | 'purge' | 'dedupe' | 'orphan-delete' | 'row-delete';
 
 export interface TrashEntryMeta {
   id: string;

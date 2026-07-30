@@ -2,6 +2,7 @@ import { X, Table2, Loader2, AlertTriangle, ChevronLeft, ChevronRight, Pencil, C
 import { useState } from 'react';
 import { useDpValues, useDpValueSpan, useDpNumericId } from '../../hooks/useObjectQueries';
 import { updateDpValue, insertDpValue, deleteHistoryEntry, deleteHistoryRange, getDpValueCount, tsTableForType, buildDpValuesSql, buildDpPurgeSql, buildDpInsertSql, buildDpDedupeSql, findConsecutiveDuplicateTs, findConsecutiveDuplicateRows, deleteDpValuesByTs } from '../../api/iobroker';
+import type { DpValueRow } from '../../api/iobroker';
 import type { DumpRow } from '../../api/dbBackup';
 import { copyToClipboard } from '../../utils/clipboard';
 import { useToast } from '../../context/ToastContext';
@@ -303,9 +304,31 @@ export default function DpValuesModal({ id, type, language, onClose }: Props) {
       .catch(() => showToast(isEn ? 'Copy failed' : 'Kopieren fehlgeschlagen', 'error'));
   }
 
-  async function confirmDelete(ts: number) {
+  async function confirmDelete(row: DpValueRow) {
+    const ts = row.ts;
     setDeleting(true);
     try {
+      if (appSettings.dbBackupBeforeDelete || appSettings.trashEnabled) {
+        // The row is already in memory from the page fetch, so this is the
+        // exportRows path like dedupe — no re-query, no row cap to consider.
+        const res = await backup.exportRows({
+          id, type, trigger: 'row-delete',
+          rows: [[row.ts, row.val, row.ack, row.q, row.src]],
+          sinks: { download: appSettings.dbBackupBeforeDelete, trash: appSettings.trashEnabled },
+        });
+        if (!res.ok) {
+          // needsTrashCapDecision cannot happen for a single row (64 estimated
+          // bytes against a cap of at least 1 MB), so there is no prompt here —
+          // anything that is not ok aborts the delete.
+          showToast(
+            isEn
+              ? `Backup failed, nothing deleted: ${'error' in res ? res.error : ''}`
+              : `Backup fehlgeschlagen, nichts gelöscht: ${'error' in res ? res.error : ''}`,
+            'error',
+          );
+          return;
+        }
+      }
       await deleteHistoryEntry(id, ts);
       showToast(isEn ? 'Value deleted' : 'Wert gelöscht', 'success');
       setDelTs(null);
@@ -642,7 +665,7 @@ export default function DpValuesModal({ id, type, language, onClose }: Props) {
                       {delTs === r.ts ? (
                         <span className="inline-flex items-center gap-1">
                           <button
-                            onClick={() => confirmDelete(r.ts)}
+                            onClick={() => confirmDelete(r)}
                             disabled={deleting}
                             title={isEn ? 'Confirm delete' : 'Löschen bestätigen'}
                             className="p-0.5 rounded text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 disabled:opacity-40"

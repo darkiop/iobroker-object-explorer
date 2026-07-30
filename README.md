@@ -324,7 +324,7 @@ Opened via the gear icon in the header. Changes are applied only on **Save** (dr
 | Animate group expand/collapse | on/off | off | Smooth CSS animation when expanding/collapsing path groups |
 | Hide alias source/target lines | on/off | off | Hides the extra sub-rows showing an alias's source/target datapoint beneath the alias row |
 | Drag & drop to create aliases | on/off | off | Lets you drag a datapoint row onto an `alias.0.*` row or folder/device/channel header (dual-pane view only) to open the Create Alias dialog pre-filled; off by default to avoid click latency from the native `draggable` attribute — see [Drag & drop to create aliases](#drag--drop-to-create-aliases) |
-| Back up database values before deleting | on/off | on | Downloads a JSON dump of the affected rows before delete-all, the 3-month purge, dedupe and orphan delete. If the export fails, nothing is deleted — see [Backup & Restore](#backup--restore-db-values) |
+| Back up database values before deleting | on/off | on | Downloads a JSON dump of the affected rows before delete-all, the 3-month purge, dedupe, orphan delete and deleting a single row. If the export fails, nothing is deleted — see [Backup & Restore](#backup--restore-db-values) |
 | Sidebar tree font size | S / M / L / XL | M | Text size in the object tree |
 | Tree count badge | Off / Objects / States / Both | Objects | What count is shown in the badge next to each tree node |
 | Auto-refresh objects | Off / 30 s / 1 m / 5 m / 10 m | Off | Periodic background re-fetch of the full object cache |

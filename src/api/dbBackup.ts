@@ -22,7 +22,7 @@ export const DB_DUMP_MAX_ROWS = 5_000_000;
 export const DUMP_TABLES = ['ts_number', 'ts_string', 'ts_bool'] as const;
 export type DumpTable = (typeof DUMP_TABLES)[number];
 
-export type DumpTrigger = 'delete-all' | 'purge' | 'dedupe' | 'orphan-delete' | 'manual';
+export type DumpTrigger = 'delete-all' | 'purge' | 'dedupe' | 'orphan-delete' | 'row-delete' | 'manual';
 
 /** One stored value: [ts, val, ack, q, sourceName]. Array-of-arrays rather than
  *  objects — at 500k rows that is roughly 60% less file size. The column order is
@@ -121,7 +121,7 @@ export function validateDump(value: unknown): Dump {
   if (typeof value.truncated !== 'boolean') throw new Error('Invalid truncated flag');
   if (!Array.isArray(value.series)) throw new Error('Dump has no series array');
 
-  const triggers: DumpTrigger[] = ['delete-all', 'purge', 'dedupe', 'orphan-delete', 'manual'];
+  const triggers: DumpTrigger[] = ['delete-all', 'purge', 'dedupe', 'orphan-delete', 'row-delete', 'manual'];
   if (!triggers.includes(value.trigger as DumpTrigger)) {
     throw new Error(`Unknown trigger ${String(value.trigger)}`);
   }

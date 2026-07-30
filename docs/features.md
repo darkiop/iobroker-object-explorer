@@ -180,13 +180,13 @@
 
 ### Backup & Restore (DbBackupModal)
 
-- "Back up database values before deleting" (Settings → Display, on by default) downloads a JSON dump of the affected rows before delete-all, the 3-month purge, dedupe and orphan delete; a failed export aborts the delete
+- "Back up database values before deleting" (Settings → Display, on by default) downloads a JSON dump of the affected rows before delete-all, the 3-month purge, dedupe, orphan delete and deleting a single row in DpValuesModal; a failed export aborts the delete
 - Manual JSON export without deleting: per row in the overview, per group in the orphan view, and for the active timestamp filter in the stored-values view
 - Restore from a dump: every series is classified against the live `datapoints` table as ok / missing / blocked, only ok is preselected, and writes use `INSERT IGNORE` so re-running the same file is safe
 
 ### Papierkorb
 
-Gelöschte Objekte (Kontextmenü, Multi-Delete, ObjectEditModal, Subtree-Delete, Enum-Manager) und gelöschte History-Zeilen (Delete-all, 3-Monats-Purge, Dedupe, Orphan-Delete) landen in einem Papierkorb im Browser (IndexedDB). Das `TrashModal` — Overflow-Menü „Weitere Werkzeuge" oder Ctrl+K → *Papierkorb* — listet die Einträge und stellt sie per Zeile wieder her.
+Gelöschte Objekte (Kontextmenü, Multi-Delete, ObjectEditModal, Subtree-Delete, Enum-Manager) und gelöschte History-Zeilen (Delete-all, 3-Monats-Purge, Dedupe, Orphan-Delete, Einzelzeile im DpValuesModal) landen in einem Papierkorb im Browser (IndexedDB). Das `TrashModal` — Overflow-Menü „Weitere Werkzeuge" oder Ctrl+K → *Papierkorb* — listet die Einträge und stellt sie per Zeile wieder her.
 
 Einstellungen: `trashEnabled` (Standard an), `trashRetentionDays` (30), `trashMaxMB` (200). Der Datei-Download vor DB-Löschungen (`dbBackupBeforeDelete`) bleibt davon unabhängig. Jede aktivierte Senke muss erfolgreich schreiben, sonst wird nicht gelöscht.
 

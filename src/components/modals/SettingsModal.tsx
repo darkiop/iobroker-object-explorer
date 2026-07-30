@@ -454,8 +454,8 @@ export default function SettingsModal({ namespaceSuggestions = [] }: { namespace
                       value={settingsDraft.dbBackupBeforeDelete ?? true} onToggle={() => setSettingsDraft((prev) => ({ ...prev, dbBackupBeforeDelete: !prev.dbBackupBeforeDelete }))} />
                     <p className="text-[11px] text-gray-400 dark:text-gray-500 leading-relaxed">
                       {isEn
-                        ? 'Downloads a JSON dump of the affected rows before delete-all, 3-month purge, dedupe and orphan delete. If the export fails, nothing is deleted. Independent of the trash bin below.'
-                        : 'Lädt vor Delete-all, 3-Monats-Purge, Dedupe und Orphan-Delete einen JSON-Dump der betroffenen Zeilen herunter. Schlägt der Export fehl, wird nichts gelöscht. Unabhängig vom Papierkorb unten.'}
+                        ? 'Downloads a JSON dump of the affected rows before delete-all, 3-month purge, dedupe, orphan delete and single-row delete. If the export fails, nothing is deleted. Independent of the trash bin below.'
+                        : 'Lädt vor Delete-all, 3-Monats-Purge, Dedupe, Orphan-Delete und Einzelzeilen-Löschung einen JSON-Dump der betroffenen Zeilen herunter. Schlägt der Export fehl, wird nichts gelöscht. Unabhängig vom Papierkorb unten.'}
                     </p>
                   </div>
                   <div className="flex flex-col gap-1">
