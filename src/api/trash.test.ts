@@ -1,8 +1,9 @@
 import { describe, it, expect } from 'vitest'
 import {
   estimateObjectsBytes, estimateHistoryBytes, exceedsTrashCap, TRASH_BYTES_PER_ROW,
-  buildObjectsEntry, buildHistoryEntry,
+  buildObjectsEntry, buildHistoryEntry, planEviction, sumBytes,
 } from './trash'
+import type { TrashEntryMeta } from './trash'
 import type { IoBrokerObject } from '../types/iobroker'
 import type { Dump } from './dbBackup'
 
@@ -101,5 +102,67 @@ describe('buildHistoryEntry', () => {
     })
     expect(entry.meta.bytes).toBe(3 * TRASH_BYTES_PER_ROW)
     expect(entry.payload).toEqual({ kind: 'history', dump: DUMP })
+  })
+})
+
+const MB = 1024 * 1024
+const DAY = 24 * 60 * 60 * 1000
+
+function meta(id: string, deletedAt: number, bytes: number): TrashEntryMeta {
+  return { id, kind: 'objects', deletedAt, label: id, source: 'row', itemCount: 1, bytes }
+}
+
+describe('sumBytes', () => {
+  it('adds up the byte fields', () => {
+    expect(sumBytes([meta('a', 0, 10), meta('b', 0, 32)])).toBe(42)
+    expect(sumBytes([])).toBe(0)
+  })
+})
+
+describe('planEviction', () => {
+  const NOW = 100 * DAY
+
+  it('drops nothing when both limits hold', () => {
+    const metas = [meta('a', NOW - DAY, 1 * MB), meta('b', NOW - 2 * DAY, 1 * MB)]
+    expect(planEviction(metas, { now: NOW, retentionDays: 30, maxMB: 200 })).toEqual([])
+  })
+
+  it('drops entries past the retention age', () => {
+    const metas = [meta('old', NOW - 31 * DAY, 1 * MB), meta('new', NOW - 29 * DAY, 1 * MB)]
+    expect(planEviction(metas, { now: NOW, retentionDays: 30, maxMB: 200 })).toEqual(['old'])
+  })
+
+  it('drops the oldest entries until the size cap holds', () => {
+    const metas = [
+      meta('oldest', NOW - 3 * DAY, 80 * MB),
+      meta('middle', NOW - 2 * DAY, 80 * MB),
+      meta('newest', NOW - 1 * DAY, 80 * MB),
+    ]
+    // 240 MB total, cap 200 → dropping the oldest brings it to 160.
+    expect(planEviction(metas, { now: NOW, retentionDays: 30, maxMB: 200 })).toEqual(['oldest'])
+  })
+
+  it('applies age first, then size', () => {
+    const metas = [
+      meta('expired', NOW - 40 * DAY, 10 * MB),
+      meta('oldest', NOW - 3 * DAY, 80 * MB),
+      meta('newest', NOW - 1 * DAY, 80 * MB),
+    ]
+    // After the age pass 160 MB remain, which fits — only the expired one goes.
+    expect(planEviction(metas, { now: NOW, retentionDays: 30, maxMB: 200 })).toEqual(['expired'])
+  })
+
+  it('drops a single entry that exceeds the cap on its own', () => {
+    const metas = [meta('huge', NOW, 300 * MB)]
+    expect(planEviction(metas, { now: NOW, retentionDays: 30, maxMB: 200 })).toEqual(['huge'])
+  })
+
+  it('returns an empty list for an empty store', () => {
+    expect(planEviction([], { now: NOW, retentionDays: 30, maxMB: 200 })).toEqual([])
+  })
+
+  it('treats retentionDays 0 as "keep nothing"', () => {
+    const metas = [meta('a', NOW, 1 * MB)]
+    expect(planEviction(metas, { now: NOW, retentionDays: 0, maxMB: 200 })).toEqual(['a'])
   })
 })

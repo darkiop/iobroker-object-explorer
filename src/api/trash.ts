@@ -65,6 +65,39 @@ export function exceedsTrashCap(bytes: number, maxMB: number): boolean {
   return bytes > maxMB * 1024 * 1024;
 }
 
+export interface EvictionOptions {
+  now: number;
+  retentionDays: number;
+  maxMB: number;
+}
+
+export function sumBytes(metas: readonly TrashEntryMeta[]): number {
+  return metas.reduce((n, m) => n + m.bytes, 0);
+}
+
+/** Returns the ids to drop: first everything past the retention age, then the
+ *  oldest remaining entries until the total fits under the size cap. */
+export function planEviction(metas: readonly TrashEntryMeta[], opts: EvictionOptions): string[] {
+  const cutoff = opts.now - opts.retentionDays * 24 * 60 * 60 * 1000;
+  const drop: string[] = [];
+  const kept: TrashEntryMeta[] = [];
+  for (const m of metas) {
+    if (m.deletedAt <= cutoff) drop.push(m.id);
+    else kept.push(m);
+  }
+
+  kept.sort((a, b) => a.deletedAt - b.deletedAt);
+  let total = sumBytes(kept);
+  const cap = opts.maxMB * 1024 * 1024;
+  let i = 0;
+  while (total > cap && i < kept.length) {
+    drop.push(kept[i].id);
+    total -= kept[i].bytes;
+    i += 1;
+  }
+  return drop;
+}
+
 export interface BuildObjectsEntryInput {
   objects: Record<string, IoBrokerObject>;
   source: TrashSource;
