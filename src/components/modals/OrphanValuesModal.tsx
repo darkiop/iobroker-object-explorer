@@ -12,6 +12,7 @@ import { useToast } from '../../context/ToastContext';
 import { useAppSettingsContext } from '../../context/UIContext';
 import { useDbBackup } from '../../hooks/useDbBackup';
 import Modal from '../ui/Modal';
+import TrashCapDialog from './TrashCapDialog';
 
 interface Props {
   onClose: () => void;
@@ -34,8 +35,9 @@ export default function OrphanValuesModal({ onClose, language }: Props) {
   const [deleting, setDeleting] = useState(false);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const { appSettings } = useAppSettingsContext();
-  const backup = useDbBackup();
+  const backup = useDbBackup({ trashMaxMB: appSettings.trashMaxMB });
   const [capPrompt, setCapPrompt] = useState<{ total: number; cap: number } | null>(null);
+  const [trashCapPrompt, setTrashCapPrompt] = useState<{ estimatedBytes: number; capMB: number } | null>(null);
   // Manual export runs without deleting, so it keeps its own cap decision apart
   // from the delete guard's capPrompt.
   const [exportCap, setExportCap] = useState<{ group: OrphanValueGroup; total: number; cap: number } | null>(null);
@@ -84,7 +86,8 @@ export default function OrphanValuesModal({ onClose, language }: Props) {
           setExportCap({ group: g, total: res.total, cap: res.cap });
           return;
         }
-        showToast(isEn ? `Export failed: ${res.error}` : `Export fehlgeschlagen: ${res.error}`, 'error');
+        const msg = 'error' in res ? res.error : '';
+        showToast(isEn ? `Export failed: ${msg}` : `Export fehlgeschlagen: ${msg}`, 'error');
         return;
       }
       setExportCap(null);
@@ -101,18 +104,24 @@ export default function OrphanValuesModal({ onClose, language }: Props) {
 
   // Backup first when enabled; a failed export aborts the delete, since a dump
   // written afterwards would be worthless.
-  async function handleDeleteConfirm(acceptCap = false) {
+  async function handleDeleteConfirm(acceptCap = false, acceptTrashCap = false) {
     if (!pending) return;
     setDeleting(true);
     try {
-      if (appSettings.dbBackupBeforeDelete) {
+      if (appSettings.dbBackupBeforeDelete || appSettings.trashEnabled) {
         const res = await backup.exportOrphan({
           table: pending.table,
           dbId: pending.dbId,
           count: pending.count,
           acceptCap,
+          sinks: { download: appSettings.dbBackupBeforeDelete, trash: appSettings.trashEnabled },
+          acceptTrashCap,
         });
         if (!res.ok) {
+          if ('needsTrashCapDecision' in res) {
+            setTrashCapPrompt({ estimatedBytes: res.estimatedBytes, capMB: res.capMB });
+            return;
+          }
           if ('needsCapDecision' in res) {
             setCapPrompt({ total: res.total, cap: res.cap });
             return;
@@ -134,6 +143,7 @@ export default function OrphanValuesModal({ onClose, language }: Props) {
       setRows((r) => (r ?? []).filter((x) => !(x.table === pending.table && x.dbId === pending.dbId)));
       setPending(null);
       setCapPrompt(null);
+      setTrashCapPrompt(null);
     } catch (err) {
       showToast(err instanceof Error ? err.message : String(err), 'error');
     } finally {
@@ -397,6 +407,15 @@ export default function OrphanValuesModal({ onClose, language }: Props) {
               </button>
             </div>
           </div>
+        )}
+        {trashCapPrompt && (
+          <TrashCapDialog
+            estimatedBytes={trashCapPrompt.estimatedBytes}
+            capMB={trashCapPrompt.capMB}
+            language={language}
+            onCancel={() => { setTrashCapPrompt(null); setDeleting(false); }}
+            onProceed={() => { setTrashCapPrompt(null); void handleDeleteConfirm(false, true); }}
+          />
         )}
     </Modal>
   );

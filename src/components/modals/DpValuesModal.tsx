@@ -11,6 +11,7 @@ import { ColoredId } from '../../utils/coloredId';
 import StyledCheckbox from '../ui/StyledCheckbox';
 import HistoryModal from './HistoryModal';
 import { DbWarningBanner } from './DbWarningBanner';
+import TrashCapDialog from './TrashCapDialog';
 import Modal from '../ui/Modal';
 
 const PAGE_SIZE = 20;
@@ -31,8 +32,10 @@ export default function DpValuesModal({ id, type, language, onClose }: Props) {
   const [rawTs, setRawTs] = useState(false);
   const showToast = useToast();
   const { appSettings } = useAppSettingsContext();
-  const backup = useDbBackup();
+  const backup = useDbBackup({ trashMaxMB: appSettings.trashMaxMB });
   const [capPrompt, setCapPrompt] = useState<{ total: number; cap: number; action: 'purge' } | null>(null);
+  // Serves both the purge and the dedupe path, so it records which one asked.
+  const [trashCapPrompt, setTrashCapPrompt] = useState<{ estimatedBytes: number; capMB: number; action: 'purge' | 'dedupe' } | null>(null);
   const [dedupeRows, setDedupeRows] = useState<DumpRow[] | null>(null);
   // Manual export is independent of the delete guard and carries its own cap
   // decision; capPrompt belongs to the purge flow.
@@ -127,15 +130,20 @@ export default function DpValuesModal({ id, type, language, onClose }: Props) {
   }
 
   // Delete all stored values older than 3 months for this datapoint.
-  async function purgeOld(acceptCap = false) {
+  async function purgeOld(acceptCap = false, acceptTrashCap = false) {
     if (purgeCutoff == null) return;
     setPurging(true);
     try {
-      if (appSettings.dbBackupBeforeDelete) {
+      if (appSettings.dbBackupBeforeDelete || appSettings.trashEnabled) {
+        const sinks = { download: appSettings.dbBackupBeforeDelete, trash: appSettings.trashEnabled };
         const res = await backup.exportNamed({
-          id, type, trigger: 'purge', startTs: null, endTs: purgeCutoff, acceptCap,
+          id, type, trigger: 'purge', startTs: null, endTs: purgeCutoff, acceptCap, sinks, acceptTrashCap,
         });
         if (!res.ok) {
+          if ('needsTrashCapDecision' in res) {
+            setTrashCapPrompt({ estimatedBytes: res.estimatedBytes, capMB: res.capMB, action: 'purge' });
+            return;
+          }
           if ('needsCapDecision' in res) {
             setCapPrompt({ total: res.total, cap: res.cap, action: 'purge' });
             return;
@@ -162,6 +170,7 @@ export default function DpValuesModal({ id, type, language, onClose }: Props) {
         showToast(isEn ? 'Values older than 3 months deleted' : 'Werte älter als 3 Monate gelöscht', 'success');
       }
       setConfirmPurge(false);
+      setTrashCapPrompt(null);
       setPage(0);
       await reload();
     } catch (err) {
@@ -184,7 +193,8 @@ export default function DpValuesModal({ id, type, language, onClose }: Props) {
           setExportCap({ total: res.total, cap: res.cap });
           return;
         }
-        showToast(isEn ? `Export failed: ${res.error}` : `Export fehlgeschlagen: ${res.error}`, 'error');
+        const msg = 'error' in res ? res.error : '';
+        showToast(isEn ? `Export failed: ${msg}` : `Export fehlgeschlagen: ${msg}`, 'error');
         return;
       }
       setExportCap(null);
@@ -222,15 +232,23 @@ export default function DpValuesModal({ id, type, language, onClose }: Props) {
 
   // Delete every row that merely repeats the previous value; the first row of
   // each run is kept, so the step curve stays identical.
-  async function runDedupe() {
+  async function runDedupe(acceptTrashCap = false) {
     if (dedupeTs == null || dedupeTs.length === 0) return;
     setDeduping(true);
     try {
-      if (appSettings.dbBackupBeforeDelete && dedupeRows && dedupeRows.length > 0) {
-        // No cap prompt here: the rows are already in memory from the scan, so
+      if ((appSettings.dbBackupBeforeDelete || appSettings.trashEnabled) && dedupeRows && dedupeRows.length > 0) {
+        // No row cap prompt here: the rows are already in memory from the scan, so
         // there is nothing left to fetch and nothing to truncate.
-        const res = await backup.exportRows({ id, type, trigger: 'dedupe', rows: dedupeRows });
+        const res = await backup.exportRows({
+          id, type, trigger: 'dedupe', rows: dedupeRows,
+          sinks: { download: appSettings.dbBackupBeforeDelete, trash: appSettings.trashEnabled },
+          acceptTrashCap,
+        });
         if (!res.ok) {
+          if ('needsTrashCapDecision' in res) {
+            setTrashCapPrompt({ estimatedBytes: res.estimatedBytes, capMB: res.capMB, action: 'dedupe' });
+            return;
+          }
           showToast(
             isEn
               ? `Backup failed, nothing deleted: ${'error' in res ? res.error : ''}`
@@ -260,6 +278,7 @@ export default function DpValuesModal({ id, type, language, onClose }: Props) {
         );
       }
       setConfirmDedupe(false);
+      setTrashCapPrompt(null);
       setDedupeTs(null);
       setDedupeRows(null);
       setPage(0);
@@ -1063,7 +1082,7 @@ export default function DpValuesModal({ id, type, language, onClose }: Props) {
                 {isEn ? 'Cancel' : 'Abbrechen'}
               </button>
               <button
-                onClick={runDedupe}
+                onClick={() => void runDedupe()}
                 disabled={deduping || scanningDedupe || dedupeTs == null || dedupeTs.length === 0}
                 className="flex items-center gap-1 px-3 py-1.5 text-xs rounded border border-red-300 dark:border-red-700 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 disabled:opacity-40"
               >
@@ -1072,6 +1091,21 @@ export default function DpValuesModal({ id, type, language, onClose }: Props) {
               </button>
             </div>
         </Modal>
+      )}
+
+      {trashCapPrompt && (
+        <TrashCapDialog
+          estimatedBytes={trashCapPrompt.estimatedBytes}
+          capMB={trashCapPrompt.capMB}
+          language={language}
+          onCancel={() => { setTrashCapPrompt(null); setPurging(false); setDeduping(false); }}
+          onProceed={() => {
+            const action = trashCapPrompt.action;
+            setTrashCapPrompt(null);
+            if (action === 'purge') void purgeOld(false, true);
+            else void runDedupe(true);
+          }}
+        />
       )}
 
       {historyOpen && (

@@ -12,6 +12,7 @@ import { getTypeColor } from '../../utils/typeColor';
 import DpValuesModal from './DpValuesModal';
 import OrphanValuesModal from './OrphanValuesModal';
 import DbBackupModal from './DbBackupModal';
+import TrashCapDialog from './TrashCapDialog';
 import { DbWarningBanner } from './DbWarningBanner';
 import HistoryModal from './HistoryModal';
 import StyledCheckbox from '../ui/StyledCheckbox';
@@ -61,8 +62,9 @@ export default function DbOverviewModal({ onClose, language }: Props) {
   const [pendingDelete, setPendingDelete] = useState<{ id: string; type: unknown; mode: 'values' | 'full' } | null>(null);
   const [deleting, setDeleting] = useState(false);
   const { appSettings } = useAppSettingsContext();
-  const backup = useDbBackup();
+  const backup = useDbBackup({ trashMaxMB: appSettings.trashMaxMB });
   const [capPrompt, setCapPrompt] = useState<{ total: number; cap: number } | null>(null);
+  const [trashCapPrompt, setTrashCapPrompt] = useState<{ estimatedBytes: number; capMB: number } | null>(null);
   // Manual export runs independently of the delete guard, so it carries its own
   // cap decision instead of borrowing pendingDelete's.
   const [exportCap, setExportCap] = useState<{ id: string; type: unknown; total: number; cap: number } | null>(null);
@@ -164,16 +166,17 @@ export default function DbOverviewModal({ onClose, language }: Props) {
   // Runs the backup export first when enabled and only deletes if it succeeded —
   // a dump written after the delete would be worthless, and one that fails
   // silently is worse than none.
-  async function handleDeleteConfirm(acceptCap = false) {
+  async function handleDeleteConfirm(acceptCap = false, acceptTrashCap = false) {
     if (!pendingDelete) return;
     setDeleting(true);
     try {
-      if (appSettings.dbBackupBeforeDelete) {
+      if (appSettings.dbBackupBeforeDelete || appSettings.trashEnabled) {
+        const sinks = { download: appSettings.dbBackupBeforeDelete, trash: appSettings.trashEnabled };
         // A full delete spans every value table, so it needs the all-tables
         // export; a values-only delete goes through sql.0 deleteAll, which acts
         // on the datapoint's current type table.
         const res = pendingDelete.mode === 'full'
-          ? await backup.exportAllTables({ id: pendingDelete.id, trigger: 'delete-all', acceptCap })
+          ? await backup.exportAllTables({ id: pendingDelete.id, trigger: 'delete-all', acceptCap, sinks, acceptTrashCap })
           : await backup.exportNamed({
               id: pendingDelete.id,
               type: pendingDelete.type,
@@ -181,8 +184,14 @@ export default function DbOverviewModal({ onClose, language }: Props) {
               startTs: null,
               endTs: null,
               acceptCap,
+              sinks,
+              acceptTrashCap,
             });
         if (!res.ok) {
+          if ('needsTrashCapDecision' in res) {
+            setTrashCapPrompt({ estimatedBytes: res.estimatedBytes, capMB: res.capMB });
+            return;
+          }
           if ('needsCapDecision' in res) {
             setCapPrompt({ total: res.total, cap: res.cap });
             return;
@@ -212,6 +221,7 @@ export default function DbOverviewModal({ onClose, language }: Props) {
       setCounts((c) => { const next = { ...c }; delete next[pendingDelete.id]; return next; });
       setPendingDelete(null);
       setCapPrompt(null);
+      setTrashCapPrompt(null);
       await queryClient.invalidateQueries({ queryKey: queryKeys.history.dpOverview });
     } catch (err) {
       showToast(err instanceof Error ? err.message : String(err), 'error');
@@ -232,8 +242,9 @@ export default function DbOverviewModal({ onClose, language }: Props) {
           setExportCap({ id, type, total: res.total, cap: res.cap });
           return;
         }
+        const msg = 'error' in res ? res.error : '';
         showToast(
-          isEn ? `Export failed: ${res.error}` : `Export fehlgeschlagen: ${res.error}`,
+          isEn ? `Export failed: ${msg}` : `Export fehlgeschlagen: ${msg}`,
           'error',
         );
         return;
@@ -806,6 +817,15 @@ export default function DbOverviewModal({ onClose, language }: Props) {
               {isEn ? 'Back up newest and delete' : 'Neueste sichern und löschen'}
             </button>
           </div>
+        )}
+        {trashCapPrompt && (
+          <TrashCapDialog
+            estimatedBytes={trashCapPrompt.estimatedBytes}
+            capMB={trashCapPrompt.capMB}
+            language={language}
+            onCancel={() => { setTrashCapPrompt(null); setDeleting(false); }}
+            onProceed={() => { setTrashCapPrompt(null); void handleDeleteConfirm(false, true); }}
+          />
         )}
         {backup.progress && (
           <div className="shrink-0 border-t border-gray-200 dark:border-gray-700 px-5 py-2 flex items-center gap-3 text-xs text-gray-600 dark:text-gray-300">
