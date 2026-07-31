@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { getDefaultAppSettings, normalizeQuickPattern, loadAppSettings } from './UIContext'
+import { getDefaultAppSettings, normalizeQuickPattern, loadAppSettings, clampDrawerWidth, DRAWER_WIDTH_DEFAULT } from './UIContext'
 
 const LS_KEY = 'iobroker-app-settings'
 
@@ -134,5 +134,34 @@ describe('loadAppSettings', () => {
     expect(s.language).toBe('de')
     expect(s.dateFormat).toBe(settings.dateFormat)
     expect(s.pageSize).toBe(settings.pageSize)
+  })
+})
+
+describe('clampDrawerWidth', () => {
+  it('value inside range passes through unchanged', () => {
+    expect(clampDrawerWidth(50)).toBe(50)
+  })
+
+  it('clamps below the minimum', () => {
+    expect(clampDrawerWidth(10)).toBe(25)
+  })
+
+  it('clamps above the maximum', () => {
+    expect(clampDrawerWidth(90)).toBe(70)
+  })
+
+  it('rounds to one decimal place', () => {
+    expect(clampDrawerWidth(42.68965517241379)).toBe(42.7)
+  })
+
+  it.each([
+    ['NaN', NaN],
+    ['Infinity', Infinity],
+    ['-Infinity', -Infinity],
+    ['a string', '50'],
+    ['null', null],
+    ['undefined', undefined],
+  ])('falls back to DRAWER_WIDTH_DEFAULT for %s', (_label, value) => {
+    expect(clampDrawerWidth(value)).toBe(DRAWER_WIDTH_DEFAULT)
   })
 })

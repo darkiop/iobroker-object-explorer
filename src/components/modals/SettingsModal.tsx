@@ -156,6 +156,7 @@ export default function SettingsModal({ namespaceSuggestions = [] }: { namespace
       showUnitInValue: settingsDraft.showUnitInValue ?? false,
       includeIdPrefixes: settingsDraft.includeIdPrefixes ?? [],
       dragDropEnabled: settingsDraft.dragDropEnabled ?? false,
+      drawerWidth: appSettings.drawerWidth,
       dbBackupBeforeDelete: settingsDraft.dbBackupBeforeDelete ?? true,
       trashEnabled: settingsDraft.trashEnabled ?? true,
       trashRetentionDays: settingsDraft.trashRetentionDays ?? 30,
@@ -164,7 +165,7 @@ export default function SettingsModal({ namespaceSuggestions = [] }: { namespace
       defaultAliasFilterOnStartup: settingsDraft.defaultAliasFilterOnStartup ?? true,
     };
     applySettings(next);
-  }, [settingsDraft, applySettings]);
+  }, [settingsDraft, applySettings, appSettings.drawerWidth]);
 
   const handleLanguageChangeDraft = useCallback((language: 'en' | 'de') => {
     handleLanguageChange(language);

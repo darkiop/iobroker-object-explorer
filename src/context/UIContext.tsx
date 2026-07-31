@@ -90,6 +90,9 @@ export interface AppSettings {
    *  alias (only active in dual-pane view). Off by default — avoids click latency
    *  from the native draggable attribute. */
   dragDropEnabled: boolean;
+  /** Width of the object drawer in percent of the panel area. Written on
+   *  mouseup only — persisting on every mousemove would hammer localStorage. */
+  drawerWidth: number;
   /** When on, every destructive database action (delete-all, 3-month purge,
    *  dedupe, orphan delete) downloads a JSON dump of the affected rows first and
    *  aborts the delete if that export fails. On by default. */
@@ -153,6 +156,7 @@ export function getDefaultAppSettings(): AppSettings {
     showUnitInValue: true,
     includeIdPrefixes: [],
     dragDropEnabled: false,
+    drawerWidth: DRAWER_WIDTH_DEFAULT,
     dbBackupBeforeDelete: true,
     trashEnabled: true,
     trashRetentionDays: 30,
@@ -183,6 +187,18 @@ export function parseColWidthMap(raw: unknown): Partial<Record<SortKey, number>>
  *  the trash limits into "keep nothing". */
 function positiveIntOr(raw: unknown, fallback: number): number {
   return typeof raw === 'number' && Number.isFinite(raw) && raw > 0 ? Math.floor(raw) : fallback;
+}
+
+export const DRAWER_WIDTH_MIN = 25;
+export const DRAWER_WIDTH_MAX = 70;
+export const DRAWER_WIDTH_DEFAULT = 40;
+
+export function clampDrawerWidth(raw: unknown): number {
+  if (typeof raw !== 'number' || !Number.isFinite(raw)) return DRAWER_WIDTH_DEFAULT;
+  const clamped = Math.min(DRAWER_WIDTH_MAX, Math.max(DRAWER_WIDTH_MIN, raw));
+  // One decimal keeps drag smooth (~1.4 px steps at 1400 px) without writing
+  // a 15-digit float into localStorage.
+  return Math.round(clamped * 10) / 10;
 }
 
 export function loadAppSettings(): AppSettings {
@@ -255,6 +271,7 @@ export function loadAppSettings(): AppSettings {
         ? parsed.includeIdPrefixes.filter((x): x is string => typeof x === 'string' && x.length > 0)
         : [],
       dragDropEnabled: parsed.dragDropEnabled === true,
+      drawerWidth: clampDrawerWidth(parsed.drawerWidth),
       // Default on: an absent key (settings saved before this feature existed)
       // must mean "backup enabled", so `!== false` rather than `=== true`.
       dbBackupBeforeDelete: parsed.dbBackupBeforeDelete !== false,
@@ -288,6 +305,7 @@ export interface AppSettingsContextValue {
   handleToggleExpertMode: () => void;
   handleToggleToolbarLabels: () => void;
   handleToggleGroupByPath: () => void;
+  handleSetDrawerWidth: (width: number) => void;
   handleScriptRefreshConfirmed: (allObjectKeys: string[]) => Promise<void>;
 }
 
@@ -387,6 +405,14 @@ export function UIContextProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
+  const handleSetDrawerWidth = useCallback((width: number) => {
+    setAppSettings((prev) => {
+      const next = { ...prev, drawerWidth: clampDrawerWidth(width) };
+      localStorage.setItem(LS_APP_SETTINGS, JSON.stringify(next));
+      return next;
+    });
+  }, []);
+
   const handleScriptRefreshConfirmed = useCallback(async (allObjectKeys: string[]) => {
     setConfirmScriptRefresh(false);
     setScriptsFetching(true);
@@ -405,11 +431,11 @@ export function UIContextProvider({ children }: { children: ReactNode }) {
     appSettings, expertMode, scriptUsedIds, scriptLastUpdated, scriptsFetching, confirmScriptRefresh,
     setAppSettings, setExpertMode, setScriptUsedIds, setScriptLastUpdated, setScriptsFetching, setConfirmScriptRefresh,
     persistSettings, handleLanguageChange, handleToggleExpertMode, handleToggleToolbarLabels,
-    handleToggleGroupByPath, handleScriptRefreshConfirmed,
+    handleToggleGroupByPath, handleSetDrawerWidth, handleScriptRefreshConfirmed,
   }), [
     appSettings, expertMode, scriptUsedIds, scriptLastUpdated, scriptsFetching, confirmScriptRefresh,
     persistSettings, handleLanguageChange, handleToggleExpertMode, handleToggleToolbarLabels,
-    handleToggleGroupByPath, handleScriptRefreshConfirmed,
+    handleToggleGroupByPath, handleSetDrawerWidth, handleScriptRefreshConfirmed,
   ]);
 
   // Volatile value — changes on every modal open/close.
