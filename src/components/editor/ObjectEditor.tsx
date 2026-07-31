@@ -154,10 +154,8 @@ export default function ObjectEditor({
     return false;
   }, [tab, draft, obj, aliasSeparateIds, aliasId, aliasReadId, aliasWriteId, aliasRead, aliasWrite, customDraft, smartNameDraft]);
   const isDirtyRef = useRef(isDirty);
-  const onCloseRef = useRef(onClose);
   // useLayoutEffect: runs synchronously after commit, before paint — guaranteed up-to-date
   useLayoutEffect(() => { isDirtyRef.current = isDirty; }, [isDirty]);
-  useLayoutEffect(() => { onCloseRef.current = onClose; }, [onClose]);
   useEffect(() => { onDirtyChange?.(isDirty); }, [isDirty, onDirtyChange]);
 
   function openCloseConfirm() {
