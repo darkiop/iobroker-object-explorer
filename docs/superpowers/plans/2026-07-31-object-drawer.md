@@ -266,13 +266,14 @@ A `git mv` preserves history for a 549-line file; then four targeted edits swap 
 
 **Files:**
 - Move: `src/components/modals/ObjectEditModal.tsx` → `src/components/editor/ObjectEditor.tsx`
-- Test: `src/components/editor/ObjectEditor.test.tsx`
+- Move: `src/components/modals/ObjectEditModal.test.tsx` → `src/components/editor/ObjectEditor.test.tsx` (15 existing tests — this file was missed when the plan was written; it moves and is adapted rather than replaced)
 
-- [ ] **Step 1: Move the file**
+- [ ] **Step 1: Move both files**
 
 ```bash
 mkdir -p src/components/editor
 git mv src/components/modals/ObjectEditModal.tsx src/components/editor/ObjectEditor.tsx
+git mv src/components/modals/ObjectEditModal.test.tsx src/components/editor/ObjectEditor.test.tsx
 ```
 
 - [ ] **Step 2: Fix the relative imports**
@@ -400,69 +401,71 @@ The return currently reads `return createPortal(<>…<Modal onClose={requestClos
 
 Concretely: drop `createPortal(` and its trailing `, document.body)`, replace the opening `<Modal …>` tag with `<div className="flex flex-col h-full min-h-0 min-w-0">` and the closing `</Modal>` with `</div>`. Keep `id="object-edit-title"` on the header span.
 
-- [ ] **Step 9: Write the test**
+- [ ] **Step 9: Adapt the moved test**
 
-Create `src/components/editor/ObjectEditor.test.tsx`:
+`ObjectEditor.test.tsx` is the old `ObjectEditModal.test.tsx` with 15 mock-based tests. It moved in Step 1; now make it match the new component.
+
+Path fixes — the file sits one level deeper in a sibling directory, so `../../hooks/useStates`, `../../context/*`, `../../utils/coloredId` and `../tabs/*` all still resolve, but the four sibling-modal mocks do not:
 
 ```tsx
-import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import ObjectEditor from './ObjectEditor';
-import { ToastProvider } from '../../context/ToastContext';
-import { UIContextProvider } from '../../context/UIContext';
-import type { IoBrokerObject } from '../../types/iobroker';
+vi.mock('../modals/ConfirmDialog', () => ({ default: () => null }))
+vi.mock('../modals/CopyDatapointModal', () => ({ default: () => null }))
+vi.mock('../modals/RenameDatapointModal', () => ({ default: () => null }))
+vi.mock('../modals/MoveDatapointModal', () => ({ default: () => null }))
+```
 
-vi.mock('../../api/iobroker', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../api/iobroker')>()),
-  hasHistory: () => false,
-}));
+Change the import to `import ObjectEditor from './ObjectEditor'`, rename the `renderModal` helper to `renderEditor`, and rename the four `describe` blocks from `ObjectEditModal — …` to `ObjectEditor — …`.
 
-function makeObj(overrides: Partial<IoBrokerObject> = {}): IoBrokerObject {
-  return {
-    _id: 'test.0.dp',
-    type: 'state',
-    common: { name: 'Test DP', type: 'number', role: 'value', read: true, write: true },
-    native: {},
-    ...overrides,
-  } as IoBrokerObject;
-}
+Delete the backdrop test in `describe('ObjectEditModal — close behaviour')`:
 
-function renderEditor(id: string, obj: IoBrokerObject) {
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
-    <QueryClientProvider client={qc}>
-      <UIContextProvider>
-        <ToastProvider>
-          <ObjectEditor id={id} obj={obj} onClose={() => {}} language="en" />
-        </ToastProvider>
-      </UIContextProvider>
-    </QueryClientProvider>,
-  );
-}
+```tsx
+  it('backdrop click calls onClose when no unsaved changes', () => { … })
+```
 
-describe('ObjectEditor', () => {
+It queries `document.querySelector('.fixed.inset-0.z-50')`, which was the modal shell's backdrop. The drawer has none — this behaviour is gone by design, not broken. The `Cancel` button test in the same block stays and must still pass.
+
+Then add three tests for the new behaviour:
+
+```tsx
+describe('ObjectEditor — drawer contract', () => {
   it('renders inline, not into a portal on document.body', () => {
-    const { container } = renderEditor('test.0.dp', makeObj());
-    expect(container.querySelector('#object-edit-title')).not.toBeNull();
-  });
+    const { container } = renderEditor()
+    expect(container.querySelector('#object-edit-title')).not.toBeNull()
+  })
 
-  it('offers the Alias tab only for alias.* ids', () => {
-    renderEditor('test.0.dp', makeObj());
-    expect(screen.queryByRole('button', { name: 'Alias' })).toBeNull();
-  });
+  it('does not close after a successful save', () => {
+    const onClose = vi.fn()
+    renderEditor({ onClose, initialTab: 'json' })
+    fireEvent.click(screen.getByRole('button', { name: /Save/ }))
+    expect(onClose).not.toHaveBeenCalled()
+  })
 
-  it('offers the Alias tab for an alias id', () => {
-    renderEditor('alias.0.dp', makeObj({ _id: 'alias.0.dp' }));
-    expect(screen.getByRole('button', { name: 'Alias' })).toBeInTheDocument();
-  });
-});
+  it('reports its dirty state to the host', () => {
+    const onDirtyChange = vi.fn()
+    renderEditor({ onDirtyChange, initialTab: 'json' })
+    expect(onDirtyChange).toHaveBeenLastCalledWith(false)
+    fireEvent.change(screen.getByTestId('json-textarea'), { target: { value: '{"changed":true}' } })
+    expect(onDirtyChange).toHaveBeenLastCalledWith(true)
+  })
+})
+```
+
+The dirty test depends on the `JsonTab` stub at the top of the file wiring its textarea to the real prop. The existing stub destructures `onChange`, but the real `JsonTab` prop is `onDraftChange` — a latent bug in the old test that never mattered because nothing asserted on it. Fix the stub:
+
+```tsx
+vi.mock('../tabs/JsonTab', () => ({
+  default: ({ draft, onDraftChange }: { draft: string; onDraftChange: (v: string) => void }) => (
+    <div data-testid="json-tab-content">
+      <textarea data-testid="json-textarea" value={draft} onChange={(e) => onDraftChange(e.target.value)} />
+    </div>
+  ),
+}))
 ```
 
 - [ ] **Step 10: Run the test**
 
 Run: `npx vitest run src/components/editor/ObjectEditor.test.tsx`
-Expected: PASS, 3 tests. The first one is the point: with the old `createPortal` the title landed on `document.body`, not in `container`.
+Expected: PASS, 17 tests (15 moved, minus the deleted backdrop test, plus 3 new). The inline-render test is the point: with the old `createPortal` the title landed on `document.body`, not in `container`.
 
 - [ ] **Step 11: Commit**
 
