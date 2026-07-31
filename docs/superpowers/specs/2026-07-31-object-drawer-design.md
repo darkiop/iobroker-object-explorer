@@ -22,6 +22,7 @@ Das ist Idee **E** aus [docs/ideas.md](../../ideas.md), die als einzige des dort
 | Platztausch technisch | Über CSS `order` + `display:none`, **kein** Verschieben im DOM — sonst gehen Spaltenbreiten, Scrollposition und `focusedId` beim Remount verloren |
 | Verhalten bei ↑/↓ | Der Drawer folgt der Auswahl sofort, ohne zusätzlichen Tastendruck |
 | Speichern | Gemischt, so wie heute schon: Details-Felder schreiben beim Verlassen des Feldes, JSON / Alias / Custom / SmartName behalten ihren Save-Button |
+| Nach dem Speichern | Der Drawer bleibt offen, ein Toast bestätigt. Die vier Save-Handler rufen heute `onSuccess: onClose` — im Drawer würde Speichern den Editor zuklappen und damit genau das Ziel verfehlen |
 | Umsetzungsweg | Inhalt aus `ObjectEditModal.tsx` in ein neues `ObjectEditor.tsx` herauslösen; nur die Hülle wird getauscht |
 | Zustandsort | `SelectionContext` — eine einzige app-weite Drawer-Instanz statt der heutigen zwei Modal-Render-Stellen |
 | Escape | Listener am Drawer-Container, nicht an `document` |
@@ -81,7 +82,7 @@ Dual-Pane mit offenem Drawer: `[Tree] [aktive Liste] [Divider] [Drawer]`, die in
 - Der bestehende Divider zwischen den Panes wird bei offenem Drawer nicht gerendert; stattdessen sitzt der Drawer-Divider an derselben Stelle und steuert `drawerWidth` statt `p1Width`.
 - `drawerWidth` schreibt erst auf `mouseup` nach `AppSettings`, nicht bei jedem `mousemove`. Doppelklick auf den Divider setzt auf 40 zurück.
 - Der Refit-Effekt ([App.tsx:243](../../../src/App.tsx#L243)) bekommt `drawerOpen` und `drawerWidth` in die Dependencies, sonst behält die Liste beim Öffnen ihre alten Spaltenbreiten.
-- Unter 768 px Viewport-Breite — dieselbe Schwelle wie `isMobile` in [Layout.tsx:58](../../../src/components/Layout.tsx#L58) — belegt der Drawer die volle Inhaltsbreite und die Liste ist ausgeblendet. Nebeneinander ist auf dem Telefon beides unlesbar.
+- Unter 768 px Viewport-Breite — dieselbe Schwelle wie `isMobile` in [Layout.tsx:58](../../../src/components/Layout.tsx#L58) — belegt der Drawer die volle Inhaltsbreite und die Liste ist ausgeblendet. Nebeneinander ist auf dem Telefon beides unlesbar. Umgesetzt über Tailwinds `max-md:`-Variante in `panelSlotClasses()` und am Drawer selbst, ohne zweiten JS-Breakpoint-Listener.
 - `HistoryModal` bleibt ein Vollbild-Modal; `onOpenHistory` aus dem Drawer öffnet es wie bisher.
 
 ## Escape, Dirty-Zustand, Randfälle
@@ -106,7 +107,7 @@ Vitest + `@testing-library/react`, Dateien neben dem Code:
 
 - `ObjectEditor.test.tsx` — rendert ohne Portal und ohne Backdrop; die Tab-Leiste zeigt `alias` nur bei `alias.*`-IDs und `history` nur bei `hasHistory`
 - `ObjectDrawer.test.tsx` — folgt einem Wechsel von `selectedId`; blockt den Wechsel bei Dirty und stellt nach Abbruch die vorige ID wieder her; Escape im Drawer schließt, Escape außerhalb nicht
-- Ergänzung in den bestehenden `StateList`-Tests — ↑/↓ ruft `onSelect` nur bei offenem Drawer
+- `StateListUtils.test.ts` — die Pfeiltasten-Regel als reine Funktion `nextArrowSelection()`: sie meldet `select: true` nur bei offenem Drawer. Ein Rendertest gegen `StateList` mit seinen rund dreißig Props wäre für eine einzeilige Bedingung unverhältnismäßig; das Zusammenspiel deckt die manuelle Checkliste ab
 - `panelSlots.test.ts` — die Tauschregel als reine Funktion: bei offenem Drawer und `activePanelIdx === 1` bekommt Pane 2 `order-1` und Pane 1 `hidden`, bei `activePanelIdx === 0` umgekehrt, ohne Drawer keine der beiden Klassen. Damit braucht es keinen Rendertest gegen die 1151 Zeilen von `App.tsx`
 
 ## Nicht in diesem Umfang
