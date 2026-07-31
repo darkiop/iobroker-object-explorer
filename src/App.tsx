@@ -10,7 +10,7 @@ import Layout from './components/Layout';
 import SearchBar, { type SearchBarHandle } from './components/SearchBar';
 import StateTree from './components/StateTree';
 import StateList from './components/statelist/StateList';
-const ObjectEditModal = lazy(() => import('./components/modals/ObjectEditModal'));
+const ObjectDrawer = lazy(() => import('./components/editor/ObjectDrawer'));
 const HistoryModal = lazy(() => import('./components/modals/HistoryModal'));
 const NewDatapointModal = lazy(() => import('./components/modals/NewDatapointModal'));
 const HelpModal = lazy(() => import('./components/modals/HelpModal'));
@@ -33,6 +33,7 @@ import { hasHistory, hasSmartName, hasCustomEnabled, setIncludeNamespaces } from
 import { useQueryClient } from '@tanstack/react-query';
 import type { StateListHandle } from './components/statelist/StateList';
 import { filterObjectIds, NO_ROOM_SENTINEL } from './utils/filterObjectIds';
+import { panelSlotClasses } from './utils/panelSlots';
 import type { IoBrokerObject, IoBrokerState } from './types/iobroker';
 import { Database, Mic2, ChevronDown, ChevronRight, Home, Zap, RefreshCw, Layers, X, Check, Bookmark, AlertTriangle, Tag, Wrench } from 'lucide-react';
 import { getTypeColor } from './utils/typeColor';
@@ -153,7 +154,7 @@ function AppContent() {
 
   // ── Selection Context ────────────────────────────────────────────────────
   const {
-    selectedId, setSelectedId, editInitialTab, setEditInitialTab,
+    setSelectedId, drawerOpen,
     historyModalId, setHistoryModalId, newDatapointInitialId, setNewDatapointInitialId,
     enumManagerOpen, setEnumManagerOpen, aliasReplaceInitialStr, setAliasReplaceInitialStr,
     autoAliasDeviceId, setAutoAliasDeviceId,
@@ -241,12 +242,12 @@ function AppContent() {
 
   // Refit both panel columns whenever panel width changes (drag, double-click, any future trigger)
   useEffect(() => {
-    if (!appSettings.panel2Open) return;
+    if (!appSettings.panel2Open && !drawerOpen) return;
     requestAnimationFrame(() => {
       stateListRef.current?.fitToContainer();
       p2StateListRef.current?.fitToContainer();
     });
-  }, [p1Width, appSettings.panel2Open]);
+  }, [p1Width, appSettings.panel2Open, drawerOpen, appSettings.drawerWidth]);
 
   // ── Connectivity ─────────────────────────────────────────────────────────
   const lpConnectedRef = useRef(false);
@@ -522,9 +523,9 @@ function AppContent() {
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
       if (e.key === 'Escape') {
-        // A dialog owns Escape while it is open — clearing the selection here
-        // would unmount ObjectEditModal straight through its unsaved-changes
-        // confirm. The Modal shell closes the topmost dialog itself.
+        // A dialog owns Escape while it is open — the Modal shell closes the
+        // topmost dialog itself. The drawer owns its own scoped Escape handler
+        // (ObjectDrawer.tsx) and is not a dialog, so it is unaffected here.
         if (hasOpenModal()) return;
         setSelectedId(null);
         return;
@@ -542,6 +543,12 @@ function AppContent() {
   }, [appSettings.panel2Open, setSelectedId, setActivePanelIdx]);
 
   // ── Render ───────────────────────────────────────────────────────────────
+  const slots = panelSlotClasses({
+    drawerOpen,
+    panel2Open: appSettings.panel2Open,
+    activePanelIdx,
+  });
+
   return (
     <>
     <Layout
@@ -823,19 +830,6 @@ function AppContent() {
         )}
 
         <ErrorBoundary FallbackComponent={ModalErrorFallback} onError={(e) => console.error('Modal error:', e)}>
-        {selectedId && allObjects[selectedId] && (
-          <Suspense fallback={null}>
-            <ObjectEditModal
-              id={selectedId}
-              obj={allObjects[selectedId]}
-              language={appSettings.language}
-              dateFormat={appSettings.dateFormat}
-              onClose={() => { setSelectedId(null); setEditInitialTab(undefined); }}
-              onOpenHistory={hasHistory(allObjects[selectedId]) ? () => setHistoryModalId(selectedId) : undefined}
-              initialTab={editInitialTab}
-            />
-          </Suspense>
-        )}
         {historyModalId && (
           <Suspense fallback={null}>
             <HistoryModal
@@ -935,8 +929,12 @@ function AppContent() {
         <div ref={panelContainerRef} className="flex-1 min-h-0 flex flex-row overflow-hidden">
           {/* ── Panel 1 ── */}
           <div
-            className={`flex flex-col min-w-0 overflow-hidden ${activePanelIdx === 0 && appSettings.panel2Open ? 'border-t-2 border-blue-500' : 'border-t-2 border-transparent'}`}
-            style={appSettings.panel2Open ? { flex: 'none', width: `${p1Width}%` } : { flex: '1' }}
+            className={`flex flex-col min-w-0 overflow-hidden ${activePanelIdx === 0 && appSettings.panel2Open ? 'border-t-2 border-blue-500' : 'border-t-2 border-transparent'} ${slots.panel1}`}
+            style={drawerOpen
+              ? { flex: '1' }
+              : appSettings.panel2Open
+                ? { flex: 'none', width: `${p1Width}%` }
+                : { flex: '1' }}
             onClick={() => setActivePanelIdx(0)}
           >
             <StateList
@@ -976,7 +974,7 @@ function AppContent() {
           </div>
 
           {/* ── Divider ── */}
-          {appSettings.panel2Open && (
+          {appSettings.panel2Open && !drawerOpen && (
             <div
               className="w-1 shrink-0 bg-gray-200 dark:bg-gray-700 hover:bg-blue-400 dark:hover:bg-blue-600 active:bg-blue-500 cursor-col-resize transition-colors select-none"
               onMouseDown={handleDividerMouseDown}
@@ -988,7 +986,7 @@ function AppContent() {
           {appSettings.panel2Open && (
             <PanelContextProvider value={panel2PanelCtx}>
               <div
-                className={`flex flex-col flex-1 min-w-0 overflow-hidden ${activePanelIdx === 1 ? 'border-t-2 border-blue-500' : 'border-t-2 border-transparent'}`}
+                className={`flex flex-col flex-1 min-w-0 overflow-hidden ${activePanelIdx === 1 ? 'border-t-2 border-blue-500' : 'border-t-2 border-transparent'} ${slots.panel2}`}
                 onClick={() => setActivePanelIdx(1)}
               >
                 <StateList
@@ -1031,6 +1029,16 @@ function AppContent() {
               </div>
             </PanelContextProvider>
           )}
+
+          <Suspense fallback={null}>
+            <ObjectDrawer
+              objects={allObjects}
+              language={appSettings.language}
+              dateFormat={appSettings.dateFormat}
+              onOpenHistory={(id) => setHistoryModalId(id)}
+              containerRef={panelContainerRef}
+            />
+          </Suspense>
         </div>
       </div>
     </Layout>
