@@ -1,13 +1,12 @@
 import { useState, useRef, useEffect, useLayoutEffect, useMemo, lazy, Suspense } from 'react';
-import { createPortal } from 'react-dom';
 import { X, Save, Wrench, Trash2, Copy, PenLine, FolderInput, Lock } from 'lucide-react';
 import { usePutObject, useExtendObject, useStateDetail, useSetState, useAllRoles, useAllUnits, useDeleteObject, useAllObjects, useRoomEnums, useFunctionEnums, useUpdateRoomMembership, useUpdateFunctionMembership, useCustomSupportedInstances, useObjectFresh, useScriptUsages } from '../../hooks/useStates';
 import { hasHistory } from '../../api/iobroker';
-import ConfirmDialog from './ConfirmDialog';
-import DeleteConfirmDialog from './DeleteConfirmDialog';
-import CopyDatapointModal from './CopyDatapointModal';
-import RenameDatapointModal from './RenameDatapointModal';
-import MoveDatapointModal from './MoveDatapointModal';
+import ConfirmDialog from '../modals/ConfirmDialog';
+import DeleteConfirmDialog from '../modals/DeleteConfirmDialog';
+import CopyDatapointModal from '../modals/CopyDatapointModal';
+import RenameDatapointModal from '../modals/RenameDatapointModal';
+import MoveDatapointModal from '../modals/MoveDatapointModal';
 import type { IoBrokerObject, IoBrokerObjectCommon } from '../../types/iobroker';
 import { useToast } from '../../context/ToastContext';
 import { useAppSettingsContext } from '../../context/UIContext';
@@ -19,7 +18,6 @@ import AliasTab from '../tabs/AliasTab';
 import CustomTab from '../tabs/CustomTab';
 import ScriptsTab from '../tabs/ScriptsTab';
 import SmartNameTab, { initSmartNameDraft, smartNameDraftToValue, type SmartNameDraft } from '../tabs/SmartNameTab';
-import Modal from '../ui/Modal';
 
 interface Props {
   id: string;
@@ -29,11 +27,20 @@ interface Props {
   language?: 'en' | 'de';
   dateFormat?: 'de' | 'us' | 'iso';
   initialTab?: 'details' | 'history' | 'json' | 'alias' | 'custom' | 'scripts' | 'smartname';
+  /** Called after a rename or move so the host can follow the object to its
+   *  new id instead of closing. */
+  onRelocated?: (newId: string) => void;
+  /** Mirrors the unsaved state of the four draft tabs to the host, which needs
+   *  it to gate a selection change. */
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
 type Tab = 'details' | 'history' | 'json' | 'alias' | 'custom' | 'scripts' | 'smartname';
 
-export default function ObjectEditModal({ id, obj, onClose, onOpenHistory, language = 'en', dateFormat = 'de', initialTab }: Props) {
+export default function ObjectEditor({
+  id, obj, onClose, onOpenHistory, language = 'en', dateFormat = 'de', initialTab,
+  onRelocated, onDirtyChange,
+}: Props) {
   const isEn = language === 'en';
   const showToast = useToast();
   const { appSettings } = useAppSettingsContext();
@@ -151,6 +158,7 @@ export default function ObjectEditModal({ id, obj, onClose, onOpenHistory, langu
   // useLayoutEffect: runs synchronously after commit, before paint — guaranteed up-to-date
   useLayoutEffect(() => { isDirtyRef.current = isDirty; }, [isDirty]);
   useLayoutEffect(() => { onCloseRef.current = onClose; }, [onClose]);
+  useEffect(() => { onDirtyChange?.(isDirty); }, [isDirty, onDirtyChange]);
 
   function openCloseConfirm() {
     showCloseConfirmRef.current = true;
@@ -163,17 +171,6 @@ export default function ObjectEditModal({ id, obj, onClose, onOpenHistory, langu
     showCloseConfirmRef.current = false;
     setShowCloseConfirm(false);
   }
-
-  useEffect(() => {
-    function onKeyDown(e: KeyboardEvent) {
-      if (e.key !== 'Escape') return;
-      if (showCloseConfirmRef.current) return;
-      if (isDirtyRef.current) { showCloseConfirmRef.current = true; setShowCloseConfirm(true); return; }
-      onCloseRef.current();
-    }
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, []);
 
   function handleExtend(common: Record<string, unknown>) {
     extend.mutate({ id, common });
@@ -193,14 +190,14 @@ export default function ObjectEditModal({ id, obj, onClose, onOpenHistory, langu
     }
     setJsonError(null);
     putObject.mutate({ id, obj: parsed }, {
-      onSuccess: onClose,
+      onSuccess: () => showToast(isEn ? 'Saved' : 'Gespeichert'),
       onError: (err) => setJsonError((isEn ? 'Save failed: ' : 'Speichern fehlgeschlagen: ') + String(err)),
     });
   }
 
   function handleSaveCustom() {
     putObject.mutate({ id, obj: { ...obj, common: { ...obj.common, custom: customDraft } } }, {
-      onSuccess: onClose,
+      onSuccess: () => showToast(isEn ? 'Saved' : 'Gespeichert'),
       onError: (err) => showToast((isEn ? 'Save failed: ' : 'Speichern fehlgeschlagen: ') + String(err)),
     });
   }
@@ -231,7 +228,7 @@ export default function ObjectEditModal({ id, obj, onClose, onOpenHistory, langu
       }
     }
     putObject.mutate({ id, obj: { ...obj, common: newCommon } }, {
-      onSuccess: onClose,
+      onSuccess: () => showToast(isEn ? 'Saved' : 'Gespeichert'),
       onError: (err) => showToast((isEn ? 'Save failed: ' : 'Speichern fehlgeschlagen: ') + String(err)),
     });
   }
@@ -245,7 +242,7 @@ export default function ObjectEditModal({ id, obj, onClose, onOpenHistory, langu
       (newCommon as unknown as Record<string, unknown>)['smartName'] = val;
     }
     putObject.mutate({ id, obj: { ...obj, common: newCommon } }, {
-      onSuccess: onClose,
+      onSuccess: () => showToast(isEn ? 'Saved' : 'Gespeichert'),
       onError: (err) => showToast((isEn ? 'Save failed: ' : 'Speichern fehlgeschlagen: ') + String(err)),
     });
   }
@@ -255,7 +252,6 @@ export default function ObjectEditModal({ id, obj, onClose, onOpenHistory, langu
     if (tab === 'alias') { handleSaveAlias(); return; }
     if (tab === 'custom') { handleSaveCustom(); return; }
     if (tab === 'smartname') { handleSaveSmartName(); return; }
-    onClose();
   }
 
   function handleSetRoom(nextRoomEnumId: string | null) {
@@ -278,7 +274,7 @@ export default function ObjectEditModal({ id, obj, onClose, onOpenHistory, langu
     );
   }
 
-  return createPortal(
+  return (
     <>
       {showCopy && (
         <CopyDatapointModal
@@ -297,7 +293,7 @@ export default function ObjectEditModal({ id, obj, onClose, onOpenHistory, langu
           existingIds={existingIds}
           language={language}
           onClose={() => setShowRename(false)}
-          onRenamed={() => { setShowRename(false); onClose(); }}
+          onRenamed={(newId: string) => { setShowRename(false); onRelocated?.(newId); }}
         />
       )}
       {showMove && (
@@ -308,7 +304,7 @@ export default function ObjectEditModal({ id, obj, onClose, onOpenHistory, langu
           existingIds={existingIds}
           language={language}
           onClose={() => setShowMove(false)}
-          onMoved={() => { setShowMove(false); onClose(); }}
+          onMoved={(newId: string) => { setShowMove(false); onRelocated?.(newId); }}
         />
       )}
       {confirmDelete && (
@@ -330,12 +326,7 @@ export default function ObjectEditModal({ id, obj, onClose, onOpenHistory, langu
           language={language}
         />
       )}
-      <Modal
-        onClose={requestClose}
-        panelClassName="w-full max-w-4xl flex flex-col h-[90vh]"
-        closeOnEscape={false}
-        titleId="object-edit-title"
-      >
+      <div className="flex flex-col h-full min-h-0 min-w-0">
           {/* Header */}
           <div className="flex items-center justify-between px-5 py-3 border-b border-gray-200 dark:border-gray-700 shrink-0">
             <span id="object-edit-title" className="font-semibold text-sm text-gray-700 dark:text-gray-200 truncate pr-4 flex items-center gap-1.5">
@@ -542,8 +533,7 @@ export default function ObjectEditModal({ id, obj, onClose, onOpenHistory, langu
               </button>
             </div>
           </div>
-      </Modal>
-    </>,
-    document.body
+      </div>
+    </>
   );
 }
