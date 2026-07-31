@@ -98,7 +98,7 @@ flowchart TD
     SL --> SV["useStateValues(pageIds)<br/>batched, 30s poll"]
     SV --> API2["api: /state/id1,id2,...<br/>bulk-by-id, URL-chunked"]
 
-    SL -->|"row click / right-click"| OEM["ObjectEditModal"]
+    SL -->|"row click / right-click"| OEM["ObjectDrawer → ObjectEditor"]
     SL -->|"history icon"| HM["HistoryModal → HistoryChart"]
     HM --> HIST["api: sendTo sql.0 getHistory"]
 
@@ -160,7 +160,8 @@ flowchart TD
     CELLS --> CM["ContextMenu (portal)"]
 
     SLIST --> SLM["StateListModals (useStateListModals)"]
-    SLM --> OEM["ObjectEditModal"]
+    LAYOUT --> OED["ObjectDrawer<br/>(right slot, SelectionContext)"]
+    OED --> OEM["ObjectEditor"]
     OEM --> TABS["Tabs: Details / JSON / Alias /<br/>Custom / Scripts / History / SmartName"]
 
     SLM --> M1["History / Value / New / Import"]

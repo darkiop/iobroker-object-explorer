@@ -30,7 +30,7 @@
 | `modals/HelpModal.tsx` | 707 |
 | `StateTree.tsx` | 660 |
 | `statelist/StateRow.tsx` | 576 |
-| `modals/ObjectEditModal.tsx` | 546 (Tabs extrahiert nach `tabs/`) |
+| `editor/ObjectEditor.tsx` | 537 (Tabs extrahiert nach `tabs/`; aus `modals/ObjectEditModal.tsx` hervorgegangen) |
 | `modals/OptimizeModal.tsx` | 542 |
 | `context/FilterContext.tsx` | 525 |
 | `Layout.tsx` | 514 |

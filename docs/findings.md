@@ -168,8 +168,8 @@ Die realen Risiken liegen woanders:
 | FE-094 | Feature | medium | M | Custom-Settings-Tab nur für sql.0 — history.0 / influxdb.0 ergänzen oder generischen Key/Value-Editor für unbekannte Adapter |
 | FE-101 | UX | medium | S | Kein „Alle Filter löschen"-Button — Pattern, Room, Function, Quick-Filter, Column-Filter einzeln zu löschen ist aufwändig |
 | FE-105 | UX | medium | S | Seitengröße nur in Settings änderbar — „pro Seite"-Dropdown direkt neben Pagination ergänzen |
-| FE-108 | UX | medium | S | ObjectEditModal zeigt kein Ungespeichert-Indikator beim Tab-Wechsel — Punkt/Asterisk auf Tab-Label bei uncommitted Edits |
-| FE-114 | Feature | medium | S | Role-Feld in ObjectEditModal nur für States editierbar — für folder/device/channel ergänzen |
+| FE-108 | UX | medium | S | `ObjectEditor` zeigt kein Ungespeichert-Indikator beim Tab-Wechsel — Punkt/Asterisk auf Tab-Label bei uncommitted Edits. Seit dem Drawer-Umbau spürbarer: der Dirty-Zustand blockt jetzt auch das Durchblättern per ↑/↓ |
+| FE-114 | Feature | medium | S | Role-Feld in `ObjectEditor` nur für States editierbar — für folder/device/channel ergänzen. Relevanter geworden, seit der Baum virtuelle Ordner über den Drawer anlegt |
 | FE-126 | Bug | medium | S | Korrektheit von Objects/States-Counts prüfen: StateTree-Badge, Gesamt-Anzeige und TreeStatsModal konsistent? |
 | FE-025 | Code Quality | low | S | Enum-Name-Parsing in shared `parseEnumName()` utility extrahieren |
 | FE-026 | UX | low | M | Skeleton-Screens / Loading-States in StateList während Datenpunkt-Values geladen werden |
