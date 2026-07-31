@@ -5,7 +5,6 @@ import { X, History, Trash2, Plus, Link2, FileEdit, Download, ChevronDown, Chevr
 import NewDatapointModal from './NewDatapointModal';
 import ImportDatapointsModal from './ImportDatapointsModal';
 import OptimizeModal from './OptimizeModal';
-const ObjectEditModal = lazy(() => import('./ObjectEditModal'));
 import CreateAliasModal from './CreateAliasModal';
 import CopyDatapointModal from './CopyDatapointModal';
 import RenameDatapointModal from './RenameDatapointModal';
@@ -69,8 +68,6 @@ export interface StateListModalsProps {
   copySourceId: string | null;
   renameId: string | null;
   moveId: string | null;
-  editObjId: string | null;
-  editObjInitialTab: 'details' | 'json' | 'alias' | 'custom';
   ctxMenu: { x: number; y: number; id: string } | null;
   sepCtxMenu: { x: number; y: number; prefix: string } | null;
   showStats: boolean;
@@ -98,8 +95,6 @@ export interface StateListModalsProps {
   onRenamed: (newId: string) => void;
   onCloseMove: () => void;
   onMoved: (newId: string) => void;
-  onCloseEditObj: () => void;
-  onOpenHistoryFromEdit: () => void;
   onCloseStats: () => void;
   onCloseCtxMenu: () => void;
   onCloseSepCtxMenu: () => void;
@@ -146,7 +141,7 @@ export default function StateListModals({
   optimizeOpen, optimizePath, historyModalId, historyInitialExtra,
   deletingId, deletingGroupPrefix, valueEditId, confirmResetLs,
   multiDeleteOpen, aliasSourceId, copySourceId, renameId, moveId,
-  editObjId, editObjInitialTab, ctxMenu, sepCtxMenu, showStats,
+  ctxMenu, sepCtxMenu, showStats,
   onCloseNewDatapoint, onNewAliasCreated, onCloseNewAlias,
   onCloseImport, onCloseOptimize, onOpenEditFromOptimize,
   onCloseHistory, onCloseValueEdit,
@@ -155,7 +150,6 @@ export default function StateListModals({
   onCloseMultiDelete, onDeleteOne, onDeleteAll,
   onCloseAliasSource, onAliasSourceCreated,
   onCloseCopySource, onCloseRename, onRenamed, onCloseMove, onMoved,
-  onCloseEditObj, onOpenHistoryFromEdit,
   onCloseStats, onCloseCtxMenu, onCloseSepCtxMenu,
   onCtxSetFilter, onCtxOptimize, onCtxEditRoom, onCtxEditFunction,
   onCtxEditObject, onCtxCopySource, onCtxRename, onCtxMove,
@@ -319,19 +313,6 @@ export default function StateListModals({
           onMoved={(newId) => { onCloseMove(); onMoved(newId); }}
         />
       )}
-      {editObjId && objects[editObjId] && (
-        <Suspense fallback={null}>
-          <ObjectEditModal
-            id={editObjId}
-            obj={objects[editObjId]}
-            language={language}
-            initialTab={editObjInitialTab}
-            onClose={onCloseEditObj}
-            onOpenHistory={hasHistory(objects[editObjId]) ? onOpenHistoryFromEdit : undefined}
-          />
-        </Suspense>
-      )}
-
       {ctxMenu && (() => {
         const { x, y, id: ctxId } = ctxMenu;
         const ctxState = states[ctxId];

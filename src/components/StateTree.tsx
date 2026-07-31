@@ -1,7 +1,6 @@
-import { useState, useMemo, useEffect, useCallback, useRef, memo, lazy, Suspense } from 'react';
+import { useState, useMemo, useEffect, useCallback, useRef, memo } from 'react';
 import { ChevronRight, ChevronDown, ChevronsUpDown, ChevronsDownUp, Folder, FolderOpen, FileText, Database, Copy, Check, Mic2, Search, Cpu, Layers, HardDrive, Pencil, LayoutList, LayoutGrid, Plus, FileCode2, Link2, UserRound, ShieldAlert, Download, Trash2, Filter } from 'lucide-react';
 import type { TreeNode, IoBrokerObject } from '../types/iobroker';
-const ObjectEditModal = lazy(() => import('./modals/ObjectEditModal'));
 import ContextMenu from './ui/ContextMenu';
 import type { ContextMenuEntry } from './ui/ContextMenu';
 import DeleteConfirmDialog from './modals/DeleteConfirmDialog';
@@ -78,9 +77,9 @@ const TreeNodeComponent = memo(function TreeNodeComponent({
   onDropAlias?: (sourceId: string, targetPath: string) => void;
 }) {
   const isEn = language === 'en';
+  const { setSelectedId, setDrawerOpen } = useSelectionContext();
   const [expanded, setExpanded] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [editOpen, setEditOpen] = useState(false);
   const [ctxMenu, setCtxMenu] = useState<{ x: number; y: number } | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const deleteSubtree = useDeleteSubtree();
@@ -216,16 +215,6 @@ const TreeNodeComponent = memo(function TreeNodeComponent({
 
   return (
     <div>
-      {editOpen && (
-        <Suspense fallback={null}>
-          <ObjectEditModal
-            id={node.fullPath}
-            obj={allObjects[node.fullPath] ?? { _id: node.fullPath, type: 'folder', common: { name: node.name }, native: {} } as IoBrokerObject}
-            language={language}
-            onClose={() => setEditOpen(false)}
-          />
-        </Suspense>
-      )}
       {confirmDelete && (
         <DeleteConfirmDialog
           title={isEn ? `Delete ${deleteCount} object${deleteCount !== 1 ? 's' : ''}` : `${deleteCount} Objekt${deleteCount !== 1 ? 'e' : ''} löschen`}
@@ -260,7 +249,7 @@ const TreeNodeComponent = memo(function TreeNodeComponent({
           items.push({ icon: <Copy size={13} />, label: isEn ? 'Copy ID' : 'ID kopieren', onClick: () => copyText(node.fullPath) });
           items.push({ icon: <Copy size={13} />, label: isEn ? 'Copy pattern' : 'Muster kopieren', onClick: () => copyText(`${node.fullPath}.*`) });
           items.push({ separator: true } as const);
-          items.push({ icon: <Pencil size={13} />, label: isEn ? 'Edit object' : 'Objekt bearbeiten', onClick: () => setEditOpen(true) });
+          items.push({ icon: <Pencil size={13} />, label: isEn ? 'Edit object' : 'Objekt bearbeiten', onClick: () => { setSelectedId(node.fullPath); setDrawerOpen(true); } });
           // Auto-create aliases for any non-leaf node that has child states
           if (onAutoCreateAlias && (node.count ?? 0) > 0 && !node.fullPath.startsWith('alias.')) {
             items.push({ separator: true } as const);
@@ -358,7 +347,7 @@ const TreeNodeComponent = memo(function TreeNodeComponent({
         )}
         {isFolder && (
           <button
-            onClick={(e) => { e.stopPropagation(); setEditOpen(true); }}
+            onClick={(e) => { e.stopPropagation(); setSelectedId(node.fullPath); setDrawerOpen(true); }}
             className="shrink-0 opacity-0 group-hover/row:opacity-100 text-gray-400 hover:text-yellow-500 dark:text-gray-500 dark:hover:text-yellow-400 transition-opacity"
             title={isEn ? 'Edit object' : 'Objekt bearbeiten'}
           >
