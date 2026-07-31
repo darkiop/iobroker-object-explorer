@@ -60,7 +60,7 @@
 
 ## Row Actions & Context Menu
 
-- Clicking a row opens the ObjectEditModal
+- Clicking a row opens the object editor as a resizable drawer on the right — the table stays visible
 - Double-clicking a value opens the ValueEditModal (focused value editor)
 - Right-click context menu: copy ID / name / value, show history, set as filter, edit room/function, edit object, copy datapoint, rename, move, create alias, replace alias target, delete datapoint
 - Inline editing of name, role, unit and value directly in the table
@@ -78,10 +78,15 @@
 - JSON syntax highlighting for JSON values
 - HTML preview for HTML content
 
-## Edit Object (ObjectEditModal)
+## Object Editor (ObjectEditor)
 
-- Opens via row click or right-click → "Edit object"
-- **Details** tab: metadata (name, type, role, unit, min/max, read/write), live value with ack/quality/timestamp, value controls (switch, button, number, text, boolean)
+- Opens via row click, right-click → "Edit object", the tree's folder pencil / context menu, or the palette command "Toggle object editor"
+- Renders as a **resizable drawer on the right** instead of a full-screen dialog — the table stays visible next to it
+- Divider drags the width (25–70%), double-click resets to 40%; the width is remembered
+- With the drawer open, ↑/↓ in the table moves the selection and the drawer follows immediately; with it closed, ↑/↓ only moves the focus ring
+- Escape closes the drawer (confirms first if there are unsaved changes); Escape in the table still just clears the focus ring
+- In dual-pane mode the drawer takes the right slot — the panel it was opened from moves left, the other hides until it closes; below 768 px viewport width it takes the full content width and the list hides
+- **Details** tab: metadata (name, type, role, unit, min/max, read/write), live value with ack/quality/timestamp, value controls (switch, button, number, text, boolean); fields save individually as you leave them
 - Expert mode: free-form input field with automatic type conversion
 - Number inputs validated against `common.min`/`common.max`, in both the number control and the expert control
 - **History** tab: own tab with the chart, shown only when history is configured (sql.0)
@@ -90,7 +95,8 @@
 - **Custom** tab: adapter-specific settings (`common.custom`)
 - **SmartName** tab: smart-home name configuration
 - **Scripts** tab: javascript.0 scripts that reference the current datapoint
-- Delete datapoint directly from the modal
+- Saving on JSON / Alias / Custom / SmartName shows a "Saved" toast and keeps the drawer open; renaming or moving from the drawer follows the object to its new id instead of closing it
+- Delete datapoint directly from the drawer, which then closes
 
 ## Creating & Managing Datapoints
 
@@ -186,11 +192,11 @@
 
 ### Papierkorb
 
-Gelöschte Objekte (Kontextmenü, Multi-Delete, ObjectEditModal, Subtree-Delete, Enum-Manager) und gelöschte History-Zeilen (Delete-all, 3-Monats-Purge, Dedupe, Orphan-Delete, Einzelzeile im DpValuesModal) landen in einem Papierkorb im Browser (IndexedDB). Das `TrashModal` — Overflow-Menü „Weitere Werkzeuge" oder Ctrl+K → *Papierkorb* — listet die Einträge und stellt sie per Zeile wieder her.
+Gelöschte Objekte (Kontextmenü, Multi-Delete, Objekt-Editor, Subtree-Delete, Enum-Manager) und gelöschte History-Zeilen (Delete-all, 3-Monats-Purge, Dedupe, Orphan-Delete, Einzelzeile im DpValuesModal) landen in einem Papierkorb im Browser (IndexedDB). Das `TrashModal` — Overflow-Menü „Weitere Werkzeuge" oder Ctrl+K → *Papierkorb* — listet die Einträge und stellt sie per Zeile wieder her.
 
 Einstellungen: `trashEnabled` (Standard an), `trashRetentionDays` (30), `trashMaxMB` (200). Der Datei-Download vor DB-Löschungen (`dbBackupBeforeDelete`) bleibt davon unabhängig. Jede aktivierte Senke muss erfolgreich schreiben, sonst wird nicht gelöscht.
 
-Die Löschdialoge (Zeile, Gruppe, Multi-Delete, Baum-Subtree, ObjectEditModal, TreeStatsModal) sagen jetzt, was tatsächlich passiert („wandert in den Papierkorb" statt „unwiderruflich") und bieten eine Checkbox **Unwiderruflich löschen (ohne Papierkorb)** — Standard aus, also immer Papierkorb. Bei `trashEnabled: false` verschwindet die Checkbox und der Text nennt die Löschung wieder unwiderruflich.
+Die Löschdialoge (Zeile, Gruppe, Multi-Delete, Baum-Subtree, Objekt-Editor, TreeStatsModal) sagen jetzt, was tatsächlich passiert („wandert in den Papierkorb" statt „unwiderruflich") und bieten eine Checkbox **Unwiderruflich löschen (ohne Papierkorb)** — Standard aus, also immer Papierkorb. Bei `trashEnabled: false` verschwindet die Checkbox und der Text nennt die Löschung wieder unwiderruflich.
 
 Grenzen: Objekt zuerst wiederherstellen, dann die History — ohne Datenpunkt in `datapoints` meldet der History-Restore `missing`. Orphan-Serien, deren numerische ID neu vergeben wurde, sind `blocked`.
 
@@ -200,7 +206,7 @@ Grenzen: Objekt zuerst wiederherstellen, dann die History — ohne Datenpunkt in
 - Individual checks toggleable; scope narrowable to a namespace
 - Issues fixable inline per datapoint (input fields directly in the table row)
 - Batch fix for all flagged datapoints at once
-- Direct link to the ObjectEditModal for deeper editing
+- Direct link to the object editor for deeper editing
 - Colorized IDs, matching the table
 
 ## Dual-Pane Mode
@@ -209,6 +215,7 @@ Grenzen: Objekt zuerst wiederherstellen, dann die History — ohne Datenpunkt in
 - Each panel has its own search filter, tree navigation and column settings
 - Drag & drop: drag a row from panel 1 onto the `alias.0.*` namespace in panel 2 → CreateAliasModal opens pre-filled (enabled in the settings)
 - "Open in other panel" action in the context menu
+- Opening the object editor takes over the right slot: the panel you opened it from moves left, the other hides; closing the editor restores both with their column widths and scroll position intact
 
 ## Realtime Transport
 

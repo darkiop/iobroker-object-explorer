@@ -99,7 +99,7 @@ The app is then reachable at `http://localhost:8080`.
 │                     ├─────────────────────────────────────────────────────────┤
 │                     │ StateList (virtualized table)                           │
 │                     │  StateRow | StateRow | StateRow | ...                   │
-│                     │  click/right-click row -> ObjectEditModal               │
+│                     │  click/right-click row -> ObjectDrawer (right column)   │
 │                     ├─────────────────────────────────────────────────────────┤
 │                     │ BatchComboControl bar (rows checked)                    │
 │                     ├─────────────────────────────────────────────────────────┤
@@ -107,7 +107,7 @@ The app is then reachable at `http://localhost:8080`.
 └─────────────────────┴─────────────────────────────────────────────────────────┘
 ```
 
-Resizable drag handle sits between **StateTree** sidebar and main content. In **dual-pane mode** (`Columns2` icon) the right side renders a second independent `Toolbar + SearchBar + StateList` stack side by side.
+Resizable drag handle sits between **StateTree** sidebar and main content. In **dual-pane mode** (`Columns2` icon) the right side renders a second independent `Toolbar + SearchBar + StateList` stack side by side. Opening the object editor takes over that right slot instead — see [Object Editor](#object-editor-objecteditor).
 
 | Area | Component | Notes |
 |---|---|---|
@@ -117,7 +117,7 @@ Resizable drag handle sits between **StateTree** sidebar and main content. In **
 | Search bar | inside `StateList.tsx` | Pattern input, quick/saved filters |
 | Table | `StateList.tsx` + `StateRow.tsx` | Virtualized rows, sortable/resizable columns |
 | Batch bar | `BatchComboControl.tsx` | Appears when rows are checked |
-| Edit modal | `ObjectEditModal.tsx` | Opens on row click / right-click |
+| Object editor | `editor/ObjectDrawer.tsx` + `editor/ObjectEditor.tsx` | Resizable drawer on the right; opens on row click / right-click, table stays visible |
 
 ---
 
@@ -148,6 +148,7 @@ Toggle with the **Columns2** icon in the header. Shows two independent datapoint
 - **Drag & drop to create aliases** (opt-in, dual-pane only): drag a datapoint from one pane onto an `alias.0.*` row or folder/device/channel header in the other to open the Create Alias dialog — see [Drag & drop to create aliases](#drag--drop-to-create-aliases)
 - **Reset Filters** button resets both panels simultaneously
 - **Hidden column tooltips**: when columns are hidden (e.g. Name, Ack, Timestamp), their values appear highlighted in blue at the top of the row hover tooltip
+- **Object editor takes the right slot**: opening the editor from either panel moves the panel you're working in to the left and hides the other one — the drawer always sits on the right. Closing it restores both panels with their column widths and scroll position untouched
 
 ---
 
@@ -220,7 +221,7 @@ All data columns (except + and Delete) can be toggled via the **column picker dr
 
 #### Row Actions
 
-- **Click row**: opens ObjectEditModal with live value, object metadata, and edit controls
+- **Click row**: opens the object editor as a resizable drawer on the right with live value, object metadata, and edit controls; the table stays visible and ↑/↓ moves the selection with the drawer following immediately
 - **Right-click row**: opens context menu (see below)
 - **History icon**: opens the History modal directly
 - **Delete icon** (far right): shows confirmation dialog before irreversible deletion
@@ -239,7 +240,7 @@ All data columns (except + and Delete) can be toggled via the **column picker dr
 | Edit room | Open room dropdown directly |
 | Edit function | Open function dropdown directly |
 | Edit value | Open ValueEditModal |
-| Edit object | Open ObjectEditModal (Details / JSON / Alias / Custom Settings) |
+| Edit object | Open the object editor drawer (Details / JSON / Alias / Custom Settings) |
 | Open in other panel | Navigate the other panel to this datapoint's namespace (dual-pane mode only) |
 | Copy datapoint | Open copy dialog |
 | Rename datapoint | Open rename dialog |
@@ -345,15 +346,28 @@ Opened via the gear icon in the header. Changes are applied only on **Save** (dr
 
 ---
 
-### Edit Object (ObjectEditModal)
+### Object Editor (ObjectEditor)
 
-Opened via **row click** or **right-click → "Edit object"** in the table and tree.
+Opened via **row click**, **right-click → "Edit object"**, the tree's folder pencil / context menu, or the palette command **"Toggle object editor"**. Renders as a **resizable drawer on the right** — the table stays visible, it is not a full-screen dialog:
 
-- **Details tab**: editable fields (name, type, role, unit, description, min/max, read/write); live value with controls (switch/button/number/boolean/text based on type and role); expert mode (wrench icon) for free-form value input; inline mini history chart when history is active
-- **JSON tab**: raw JSON editor with syntax error display; save directly via `PUT`
-- **Alias tab**: set or remove alias target; supports **separate read/write IDs** (`alias.id` as `{read, write}`); read/write JS conversion formulas (`alias.read`, `alias.write`) with inline formula tester
-- **Custom Settings tab**: edit `common.custom` adapter-specific settings as JSON
-- **Header buttons**: expert mode toggle (wrench), delete datapoint (trash)
+- **Divider**: drag to resize (25–70% of the content width); double-click resets to 40%. Width persists across sessions
+- **Follows the selection**: with the drawer open, ↑/↓ in the table moves the selection and the drawer swaps content immediately — no extra click needed. With the drawer closed, ↑/↓ only moves the focus ring as before
+- **Escape**: closes the drawer (after a confirm if there are unsaved changes); Escape in the table still just clears the focus ring
+- **Dual-pane mode**: the drawer always takes the right slot — the panel you opened it from moves to the left, the other panel hides until the drawer closes
+- **Below 768 px viewport width**: the drawer takes the full content width and the list hides
+- **Tabs**: Details, JSON, Alias (only for `alias.*` ids), Custom Settings, SmartName, Scripts, and History (only when history is configured)
+  - **Details**: editable fields (name, type, role, unit, description, min/max, read/write); live value with controls (switch/button/number/boolean/text based on type and role); expert mode (wrench icon) for free-form value input. Fields save individually as you leave them, like before
+  - **JSON**: raw JSON editor with syntax error display; save via `PUT`
+  - **Alias**: set or remove alias target; supports **separate read/write IDs** (`alias.id` as `{read, write}`); read/write JS conversion formulas (`alias.read`, `alias.write`) with inline formula tester
+  - **Custom Settings**: edit `common.custom` adapter-specific settings as JSON
+  - **SmartName**: smart-home name configuration
+  - **Scripts**: javascript.0 scripts that reference the current datapoint
+  - **History**: the history chart, shown only when history is configured (sql.0)
+- **Saving**: JSON / Alias / Custom Settings / SmartName have an explicit Save button and a "Saved" toast — the drawer stays open afterward, so you can keep working on the same or the next datapoint
+- **Rename / Move from the drawer**: the editor follows the object to its new id instead of closing
+- **Delete from the drawer**: closes it; if the object disappears out from under it for another reason (e.g. deleted elsewhere, or a trash restore), it also closes
+- **Header buttons**: expert mode toggle (wrench), delete datapoint (trash), close (X)
+- A tree folder node with no backing object yet (an intermediate path segment with no real ioBroker object — see `docs/features.md` → Virtual Folders) still opens the editor with a synthesised skeleton — saving materialises the object
 
 ---
 
@@ -468,7 +482,7 @@ Opened via **toolbar → Optimize** or **right-click → "Set as filter & Optimi
 - **Checks performed**: Room missing, Function missing, Role missing, Name missing, Description missing, Unit missing (number types only), Min/Max missing (number types only), Type not set
 - Results shown in a table grouped by check type with total and per-check counts
 - **Inline batch editing**: select failing datapoints and apply correct values via BatchComboControl (Role, Unit, Room, Function)
-- Click a datapoint row to open ObjectEditModal for manual editing
+- Click a datapoint row to open the object editor drawer for manual editing
 - Re-run the scan after fixes to verify progress
 
 ---
@@ -671,8 +685,10 @@ Press **`?`** to open the keyboard shortcuts overview.
 | `Ctrl B` / `Cmd B` | Global | Toggle sidebar |
 | `?` | Global | Show keyboard shortcuts modal |
 | `Esc` | Global | Close open modal / deselect row |
-| `↑` / `↓` | Table focused | Navigate rows up/down |
-| `Enter` | Table focused | Open focused row in ObjectEditModal |
+| `Esc` | Object editor open | Close the editor (confirms first if there are unsaved changes) |
+| `↑` / `↓` | Table focused, editor open | Move the selection; the editor follows immediately |
+| `↑` / `↓` | Table focused, editor closed | Move the focus ring only |
+| `Enter` | Table focused | Open the focused row in the object editor drawer |
 | `Esc` | Column filter | Clear focused column filter input |
 
 ---
@@ -725,7 +741,8 @@ SearchBar (pattern input)
   → StateTree               — hierarchical navigation
 
 Row click / Right-click → Edit object
-  → ObjectEditModal         — Details / JSON / Alias / Custom Settings tabs
+  → ObjectDrawer            — resizable right-hand column, table stays visible
+     → ObjectEditor         — Details / JSON / Alias / Custom Settings / SmartName / Scripts / History tabs
 
 History icon / menu entry
   → HistoryModal            — multi-series chart with zoom, pan, export, comparison
@@ -793,7 +810,7 @@ All subsequent filtering (search pattern, fulltext, column filters, room/functio
 | GET | `/objects?type=channel` | App start (parallel) | Channel nodes |
 | GET | `/objects?type=script` | Scripts column active / Scripts modal tab | Script sources for datapoint usage search |
 | GET | `/objects?type=instance` | Custom Settings tab open | Instances where `supportCustoms=true` |
-| GET | `/object/:id` | ObjectEditModal — Custom tab / fresh fetch | Single object, bypasses cache |
+| GET | `/object/:id` | Object editor — Custom tab / fresh fetch | Single object, bypasses cache |
 | PUT | `/object/:id` | Save edits, enum membership, rename, import | Full object replace (`PUT` semantics) |
 | DELETE | `/object/:id` | Delete single or bulk (up to 8 parallel) | Permanent — no undo |
 
@@ -994,7 +1011,9 @@ All writes go directly to the REST API. React Query optimistic updates (`onMutat
 | `src/components/statelist/StateListUtils.ts` | Pure utility functions (name extraction, threshold check, …) |
 | `src/components/history/HistoryChart.tsx` | Recharts chart with time range, aggregation, multi-series, zoom/pan, periodic comparison, stats, export PNG, delete functions |
 | `src/components/history/HistoryChartUtils.ts` | Chart helper utilities (aggregation, data processing) |
-| `src/components/modals/ObjectEditModal.tsx` | Edit modal shell (tabs: Details, JSON, Alias, Custom Settings, Scripts); opened on row click and via context menu |
+| `src/components/editor/ObjectDrawer.tsx` | Resizable right-hand drawer frame: width (`AppSettings.drawerWidth`), scoped Escape handler, dirty gate when the selection changes mid-edit |
+| `src/components/editor/ObjectEditor.tsx` | Editor body (tabs: Details, JSON, Alias, Custom Settings, SmartName, Scripts, History); opened on row click, context menu, tree folder pencil, or the "Toggle object editor" palette command |
+| `src/utils/panelSlots.ts` | IO-free `panelSlotClasses()`: which pane gets `order`/`hidden` classes when the drawer is open in dual-pane mode |
 | `src/components/modals/HistoryModal.tsx` | Full-size history modal with extra series management (up to 4 additional datapoints) |
 | `src/components/modals/NewDatapointModal.tsx` | Form for creating new datapoints |
 | `src/components/modals/CreateAliasModal.tsx` | Dialog for creating a single alias datapoint |
@@ -1017,7 +1036,7 @@ All writes go directly to the REST API. React Query optimistic updates (`onMutat
 | `src/components/modals/HelpModal.tsx` | In-app help / feature overview |
 | `src/components/modals/SettingsModal.tsx` | All settings tabs (Connection, Display, Columns, Filters) |
 | `src/components/modals/StateListModals.tsx` | Modal container rendered within StateList context |
-| `src/components/tabs/DetailsTab.tsx` | Details tab of ObjectEditModal (editable fields + live value + mini history chart) |
+| `src/components/tabs/DetailsTab.tsx` | Details tab of the object editor (editable fields + live value + mini history chart) |
 | `src/components/tabs/AliasTab.tsx` | Alias tab; supports separate read/write IDs and JS conversion formulas with inline tester |
 | `src/components/tabs/JsonTab.tsx` | Raw JSON editor tab |
 | `src/components/tabs/CustomTab.tsx` | `common.custom` adapter settings tab |

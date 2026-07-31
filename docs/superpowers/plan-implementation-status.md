@@ -1,6 +1,6 @@
 # Plan Status
 
-As of 2026-07-30 — all plans under `docs/` checked against the current code on branch `master`.
+As of 2026-07-30 — all plans under `docs/` checked against the current code on branch `master`. The object-drawer plan below was verified on `feat/object-drawer` (2026-07-31), not yet merged.
 
 Legend: ✅ done · ⚠️ partial · ❌ open
 
@@ -19,6 +19,13 @@ Legend: ✅ done · ⚠️ partial · ❌ open
 | [plans/2026-07-21-rest-api-auth.md](plans/2026-07-21-rest-api-auth.md) | ❌ open | no auth code in `src/api/iobroker.ts`; CLAUDE.md still states "no auth support" |
 | [specs/2026-07-21-optimization-performance.md](specs/2026-07-21-optimization-performance.md) | ⚠️ partial | merge of optimization-plan + performance-analysis, verified against the code; see the measures table below |
 | [specs/2026-07-21-i18n-language-files-design.md](specs/2026-07-21-i18n-language-files-design.md) | ❌ open | design only, no plan written yet |
+
+### Moved to `done/` (2026-07-31)
+
+| Plan | Status | Evidence |
+|---|---|---|
+| [done/2026-07-31-object-drawer.md](done/2026-07-31-object-drawer.md) | ✅ done | all 10 tasks implemented (see below); `src/components/editor/ObjectEditor.tsx`, `src/components/editor/ObjectDrawer.tsx`, `src/utils/panelSlots.ts` exist, `modals/ObjectEditModal.tsx` is gone |
+| [done/2026-07-31-object-drawer-design.md](done/2026-07-31-object-drawer-design.md) | ✅ done | design document for the plan above |
 
 ### Moved to `done/` (2026-07-30)
 
@@ -118,6 +125,30 @@ Task 9's documentation steps landed in `docs/features.md:132`, `README.md:257`, 
 - `src/hooks/useEscapeKey.ts` — ✅ (pre-existing, not from this plan)
 
 Filed to `done/`; the shell and its opt-outs are documented under "Modal shell" in `CLAUDE.md`.
+
+### ✅ 2026-07-31-object-drawer.md — object drawer
+
+All 10 implementation tasks done (Task 11 is the final-verification checklist,
+not a build step); plan and design moved to `done/`.
+
+| Task | Evidence |
+|---|---|
+| 1 pane slot classes | `src/utils/panelSlots.ts` + `.test.ts` |
+| 2 `drawerWidth` in `AppSettings` | `src/context/UIContext.tsx` |
+| 3 `drawerOpen` in `SelectionContext` | `src/context/SelectionContext.tsx` |
+| 4 move the editor body out of the modal | `src/components/editor/ObjectEditor.tsx` + `.test.tsx` |
+| 5 the drawer frame | `src/components/editor/ObjectDrawer.tsx` + `.test.tsx` |
+| 6 wire the drawer into `App.tsx` | `App.tsx:1034`, one instance |
+| 7 retire the second (and third) render site | `modals/ObjectEditModal.tsx` deleted, `StateListModals.tsx` and `StateTree.tsx` route through `SelectionContext` |
+| 8 ↑/↓ follows the drawer | `StateList.tsx` `handleContainerKeyDown` calls `onSelect` when `drawerOpen` |
+| 9 palette command | `'toggle-drawer'` in `StateList.tsx` — "Toggle object editor" / "Objekt-Editor ein/aus" |
+| 10 documentation | this pass — `CLAUDE.md`, `README.md`, `docs/features.md`, `HelpModal.tsx`, `docs/ideas.md` |
+
+Task 7 grew mid-implementation: the plan's design doc claimed two render
+sites (`App.tsx`, `StateListModals.tsx`); the implementer found a third
+(`StateTree.tsx`, which opens the editor for tree nodes including virtual
+folders with no backing object) and the plan was corrected in place
+(`2610544`) before the task was finished.
 
 ### ⚠️ 2026-07-05-optimization-cleanup.md — 1 task open, 1 partial
 
