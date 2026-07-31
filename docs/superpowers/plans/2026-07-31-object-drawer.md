@@ -533,14 +533,16 @@ export default function ObjectDrawer({ objects, language, dateFormat, onOpenHist
   // The two are told apart by whether this id ever resolved: never resolved =
   // virtual folder, show a skeleton; resolved once and now gone = deleted
   // elsewhere, close.
-  const resolvedOnceRef = useRef(false);
-  useEffect(() => { resolvedOnceRef.current = false; }, [shownId]);
+  // Keyed by id rather than reset in an effect: an effect fires after the
+  // render that already set the flag, so it would clobber its own answer.
+  const resolvedForRef = useRef<string | null>(null);
   const liveObj = shownId !== null ? objects[shownId] : undefined;
-  if (liveObj) resolvedOnceRef.current = true;
+  if (liveObj) resolvedForRef.current = shownId;
+  const resolvedOnce = resolvedForRef.current === shownId;
 
   useEffect(() => {
-    if (drawerOpen && shownId !== null && !liveObj && resolvedOnceRef.current) setDrawerOpen(false);
-  }, [drawerOpen, shownId, liveObj, setDrawerOpen]);
+    if (drawerOpen && shownId !== null && !liveObj && resolvedOnce) setDrawerOpen(false);
+  }, [drawerOpen, shownId, liveObj, resolvedOnce, setDrawerOpen]);
 
   const close = useCallback(() => {
     setDrawerOpen(false);
@@ -578,6 +580,11 @@ export default function ObjectDrawer({ objects, language, dateFormat, onOpenHist
   }, [appSettings.drawerWidth, containerRef, handleSetDrawerWidth]);
 
   if (!drawerOpen || shownId === null) return null;
+  // NOTE for whoever writes this file: the region div needs `tabIndex={-1}`.
+  // A plain div is not a focus target, so the container-scoped Escape handler
+  // would never fire. Also tear the drag listeners down on unmount, not only
+  // on mouseup — closing the drawer mid-drag otherwise leaks them onto
+  // `document` until the next click anywhere.
   // Same skeleton StateTree used to build for virtual folder nodes, so saving
   // in the editor still creates the object.
   const obj: IoBrokerObject = liveObj ?? {
@@ -645,7 +652,13 @@ export default function ObjectDrawer({ objects, language, dateFormat, onOpenHist
 
 - [ ] **Step 2: Write the test**
 
-Create `src/components/editor/ObjectDrawer.test.tsx`:
+Create `src/components/editor/ObjectDrawer.test.tsx`. Three things this project's test setup requires, all of which the sibling `ObjectEditor.test.tsx` already does — copy them rather than rediscovering them:
+
+- an explicit `afterEach(() => cleanup())`, because `vitest.config.ts` does not set `globals: true` and RTL's auto-cleanup therefore never registers
+- a mock for `ColoredId`, which splits an id into one `<span>` per dot-segment so no single node's own text equals the full id
+- `.toBeTruthy()` rather than `.toBeInTheDocument()` — `@testing-library/jest-dom` is not a dependency here. The `find*`/`get*` queries already throw when nothing matches, so assertion strength is unchanged.
+
+The sketch below omits those for brevity:
 
 ```tsx
 import { describe, it, expect, vi } from 'vitest';
