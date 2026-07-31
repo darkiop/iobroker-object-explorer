@@ -42,14 +42,18 @@ export default function ObjectDrawer({ objects, language, dateFormat, onOpenHist
   // The two are told apart by whether this id ever resolved: never resolved =
   // virtual folder, show a skeleton; resolved once and now gone = deleted
   // elsewhere, close.
-  const resolvedOnceRef = useRef(false);
-  useEffect(() => { resolvedOnceRef.current = false; }, [shownId]);
+  //
+  // Which id the ref's answer applies to. Keying it by id removes the need for
+  // a reset effect, which would otherwise clobber the value written during the
+  // same render.
+  const resolvedForRef = useRef<string | null>(null);
   const liveObj = shownId !== null ? objects[shownId] : undefined;
-  if (liveObj) resolvedOnceRef.current = true;
+  if (liveObj) resolvedForRef.current = shownId;
+  const resolvedOnce = resolvedForRef.current === shownId;
 
   useEffect(() => {
-    if (drawerOpen && shownId !== null && !liveObj && resolvedOnceRef.current) setDrawerOpen(false);
-  }, [drawerOpen, shownId, liveObj, setDrawerOpen]);
+    if (drawerOpen && shownId !== null && !liveObj && resolvedOnce) setDrawerOpen(false);
+  }, [drawerOpen, shownId, liveObj, resolvedOnce, setDrawerOpen]);
 
   const close = useCallback(() => {
     setDrawerOpen(false);

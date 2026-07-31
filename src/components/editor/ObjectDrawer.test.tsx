@@ -2,7 +2,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, waitFor, cleanup } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import ObjectDrawer from './ObjectDrawer';
 import { SelectionContextProvider, useSelectionContext } from '../../context/SelectionContext';
 import { ToastProvider } from '../../context/ToastContext';
@@ -16,7 +16,7 @@ vi.mock('../../utils/coloredId', () => ({
   ColoredId: ({ id }: { id: string }) => <span>{id}</span>,
 }));
 
-const objects: Record<string, IoBrokerObject> = {
+const initialObjects: Record<string, IoBrokerObject> = {
   'test.0.a': { _id: 'test.0.a', type: 'state', common: { name: 'Alpha', type: 'number', read: true, write: true }, native: {} } as IoBrokerObject,
   'test.0.b': { _id: 'test.0.b', type: 'state', common: { name: 'Bravo', type: 'number', read: true, write: true }, native: {} } as IoBrokerObject,
 };
@@ -24,11 +24,13 @@ const objects: Record<string, IoBrokerObject> = {
 function Harness() {
   const containerRef = useRef<HTMLDivElement>(null);
   const { setSelectedId, setDrawerOpen } = useSelectionContext();
+  const [objects, setObjects] = useState(initialObjects);
   return (
     <div ref={containerRef}>
       <button onClick={() => { setSelectedId('test.0.a'); setDrawerOpen(true); }}>open-a</button>
       <button onClick={() => setSelectedId('test.0.b')}>select-b</button>
       <button onClick={() => { setSelectedId('test.0.virtualFolder'); setDrawerOpen(true); }}>open-virtual</button>
+      <button onClick={() => setObjects((prev) => { const next = { ...prev }; delete next['test.0.a']; return next; })}>delete-a</button>
       <ObjectDrawer
         objects={objects}
         language="en"
@@ -89,6 +91,30 @@ describe('ObjectDrawer', () => {
     const region = await screen.findByRole('region', { name: 'Object editor' });
     region.focus();
     await user.type(region, '{Escape}');
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Object editor' })).toBeNull());
+  });
+
+  it('closes when the shown object is deleted elsewhere', async () => {
+    const user = userEvent.setup();
+    renderHarness();
+    await user.click(screen.getByText('open-a'));
+    expect(await screen.findByText('test.0.a')).toBeTruthy();
+    await user.click(screen.getByText('delete-a'));
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Object editor' })).toBeNull());
+  });
+
+  it('closes on a later delete after moving from a virtual folder to a real object', async () => {
+    const user = userEvent.setup();
+    renderHarness();
+    // Regression: the resolved-once flag must survive the transition from an
+    // id that never resolved (virtual folder) to one that does, so a delete
+    // discovered afterwards still closes the drawer instead of falling back
+    // to the folder skeleton for a datapoint that no longer exists.
+    await user.click(screen.getByText('open-virtual'));
+    expect(await screen.findByText('test.0.virtualFolder')).toBeTruthy();
+    await user.click(screen.getByText('open-a'));
+    expect(await screen.findByText('test.0.a')).toBeTruthy();
+    await user.click(screen.getByText('delete-a'));
     await waitFor(() => expect(screen.queryByRole('region', { name: 'Object editor' })).toBeNull());
   });
 });
