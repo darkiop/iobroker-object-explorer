@@ -50,6 +50,7 @@ const TreeNodeComponent = memo(function TreeNodeComponent({
   nodeFontClass = 'text-sm',
   treeCountMode = 'objects' as 'off' | 'states' | 'objects' | 'both',
   onDropAlias,
+  openInDrawer,
 }: {
   node: TreeNode;
   depth: number;
@@ -75,9 +76,9 @@ const TreeNodeComponent = memo(function TreeNodeComponent({
   nodeFontClass?: string;
   treeCountMode?: 'off' | 'states' | 'objects' | 'both';
   onDropAlias?: (sourceId: string, targetPath: string) => void;
+  openInDrawer: (id: string) => void;
 }) {
   const isEn = language === 'en';
-  const { setSelectedId, setDrawerOpen } = useSelectionContext();
   const [expanded, setExpanded] = useState(false);
   const [copied, setCopied] = useState(false);
   const [ctxMenu, setCtxMenu] = useState<{ x: number; y: number } | null>(null);
@@ -207,6 +208,7 @@ const TreeNodeComponent = memo(function TreeNodeComponent({
             nodeFontClass={nodeFontClass}
             treeCountMode={treeCountMode}
             onDropAlias={onDropAlias}
+            openInDrawer={openInDrawer}
           />
         ))}
       </>
@@ -249,7 +251,7 @@ const TreeNodeComponent = memo(function TreeNodeComponent({
           items.push({ icon: <Copy size={13} />, label: isEn ? 'Copy ID' : 'ID kopieren', onClick: () => copyText(node.fullPath) });
           items.push({ icon: <Copy size={13} />, label: isEn ? 'Copy pattern' : 'Muster kopieren', onClick: () => copyText(`${node.fullPath}.*`) });
           items.push({ separator: true } as const);
-          items.push({ icon: <Pencil size={13} />, label: isEn ? 'Edit object' : 'Objekt bearbeiten', onClick: () => { setSelectedId(node.fullPath); setDrawerOpen(true); } });
+          items.push({ icon: <Pencil size={13} />, label: isEn ? 'Edit object' : 'Objekt bearbeiten', onClick: () => openInDrawer(node.fullPath) });
           // Auto-create aliases for any non-leaf node that has child states
           if (onAutoCreateAlias && (node.count ?? 0) > 0 && !node.fullPath.startsWith('alias.')) {
             items.push({ separator: true } as const);
@@ -347,7 +349,7 @@ const TreeNodeComponent = memo(function TreeNodeComponent({
         )}
         {isFolder && (
           <button
-            onClick={(e) => { e.stopPropagation(); setSelectedId(node.fullPath); setDrawerOpen(true); }}
+            onClick={(e) => { e.stopPropagation(); openInDrawer(node.fullPath); }}
             className="shrink-0 opacity-0 group-hover/row:opacity-100 text-gray-400 hover:text-yellow-500 dark:text-gray-500 dark:hover:text-yellow-400 transition-opacity"
             title={isEn ? 'Edit object' : 'Objekt bearbeiten'}
           >
@@ -442,6 +444,7 @@ const TreeNodeComponent = memo(function TreeNodeComponent({
             nodeFontClass={nodeFontClass}
             treeCountMode={treeCountMode}
             onDropAlias={onDropAlias}
+            openInDrawer={openInDrawer}
           />
         ))}
     </div>
@@ -471,7 +474,8 @@ const TreeNodeComponent = memo(function TreeNodeComponent({
     prev.onAddToTreeFilter !== next.onAddToTreeFilter ||
     prev.nodeFontClass !== next.nodeFontClass ||
     prev.treeCountMode !== next.treeCountMode ||
-    prev.onDropAlias !== next.onDropAlias
+    prev.onDropAlias !== next.onDropAlias ||
+    prev.openInDrawer !== next.openInDrawer
   ) return false;
 
   if (prev.selectedId === next.selectedId) return true;
@@ -487,7 +491,7 @@ const TreeNodeComponent = memo(function TreeNodeComponent({
 
 function StateTree({ stateIds, allObjects, historyIds, smartIds, onCreateAtPath, onSearch, onTreeScope, onDropAlias }: StateTreeProps) {
   const { treeFilter, treeSearch, setTreeSearch, treeExpandSignal, pattern, historyOnly, smartOnly } = useFilterContext();
-  const { selectedId, setSelectedId, setAliasReplaceInitialStr, setAutoAliasDeviceId, setAutoAliasSourceIds } = useSelectionContext();
+  const { selectedId, setSelectedId, setDrawerOpen, setAliasReplaceInitialStr, setAutoAliasDeviceId, setAutoAliasSourceIds } = useSelectionContext();
   const { appSettings, persistSettings } = useAppSettingsContext();
 
   const language = appSettings.language;
@@ -502,6 +506,15 @@ function StateTree({ stateIds, allObjects, historyIds, smartIds, onCreateAtPath,
     setAutoAliasSourceIds(null); // whole subtree
     setAutoAliasDeviceId(deviceId);
   }, [setAutoAliasDeviceId, setAutoAliasSourceIds]);
+  // Kept out of TreeNodeComponent (memoized) so a SelectionContext subscription
+  // there doesn't defeat memo — that context's value changes on every
+  // selectedId change, which would re-render every tree node on each arrow-key
+  // step while the drawer is open (Task 8). setSelectedId/setDrawerOpen are
+  // stable useState setters, so this callback is stable too.
+  const openInDrawer = useCallback((id: string) => {
+    setSelectedId(id);
+    setDrawerOpen(true);
+  }, [setSelectedId, setDrawerOpen]);
 
   const {
     expandSignal, setExpandSignal,
@@ -608,6 +621,7 @@ function StateTree({ stateIds, allObjects, historyIds, smartIds, onCreateAtPath,
               nodeFontClass={nodeFontClass}
               treeCountMode={treeCountMode}
               onDropAlias={onDropAlias}
+              openInDrawer={openInDrawer}
             />
           ))
         )}
