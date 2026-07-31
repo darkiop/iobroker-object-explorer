@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { getThresholdStatus, getObjectName, resolveI18n, collectGroupDeleteIds } from './StateListUtils'
+import { getThresholdStatus, getObjectName, resolveI18n, collectGroupDeleteIds, nextArrowSelection } from './StateListUtils'
 import type { IoBrokerObject } from '../../types/iobroker'
 
 function obj(name: IoBrokerObject['common']['name']): IoBrokerObject {
@@ -151,3 +151,32 @@ describe('collectGroupDeleteIds', () => {
     expect(collectGroupDeleteIds('', ['top'], allObjects, true)).toEqual(['top'])
   })
 })
+
+describe('nextArrowSelection', () => {
+  const ids = ['test.0.a', 'test.0.b', 'test.0.c'];
+
+  it('moves down from nothing to the first row', () => {
+    const r = nextArrowSelection({ key: 'ArrowDown', focusedId: null, filteredIds: ids, drawerOpen: false });
+    expect(r).toEqual({ nextId: 'test.0.a', nextIndex: 0, select: false });
+  });
+
+  it('stops at the last row', () => {
+    const r = nextArrowSelection({ key: 'ArrowDown', focusedId: 'test.0.c', filteredIds: ids, drawerOpen: false });
+    expect(r).toEqual({ nextId: 'test.0.c', nextIndex: 2, select: false });
+  });
+
+  it('stops at the first row going up', () => {
+    const r = nextArrowSelection({ key: 'ArrowUp', focusedId: 'test.0.a', filteredIds: ids, drawerOpen: false });
+    expect(r).toEqual({ nextId: 'test.0.a', nextIndex: 0, select: false });
+  });
+
+  it('asks for a selection change only while the drawer is open', () => {
+    const r = nextArrowSelection({ key: 'ArrowDown', focusedId: 'test.0.a', filteredIds: ids, drawerOpen: true });
+    expect(r).toEqual({ nextId: 'test.0.b', nextIndex: 1, select: true });
+  });
+
+  it('selects nothing in an empty list', () => {
+    const r = nextArrowSelection({ key: 'ArrowDown', focusedId: null, filteredIds: [], drawerOpen: true });
+    expect(r).toEqual({ nextId: null, nextIndex: -1, select: false });
+  });
+});

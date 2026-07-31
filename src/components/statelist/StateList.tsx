@@ -35,7 +35,7 @@ import EditableRoleCell from '../cells/EditableRoleCell';
 import EditableRoomCell from '../cells/EditableRoomCell';
 import EditableFunctionCell from '../cells/EditableFunctionCell';
 import EditableNameCell from '../cells/EditableNameCell';
-import { getObjectName } from './StateListUtils';
+import { getObjectName, nextArrowSelection } from './StateListUtils';
 import { DEL_COL_WIDTH, VIRTUAL_OVERSCAN } from './StateListConstants';
 import { ROW_HEIGHT_PX } from '../../context/UIContext';
 import { useColumnResize, LS_WIDTHS_KEY } from '../../hooks/useColumnResize';
@@ -82,7 +82,7 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
   const { setFocusedPanel } = useCommands();
   const markFocused = React.useCallback(() => setFocusedPanel(panelId), [setFocusedPanel, panelId]);
   const { treeSearch } = useFilterContext();
-  const { selectedId, setSelectedId: onSelect, setHistoryModalId: _setHistoryModalId, setEnumManagerOpen, setAliasReplaceInitialStr, setEditInitialTab, setAutoAliasDeviceId, setAutoAliasSourceIds, setDrawerOpen } = useSelectionContext();
+  const { selectedId, setSelectedId: onSelect, setHistoryModalId: _setHistoryModalId, setEnumManagerOpen, setAliasReplaceInitialStr, setEditInitialTab, setAutoAliasDeviceId, setAutoAliasSourceIds, drawerOpen, setDrawerOpen } = useSelectionContext();
   const { appSettings, expertMode, scriptUsedIds, scriptsFetching, scriptLastUpdated, setScriptUsedIds, setConfirmScriptRefresh, handleToggleGroupByPath: _handleToggleGroupByPath, persistSettings } = useAppSettingsContext();
   const onToggleGroupByPath = onToggleGroupByPathOverride ?? _handleToggleGroupByPath;
 
@@ -773,14 +773,16 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
     if (tag === 'INPUT' || tag === 'TEXTAREA') return;
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
-      const currentIndex = focusedId !== null ? filteredIds.indexOf(focusedId) : -1;
-      const nextIndex = e.key === 'ArrowDown'
-        ? Math.min(filteredIds.length - 1, currentIndex + 1)
-        : Math.max(0, currentIndex > 0 ? currentIndex - 1 : 0);
-      const nextId = filteredIds[nextIndex];
-      if (nextId !== undefined) {
+      const { nextId, nextIndex, select } = nextArrowSelection({
+        key: e.key,
+        focusedId,
+        filteredIds,
+        drawerOpen,
+      });
+      if (nextId !== null) {
         setFocusedId(nextId);
         scrollRowIntoView(nextIndex);
+        if (select) onSelect(nextId);
       }
     } else if (e.key === 'Enter') {
       if (focusedId !== null && filteredIds.includes(focusedId)) {

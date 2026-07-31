@@ -61,3 +61,28 @@ export function resolveI18n(val: string | Record<string, string> | undefined): s
   if (typeof val === 'string') return val;
   return val.de || val.en || Object.values(val)[0] || undefined;
 }
+
+export interface ArrowNavInput {
+  key: 'ArrowUp' | 'ArrowDown';
+  focusedId: string | null;
+  filteredIds: string[];
+  drawerOpen: boolean;
+}
+
+export interface ArrowNavResult {
+  nextId: string | null;
+  nextIndex: number;
+  /** Whether the move should also change the app-wide selection. True only
+   *  with the drawer open, where the arrow keys are how you page through
+   *  datapoints; closed, they stay a pure focus move and Enter selects. */
+  select: boolean;
+}
+
+export function nextArrowSelection({ key, focusedId, filteredIds, drawerOpen }: ArrowNavInput): ArrowNavResult {
+  const currentIndex = focusedId !== null ? filteredIds.indexOf(focusedId) : -1;
+  const nextIndex = key === 'ArrowDown'
+    ? Math.min(filteredIds.length - 1, currentIndex + 1)
+    : Math.max(0, currentIndex > 0 ? currentIndex - 1 : 0);
+  const nextId = filteredIds[nextIndex] ?? null;
+  return { nextId, nextIndex, select: drawerOpen && nextId !== null };
+}
