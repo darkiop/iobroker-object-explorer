@@ -525,11 +525,22 @@ export default function ObjectDrawer({ objects, language, dateFormat, onOpenHist
     setShownId(selectedId);
   }, [selectedId, shownId]);
 
-  // An object that vanished (deleted elsewhere, restored from trash) closes the
-  // drawer rather than leaving an empty frame behind.
+  // StateTree offers "edit object" on every folder node, including virtual ones
+  // that have no allObjects entry (see VirtualFoldersModal). Editing one and
+  // saving is how you materialise it, so a missing object is not automatically
+  // an error — but an object that was there and then vanished is.
+  //
+  // The two are told apart by whether this id ever resolved: never resolved =
+  // virtual folder, show a skeleton; resolved once and now gone = deleted
+  // elsewhere, close.
+  const resolvedOnceRef = useRef(false);
+  useEffect(() => { resolvedOnceRef.current = false; }, [shownId]);
+  const liveObj = shownId !== null ? objects[shownId] : undefined;
+  if (liveObj) resolvedOnceRef.current = true;
+
   useEffect(() => {
-    if (drawerOpen && shownId !== null && !objects[shownId]) setDrawerOpen(false);
-  }, [drawerOpen, shownId, objects, setDrawerOpen]);
+    if (drawerOpen && shownId !== null && !liveObj && resolvedOnceRef.current) setDrawerOpen(false);
+  }, [drawerOpen, shownId, liveObj, setDrawerOpen]);
 
   const close = useCallback(() => {
     setDrawerOpen(false);
@@ -567,8 +578,14 @@ export default function ObjectDrawer({ objects, language, dateFormat, onOpenHist
   }, [appSettings.drawerWidth, containerRef, handleSetDrawerWidth]);
 
   if (!drawerOpen || shownId === null) return null;
-  const obj = objects[shownId];
-  if (!obj) return null;
+  // Same skeleton StateTree used to build for virtual folder nodes, so saving
+  // in the editor still creates the object.
+  const obj: IoBrokerObject = liveObj ?? {
+    _id: shownId,
+    type: 'folder',
+    common: { name: shownId.split('.').pop() ?? shownId },
+    native: {},
+  } as IoBrokerObject;
 
   return (
     <>
@@ -654,6 +671,7 @@ function Harness() {
     <div ref={containerRef}>
       <button onClick={() => { setSelectedId('test.0.a'); setDrawerOpen(true); }}>open-a</button>
       <button onClick={() => setSelectedId('test.0.b')}>select-b</button>
+      <button onClick={() => { setSelectedId('test.0.virtualFolder'); setDrawerOpen(true); }}>open-virtual</button>
       <ObjectDrawer
         objects={objects}
         language="en"
@@ -691,6 +709,14 @@ describe('ObjectDrawer', () => {
     expect(await screen.findByText('test.0.a')).toBeInTheDocument();
     await user.click(screen.getByText('select-b'));
     await waitFor(() => expect(screen.getByText('test.0.b')).toBeInTheDocument());
+  });
+
+  it('shows a folder skeleton for an id with no object, instead of closing', async () => {
+    const user = userEvent.setup();
+    renderHarness();
+    await user.click(screen.getByText('open-virtual'));
+    expect(await screen.findByRole('region', { name: 'Object editor' })).toBeInTheDocument();
+    expect(screen.getByText('test.0.virtualFolder')).toBeInTheDocument();
   });
 
   it('closes on Escape inside the drawer', async () => {
@@ -882,6 +908,22 @@ onOpenEditFromOptimize={(id) => { setOptimizeOpen(false); setOptimizePath(undefi
 ```
 
 Delete the props `editObjId`, `editObjInitialTab`, `onCloseEditObj` and `onOpenHistoryFromEdit` from the `<StateListModals …>` call at lines 1531–1565.
+
+- [ ] **Step 3b: Reroute the third render site — StateTree**
+
+The plan originally claimed two render sites. There are three: `src/components/StateTree.tsx` lazily imports the editor at line 4 and renders it at line 221 from a per-node `editOpen` state, reached from the folder pencil (line 359) and the context-menu entry (line 263).
+
+Delete the lazy import, the `editOpen` state (line 83) and the whole `{editOpen && (…)}` block, including its synthesised folder-object fallback — `ObjectDrawer` carries that skeleton now. Then point both triggers at the context. `setSelectedId` is already destructured at line 501; add `setDrawerOpen`:
+
+```tsx
+onClick={(e) => { e.stopPropagation(); setSelectedId(node.fullPath); setDrawerOpen(true); }}
+```
+
+```tsx
+items.push({ icon: <Pencil size={13} />, label: isEn ? 'Edit object' : 'Objekt bearbeiten', onClick: () => { setSelectedId(node.fullPath); setDrawerOpen(true); } });
+```
+
+Both triggers stay unguarded, as today: a folder node with no `allObjects` entry is still editable, and saving materialises it.
 
 - [ ] **Step 4: Make the row click open the drawer**
 
