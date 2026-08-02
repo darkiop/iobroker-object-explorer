@@ -37,6 +37,12 @@ interface Props {
 
 type Tab = 'details' | 'history' | 'json' | 'alias' | 'custom' | 'scripts' | 'smartname';
 
+// Tabs `handleSave` actually knows how to save. Details/History/Scripts have
+// no draft of their own — the old full-screen dialog fell back to onClose()
+// on Save for those, but that fallback was deliberately dropped, so without
+// this the footer button just did nothing on those three tabs.
+const SAVEABLE_TABS: ReadonlySet<Tab> = new Set(['json', 'alias', 'custom', 'smartname']);
+
 export default function ObjectEditor({
   id, obj, onClose, onOpenHistory, language = 'en', dateFormat = 'de', initialTab,
   onRelocated, onDirtyChange,
@@ -506,7 +512,7 @@ export default function ObjectEditor({
               </button>
               <button
                 onClick={handleSave}
-                disabled={putObject.isPending}
+                disabled={putObject.isPending || !SAVEABLE_TABS.has(tab)}
                 className="flex items-center gap-1.5 px-4 py-1.5 text-sm rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-medium transition-colors disabled:opacity-50"
               >
                 <Save size={14} />

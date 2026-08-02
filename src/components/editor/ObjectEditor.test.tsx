@@ -207,6 +207,18 @@ describe('ObjectEditor — drawer contract', () => {
     expect(onClose).not.toHaveBeenCalled()
   })
 
+  it('disables Save on tabs with nothing to save', () => {
+    // Details/History/Scripts have no draft — handleSave silently no-ops for
+    // them, so the button must be visibly inert instead of doing nothing.
+    renderEditor({ initialTab: 'details' })
+    expect((screen.getByRole('button', { name: /Save/ }) as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('enables Save on tabs that have a draft to save', () => {
+    renderEditor({ initialTab: 'json' })
+    expect((screen.getByRole('button', { name: /Save/ }) as HTMLButtonElement).disabled).toBe(false)
+  })
+
   it('reports its dirty state to the host', () => {
     const onDirtyChange = vi.fn()
     renderEditor({ onDirtyChange, initialTab: 'json' })
