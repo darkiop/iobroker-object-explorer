@@ -12,11 +12,18 @@
  * `isMobile`) even the surviving list steps aside: a table and an editor side
  * by side on a phone are both unreadable. That's the only reason the visible
  * pane still gets a class at all.
+ *
+ * None of this applies to the full-screen dialog surface (`editorAsModal`):
+ * it renders through a portal on top of everything, so both panes keep their
+ * normal layout underneath it.
  */
 export interface PanelSlotInput {
   editorOpen: boolean;
   panel2Open: boolean;
   activePanelIdx: number;
+  /** The dialog surface is an overlay, not a layout column — it never steals
+   *  space from a pane, so neither pane should be hidden on its account. */
+  editorAsModal: boolean;
 }
 
 export interface PanelSlotClasses {
@@ -26,8 +33,8 @@ export interface PanelSlotClasses {
 
 const VISIBLE = 'max-md:hidden';
 
-export function panelSlotClasses({ editorOpen, panel2Open, activePanelIdx }: PanelSlotInput): PanelSlotClasses {
-  if (!editorOpen) return { panel1: '', panel2: '' };
+export function panelSlotClasses({ editorOpen, panel2Open, activePanelIdx, editorAsModal }: PanelSlotInput): PanelSlotClasses {
+  if (!editorOpen || editorAsModal) return { panel1: '', panel2: '' };
   if (!panel2Open) return { panel1: VISIBLE, panel2: '' };
   return activePanelIdx === 1
     ? { panel1: 'hidden', panel2: VISIBLE }

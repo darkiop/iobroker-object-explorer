@@ -126,8 +126,14 @@ export default function Layout({ sidebar, children, apiConnected = true, realtim
   // only in memory: LS_SIDEBAR_COLLAPSED is the user's stated preference and
   // must not be overwritten by this. Restore on close only if we were the
   // ones who collapsed it — a manual toggle in between clears the ref below.
+  //
+  // The full-screen dialog surface already covers the sidebar itself, so it
+  // never needs the extra room — `wantCollapsed` stays false for it, which
+  // also restores an already-auto-collapsed sidebar immediately if the
+  // setting is flipped to the dialog while the editor is open.
+  const wantCollapsed = editorOpen && !appSettings.editorAsModal;
   useEffect(() => {
-    if (editorOpen) {
+    if (wantCollapsed) {
       if (!collapsedRef.current) {
         autoCollapsedRef.current = true;
         setCollapsed(true);
@@ -138,7 +144,7 @@ export default function Layout({ sidebar, children, apiConnected = true, realtim
       setCollapsed(false);
       if (onSidebarToggle) setTimeout(onSidebarToggle, 210);
     }
-  }, [editorOpen, onSidebarToggle]);
+  }, [wantCollapsed, onSidebarToggle]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {

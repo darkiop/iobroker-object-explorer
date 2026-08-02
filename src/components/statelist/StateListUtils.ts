@@ -67,6 +67,9 @@ export interface ArrowNavInput {
   focusedId: string | null;
   filteredIds: string[];
   editorOpen: boolean;
+  /** The full-screen dialog covers the table, so it is unreachable while
+   *  arrow keys are pressed — only the drawer can page through datapoints. */
+  editorAsModal: boolean;
 }
 
 export interface ArrowNavResult {
@@ -74,15 +77,16 @@ export interface ArrowNavResult {
   nextIndex: number;
   /** Whether the move should also change the app-wide selection. True only
    *  with the drawer open, where the arrow keys are how you page through
-   *  datapoints; closed, they stay a pure focus move and Enter selects. */
+   *  datapoints; closed (or the dialog surface), they stay a pure focus move
+   *  and Enter selects. */
   select: boolean;
 }
 
-export function nextArrowSelection({ key, focusedId, filteredIds, editorOpen }: ArrowNavInput): ArrowNavResult {
+export function nextArrowSelection({ key, focusedId, filteredIds, editorOpen, editorAsModal }: ArrowNavInput): ArrowNavResult {
   const currentIndex = focusedId !== null ? filteredIds.indexOf(focusedId) : -1;
   const nextIndex = key === 'ArrowDown'
     ? Math.min(filteredIds.length - 1, currentIndex + 1)
     : Math.max(0, currentIndex > 0 ? currentIndex - 1 : 0);
   const nextId = filteredIds[nextIndex] ?? null;
-  return { nextId, nextIndex, select: editorOpen && nextId !== null };
+  return { nextId, nextIndex, select: editorOpen && !editorAsModal && nextId !== null };
 }

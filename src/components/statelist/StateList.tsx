@@ -778,6 +778,7 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
         focusedId,
         filteredIds,
         editorOpen,
+        editorAsModal: appSettings.editorAsModal,
       });
       if (nextId !== null) {
         setFocusedId(nextId);

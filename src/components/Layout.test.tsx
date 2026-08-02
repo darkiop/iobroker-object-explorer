@@ -3,16 +3,28 @@ import { render, screen, waitFor, cleanup } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import Layout from './Layout';
 import { ThemeProvider } from '../context/ThemeContext';
-import { UIContextProvider } from '../context/UIContext';
+import { UIContextProvider, useAppSettingsContext } from '../context/UIContext';
 import { FilterContextProvider } from '../context/FilterContext';
 import { SelectionContextProvider, useSelectionContext } from '../context/SelectionContext';
 
 const LS_SIDEBAR_COLLAPSED = 'iobroker-explorer-sidebar-collapsed';
+const LS_APP_SETTINGS = 'iobroker-app-settings';
 
 function DrawerToggle() {
   const { editorOpen, setEditorOpen } = useSelectionContext();
   return (
     <button onClick={() => setEditorOpen(!editorOpen)}>toggle-drawer</button>
+  );
+}
+
+// Flips editorAsModal in memory only (setAppSettings, not persistSettings) —
+// enough to exercise Layout's effect without going through the Settings UI.
+function EditorAsModalToggle() {
+  const { setAppSettings } = useAppSettingsContext();
+  return (
+    <button onClick={() => setAppSettings((prev) => ({ ...prev, editorAsModal: !prev.editorAsModal }))}>
+      toggle-editor-as-modal
+    </button>
   );
 }
 
@@ -23,6 +35,7 @@ function renderLayout() {
         <FilterContextProvider>
           <SelectionContextProvider>
             <DrawerToggle />
+            <EditorAsModalToggle />
             <Layout sidebar={<div>sidebar-content</div>}>
               <div>main-content</div>
             </Layout>
@@ -98,5 +111,30 @@ describe('Layout auto-collapse on drawer open', () => {
     await user.click(screen.getByText('toggle-drawer'));
     await new Promise((r) => setTimeout(r, 50));
     expect(collapseButton()).toBeTruthy();
+  });
+
+  it('does not collapse the sidebar when the editor is the full-screen dialog', async () => {
+    localStorage.setItem(LS_APP_SETTINGS, JSON.stringify({ editorAsModal: true }));
+    const user = userEvent.setup();
+    renderLayout();
+    expect(collapseButton()).toBeTruthy();
+
+    await user.click(screen.getByText('toggle-drawer'));
+    // The dialog already covers the sidebar itself — no need to steal its space.
+    await new Promise((r) => setTimeout(r, 50));
+    expect(collapseButton()).toBeTruthy();
+  });
+
+  it('restores an already auto-collapsed sidebar immediately if the setting flips to dialog mode while open', async () => {
+    const user = userEvent.setup();
+    renderLayout();
+    expect(collapseButton()).toBeTruthy();
+
+    await user.click(screen.getByText('toggle-drawer'));
+    await waitFor(() => expect(expandButton()).toBeTruthy());
+
+    await user.click(screen.getByText('toggle-editor-as-modal'));
+    await waitFor(() => expect(collapseButton()).toBeTruthy());
+    expect(localStorage.getItem(LS_SIDEBAR_COLLAPSED)).toBeNull();
   });
 });

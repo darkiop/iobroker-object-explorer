@@ -548,7 +548,12 @@ function AppContent() {
     editorOpen,
     panel2Open: appSettings.panel2Open,
     activePanelIdx,
+    editorAsModal: appSettings.editorAsModal,
   });
+  // The drawer is the only surface that shares the layout row with the panes
+  // — it needs the active pane to yield width and the pane divider to step
+  // aside. The dialog is a portal overlay and must leave both untouched.
+  const drawerOpen = editorOpen && !appSettings.editorAsModal;
 
   return (
     <>
@@ -941,7 +946,7 @@ function AppContent() {
           {/* ── Panel 1 ── */}
           <div
             className={`flex flex-col min-w-0 overflow-hidden ${activePanelIdx === 0 && appSettings.panel2Open ? 'border-t-2 border-blue-500' : 'border-t-2 border-transparent'} ${slots.panel1}`}
-            style={editorOpen
+            style={drawerOpen
               ? { flex: '1' }
               : appSettings.panel2Open
                 ? { flex: 'none', width: `${p1Width}%` }
@@ -985,7 +990,7 @@ function AppContent() {
           </div>
 
           {/* ── Divider ── */}
-          {appSettings.panel2Open && !editorOpen && (
+          {appSettings.panel2Open && !drawerOpen && (
             <div
               className="w-1 shrink-0 bg-gray-200 dark:bg-gray-700 hover:bg-blue-400 dark:hover:bg-blue-600 active:bg-blue-500 cursor-col-resize transition-colors select-none"
               onMouseDown={handleDividerMouseDown}

@@ -156,27 +156,32 @@ describe('nextArrowSelection', () => {
   const ids = ['test.0.a', 'test.0.b', 'test.0.c'];
 
   it('moves down from nothing to the first row', () => {
-    const r = nextArrowSelection({ key: 'ArrowDown', focusedId: null, filteredIds: ids, editorOpen: false });
+    const r = nextArrowSelection({ key: 'ArrowDown', focusedId: null, filteredIds: ids, editorOpen: false, editorAsModal: false });
     expect(r).toEqual({ nextId: 'test.0.a', nextIndex: 0, select: false });
   });
 
   it('stops at the last row', () => {
-    const r = nextArrowSelection({ key: 'ArrowDown', focusedId: 'test.0.c', filteredIds: ids, editorOpen: false });
+    const r = nextArrowSelection({ key: 'ArrowDown', focusedId: 'test.0.c', filteredIds: ids, editorOpen: false, editorAsModal: false });
     expect(r).toEqual({ nextId: 'test.0.c', nextIndex: 2, select: false });
   });
 
   it('stops at the first row going up', () => {
-    const r = nextArrowSelection({ key: 'ArrowUp', focusedId: 'test.0.a', filteredIds: ids, editorOpen: false });
+    const r = nextArrowSelection({ key: 'ArrowUp', focusedId: 'test.0.a', filteredIds: ids, editorOpen: false, editorAsModal: false });
     expect(r).toEqual({ nextId: 'test.0.a', nextIndex: 0, select: false });
   });
 
   it('asks for a selection change only while the drawer is open', () => {
-    const r = nextArrowSelection({ key: 'ArrowDown', focusedId: 'test.0.a', filteredIds: ids, editorOpen: true });
+    const r = nextArrowSelection({ key: 'ArrowDown', focusedId: 'test.0.a', filteredIds: ids, editorOpen: true, editorAsModal: false });
     expect(r).toEqual({ nextId: 'test.0.b', nextIndex: 1, select: true });
   });
 
   it('selects nothing in an empty list', () => {
-    const r = nextArrowSelection({ key: 'ArrowDown', focusedId: null, filteredIds: [], editorOpen: true });
+    const r = nextArrowSelection({ key: 'ArrowDown', focusedId: null, filteredIds: [], editorOpen: true, editorAsModal: false });
     expect(r).toEqual({ nextId: null, nextIndex: -1, select: false });
+  });
+
+  it('never asks for a selection change while the editor is the full-screen dialog — the table is unreachable behind it', () => {
+    const r = nextArrowSelection({ key: 'ArrowDown', focusedId: 'test.0.a', filteredIds: ids, editorOpen: true, editorAsModal: true });
+    expect(r).toEqual({ nextId: 'test.0.b', nextIndex: 1, select: false });
   });
 });
