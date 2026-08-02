@@ -1,0 +1,90 @@
+import { describe, it, expect, afterEach } from 'vitest';
+import { render, screen, waitFor, cleanup } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
+import { useEditorSelection } from './useEditorSelection';
+import { SelectionContextProvider, useSelectionContext } from '../../context/SelectionContext';
+import type { IoBrokerObject } from '../../types/iobroker';
+
+const initialObjects: Record<string, IoBrokerObject> = {
+  'test.0.a': { _id: 'test.0.a', type: 'state', common: { name: 'Alpha', type: 'number', read: true, write: true }, native: {} } as IoBrokerObject,
+  'test.0.b': { _id: 'test.0.b', type: 'state', common: { name: 'Bravo', type: 'number', read: true, write: true }, native: {} } as IoBrokerObject,
+};
+
+// Minimal harness: exercises the hook directly instead of through a frame
+// component, so these tests keep covering the hook even if both ObjectDrawer
+// and a future modal frame regress independently.
+function Harness() {
+  const { setSelectedId, editorOpen, setEditorOpen } = useSelectionContext();
+  const [objects, setObjects] = useState(initialObjects);
+  const { shownId, obj, pendingId } = useEditorSelection(objects);
+  return (
+    <div>
+      <button onClick={() => { setSelectedId('test.0.a'); setEditorOpen(true); }}>open-a</button>
+      <button onClick={() => setSelectedId('test.0.b')}>select-b</button>
+      <button onClick={() => { setSelectedId('test.0.virtualFolder'); setEditorOpen(true); }}>open-virtual</button>
+      <button onClick={() => setObjects((prev) => { const next = { ...prev }; delete next['test.0.a']; return next; })}>delete-a</button>
+      <div data-testid="editorOpen">{String(editorOpen)}</div>
+      <div data-testid="shownId">{shownId ?? ''}</div>
+      <div data-testid="objId">{obj?._id ?? ''}</div>
+      <div data-testid="objType">{obj?.type ?? ''}</div>
+      <div data-testid="pendingId">{pendingId ?? ''}</div>
+    </div>
+  );
+}
+
+function renderHarness() {
+  return render(
+    <SelectionContextProvider><Harness /></SelectionContextProvider>,
+  );
+}
+
+// vitest.config.ts does not set `globals: true`, so RTL's auto-cleanup-on-afterEach
+// never registers — without this, each test's render() stacks on the previous one.
+afterEach(() => {
+  cleanup();
+});
+
+describe('useEditorSelection', () => {
+  it('follows a selection change', async () => {
+    const user = userEvent.setup();
+    renderHarness();
+    await user.click(screen.getByText('open-a'));
+    await waitFor(() => expect(screen.getByTestId('shownId').textContent).toBe('test.0.a'));
+    await user.click(screen.getByText('select-b'));
+    await waitFor(() => expect(screen.getByTestId('shownId').textContent).toBe('test.0.b'));
+  });
+
+  it('shows a folder skeleton for an id with no object, instead of closing', async () => {
+    const user = userEvent.setup();
+    renderHarness();
+    await user.click(screen.getByText('open-virtual'));
+    await waitFor(() => expect(screen.getByTestId('objId').textContent).toBe('test.0.virtualFolder'));
+    expect(screen.getByTestId('objType').textContent).toBe('folder');
+    expect(screen.getByTestId('editorOpen').textContent).toBe('true');
+  });
+
+  it('closes when the shown object is deleted elsewhere', async () => {
+    const user = userEvent.setup();
+    renderHarness();
+    await user.click(screen.getByText('open-a'));
+    await waitFor(() => expect(screen.getByTestId('shownId').textContent).toBe('test.0.a'));
+    await user.click(screen.getByText('delete-a'));
+    await waitFor(() => expect(screen.getByTestId('editorOpen').textContent).toBe('false'));
+  });
+
+  it('closes on a later delete after moving from a virtual folder to a real object', async () => {
+    const user = userEvent.setup();
+    renderHarness();
+    // Regression: the resolved-once flag must survive the transition from an
+    // id that never resolved (virtual folder) to one that does, so a delete
+    // discovered afterwards still closes instead of falling back to the
+    // folder skeleton for a datapoint that no longer exists.
+    await user.click(screen.getByText('open-virtual'));
+    await waitFor(() => expect(screen.getByTestId('objId').textContent).toBe('test.0.virtualFolder'));
+    await user.click(screen.getByText('open-a'));
+    await waitFor(() => expect(screen.getByTestId('shownId').textContent).toBe('test.0.a'));
+    await user.click(screen.getByText('delete-a'));
+    await waitFor(() => expect(screen.getByTestId('editorOpen').textContent).toBe('false'));
+  });
+});

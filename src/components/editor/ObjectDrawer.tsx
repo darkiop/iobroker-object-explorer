@@ -3,13 +3,14 @@ import { X } from 'lucide-react';
 import { useSelectionContext } from '../../context/SelectionContext';
 import { useAppSettingsContext } from '../../context/UIContext';
 import ConfirmDialog from '../modals/ConfirmDialog';
+import { useEditorSelection } from './useEditorSelection';
 import type { IoBrokerObject } from '../../types/iobroker';
 
 const ObjectEditor = lazy(() => import('./ObjectEditor'));
 
 interface Props {
-  /** Every known object — the drawer resolves `shownId` against this itself so
-   *  it can keep showing the old object while a dirty prompt is up. */
+  /** Every known object — the selection hook resolves `shownId` against this
+   *  itself so it can keep showing the old object while a dirty prompt is up. */
   objects: Record<string, IoBrokerObject>;
   language: 'en' | 'de';
   dateFormat: 'de' | 'us' | 'iso';
@@ -20,45 +21,9 @@ interface Props {
 
 export default function ObjectDrawer({ objects, language, dateFormat, onOpenHistory, containerRef }: Props) {
   const isEn = language === 'en';
-  const { selectedId, setSelectedId, editorOpen, setEditorOpen, editInitialTab } = useSelectionContext();
+  const { editorOpen, editInitialTab } = useSelectionContext();
   const { appSettings, handleSetDrawerWidth } = useAppSettingsContext();
-
-  // The id actually on screen. It lags `selectedId` while a draft tab is dirty.
-  const [shownId, setShownId] = useState<string | null>(selectedId);
-  const [pendingId, setPendingId] = useState<string | null>(null);
-  const dirtyRef = useRef(false);
-
-  useEffect(() => {
-    if (selectedId === null || selectedId === shownId) return;
-    if (dirtyRef.current) { setPendingId(selectedId); return; }
-    setShownId(selectedId);
-  }, [selectedId, shownId]);
-
-  // StateTree offers "edit object" on every folder node, including virtual ones
-  // that have no allObjects entry (see VirtualFoldersModal). Editing one and
-  // saving is how you materialise it, so a missing object is not automatically
-  // an error — but an object that was there and then vanished is.
-  //
-  // The two are told apart by whether this id ever resolved: never resolved =
-  // virtual folder, show a skeleton; resolved once and now gone = deleted
-  // elsewhere, close.
-  //
-  // Which id the ref's answer applies to. Keying it by id removes the need for
-  // a reset effect, which would otherwise clobber the value written during the
-  // same render.
-  const resolvedForRef = useRef<string | null>(null);
-  const liveObj = shownId !== null ? objects[shownId] : undefined;
-  if (liveObj) resolvedForRef.current = shownId;
-  const resolvedOnce = resolvedForRef.current === shownId;
-
-  useEffect(() => {
-    if (editorOpen && shownId !== null && !liveObj && resolvedOnce) setEditorOpen(false);
-  }, [editorOpen, shownId, liveObj, resolvedOnce, setEditorOpen]);
-
-  const close = useCallback(() => {
-    setEditorOpen(false);
-    setPendingId(null);
-  }, [setEditorOpen]);
+  const { shownId, obj, pendingId, confirmSwitch, cancelSwitch, setDirty, relocate, close } = useEditorSelection(objects);
 
   const handleKeyDown = useCallback((e: React.KeyboardEvent<HTMLDivElement>) => {
     if (e.key !== 'Escape') return;
@@ -101,15 +66,7 @@ export default function ObjectDrawer({ objects, language, dateFormat, onOpenHist
     document.addEventListener('mouseup', onMouseUp);
   }, [appSettings.drawerWidth, containerRef, handleSetDrawerWidth]);
 
-  if (!editorOpen || shownId === null) return null;
-  // Same skeleton StateTree used to build for virtual folder nodes, so saving
-  // in the editor still creates the object.
-  const obj: IoBrokerObject = liveObj ?? {
-    _id: shownId,
-    type: 'folder',
-    common: { name: shownId.split('.').pop() ?? shownId },
-    native: {},
-  } as IoBrokerObject;
+  if (!editorOpen || shownId === null || obj === null) return null;
 
   return (
     <>
@@ -117,8 +74,8 @@ export default function ObjectDrawer({ objects, language, dateFormat, onOpenHist
         <ConfirmDialog
           title={isEn ? 'Discard changes?' : 'Änderungen verwerfen?'}
           message={isEn ? 'Unsaved changes will be lost.' : 'Nicht gespeicherte Änderungen gehen verloren.'}
-          onConfirm={() => { dirtyRef.current = false; setShownId(pendingId); setPendingId(null); }}
-          onCancel={() => { setSelectedId(shownId); setPendingId(null); }}
+          onConfirm={confirmSwitch}
+          onCancel={cancelSwitch}
           language={language}
         />
       )}
@@ -155,8 +112,8 @@ export default function ObjectDrawer({ objects, language, dateFormat, onOpenHist
               initialTab={editInitialTab}
               onClose={close}
               onOpenHistory={() => onOpenHistory(shownId)}
-              onRelocated={(newId) => { dirtyRef.current = false; setShownId(newId); setSelectedId(newId); }}
-              onDirtyChange={(d) => { dirtyRef.current = d; }}
+              onRelocated={relocate}
+              onDirtyChange={setDirty}
             />
           </Suspense>
         </div>
