@@ -1,14 +1,17 @@
 /**
  * Which Tailwind slot classes each pane container gets.
  *
- * The drawer always sits on the right. With it open only one list is visible:
- * the active one, moved into the left slot via `order-1` while the other gets
- * `hidden`. Both stay mounted — unmounting a StateList loses its column widths,
- * scroll position and focusedId.
+ * The drawer always sits on the right. DOM order inside the pane container is
+ * already `[panel 1][pane divider][panel 2][drawer divider][drawer]`, so both
+ * panes precede the drawer without any `order` class — hiding the inactive
+ * pane is enough to leave `[active panel][drawer]`. Both panes stay mounted
+ * even when hidden — unmounting a StateList loses its column widths, scroll
+ * position and focusedId.
  *
  * Below the `md` breakpoint (768 px, the same threshold Layout.tsx uses for
  * `isMobile`) even the surviving list steps aside: a table and an editor side
- * by side on a phone are both unreadable.
+ * by side on a phone are both unreadable. That's the only reason the visible
+ * pane still gets a class at all.
  */
 export interface PanelSlotInput {
   drawerOpen: boolean;
@@ -21,7 +24,7 @@ export interface PanelSlotClasses {
   panel2: string;
 }
 
-const VISIBLE = 'order-1 max-md:hidden';
+const VISIBLE = 'max-md:hidden';
 
 export function panelSlotClasses({ drawerOpen, panel2Open, activePanelIdx }: PanelSlotInput): PanelSlotClasses {
   if (!drawerOpen) return { panel1: '', panel2: '' };
