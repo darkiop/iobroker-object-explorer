@@ -7,6 +7,7 @@ import { useTheme } from '../context/ThemeContext';
 import HostConnectedButton from './HostConnectedButton';
 import { useUIContext } from '../context/UIContext';
 import { useFilterContext } from '../context/FilterContext';
+import { useSelectionContext } from '../context/SelectionContext';
 import { useInstallPrompt } from '../hooks/useInstallPrompt';
 import { formatTooltipTime } from './history/HistoryChartUtils';
 import Modal from './ui/Modal';
@@ -63,6 +64,11 @@ export default function Layout({ sidebar, children, apiConnected = true, realtim
   const startX = useRef(0);
   const startWidth = useRef(0);
   const sidebarWidthRef = useRef(sidebarWidth);
+  const collapsedRef = useRef(collapsed);
+  const { drawerOpen } = useSelectionContext();
+  /** Set when this component auto-collapsed the sidebar for the drawer, so
+   *  close can restore it — and a manual toggle in between can disclaim it. */
+  const autoCollapsedRef = useRef(false);
   const { theme, cycle } = useTheme();
   const [isFullscreen, setIsFullscreen] = useState(!!document.fullscreenElement);
 
@@ -113,9 +119,32 @@ export default function Layout({ sidebar, children, apiConnected = true, realtim
   }, [sidebarWidth]);
 
   useEffect(() => {
+    collapsedRef.current = collapsed;
+  }, [collapsed]);
+
+  // Auto-collapse the sidebar while the drawer is open to make room, but
+  // only in memory: LS_SIDEBAR_COLLAPSED is the user's stated preference and
+  // must not be overwritten by this. Restore on close only if we were the
+  // ones who collapsed it — a manual toggle in between clears the ref below.
+  useEffect(() => {
+    if (drawerOpen) {
+      if (!collapsedRef.current) {
+        autoCollapsedRef.current = true;
+        setCollapsed(true);
+        if (onSidebarToggle) setTimeout(onSidebarToggle, 210);
+      }
+    } else if (autoCollapsedRef.current) {
+      autoCollapsedRef.current = false;
+      setCollapsed(false);
+      if (onSidebarToggle) setTimeout(onSidebarToggle, 210);
+    }
+  }, [drawerOpen, onSidebarToggle]);
+
+  useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key === 'b') {
         e.preventDefault();
+        autoCollapsedRef.current = false;
         setCollapsed((c) => {
           const next = !c;
           localStorage.setItem(LS_SIDEBAR_COLLAPSED, String(next));
@@ -196,7 +225,7 @@ export default function Layout({ sidebar, children, apiConnected = true, realtim
       <header className="relative flex items-center justify-between px-4 py-3 bg-gray-100 border-b border-gray-200 dark:bg-gray-800 dark:border-gray-700 shrink-0">
         <div className="flex items-center gap-3">
           <button
-            onClick={() => { setCollapsed((c) => { const next = !c; localStorage.setItem(LS_SIDEBAR_COLLAPSED, String(next)); return next; }); if (onSidebarToggle) setTimeout(onSidebarToggle, 210); }}
+            onClick={() => { autoCollapsedRef.current = false; setCollapsed((c) => { const next = !c; localStorage.setItem(LS_SIDEBAR_COLLAPSED, String(next)); return next; }); if (onSidebarToggle) setTimeout(onSidebarToggle, 210); }}
             className={`p-1.5 rounded-lg transition-colors ${collapsed ? 'text-blue-600 bg-blue-500/15 hover:bg-blue-500/25 dark:text-blue-400 dark:bg-blue-500/20 dark:hover:bg-blue-500/30' : 'text-gray-500 hover:text-gray-700 hover:bg-gray-200 dark:text-gray-400 dark:hover:text-gray-200 dark:hover:bg-gray-700'}`}
             title={collapsed ? (language === 'en' ? `Expand sidebar (${isMac ? '⌘B' : 'Ctrl+B'})` : `Sidebar ausklappen (${isMac ? '⌘B' : 'Ctrl+B'})`) : (language === 'en' ? `Collapse sidebar (${isMac ? '⌘B' : 'Ctrl+B'})` : `Sidebar einklappen (${isMac ? '⌘B' : 'Ctrl+B'})`)}
             aria-label={collapsed ? (language === 'en' ? 'Expand sidebar' : 'Sidebar ausklappen') : (language === 'en' ? 'Collapse sidebar' : 'Sidebar einklappen')}
