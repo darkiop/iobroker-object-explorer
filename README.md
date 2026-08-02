@@ -148,7 +148,7 @@ Toggle with the **Columns2** icon in the header. Shows two independent datapoint
 - **Drag & drop to create aliases** (opt-in, dual-pane only): drag a datapoint from one pane onto an `alias.0.*` row or folder/device/channel header in the other to open the Create Alias dialog — see [Drag & drop to create aliases](#drag--drop-to-create-aliases)
 - **Reset Filters** button resets both panels simultaneously
 - **Hidden column tooltips**: when columns are hidden (e.g. Name, Ack, Timestamp), their values appear highlighted in blue at the top of the row hover tooltip
-- **Object editor takes the right slot** (drawer surface only): opening the editor from either panel moves the panel you're working in to the left and hides the other one — the drawer always sits on the right. Closing it restores both panels with their column widths and scroll position untouched. With the dialog surface (Settings → Display → "Open the object editor as a dialog") the editor is an overlay instead, so both panels stay exactly as they were underneath it
+- **Object editor always opens as a dialog in dual-pane mode**: two lists plus a drawer would leave nothing usable of either, so `editorSurface` resolves to the dialog regardless of the "Open the object editor as a dialog" setting — the editor is a portal overlay and both panels stay exactly as they were underneath it. Exception: if the drawer was already open in single-pane mode when you turn dual-pane on, it stays open (taking the right slot, hiding the other panel) until you close it — the surface only re-resolves the next time the editor opens, so an in-progress edit is never dropped by the layout change
 
 ---
 
@@ -196,13 +196,16 @@ Toggle with the **Columns2** icon in the header. Shows two independent datapoint
 | Room | Derived from `enum.rooms.*`; editable on click (dropdown with all available rooms) |
 | Function | Derived from `enum.functions.*`; editable on click (dropdown with all available functions) |
 | Role | Inline-editable with autocomplete (portal dropdown) |
+| Type | `common.type` (state/number/string/boolean/...); inline-editable dropdown |
 | Value | Left-aligned; truncated to 20 chars (tooltip shows full value). Inline indicators: green ▲ / red ▼ trend arrow when a numeric value rose/fell since the last refresh; ⚠ triangle when the value is near (yellow) or outside (red) the `min`/`max` range; pencil (on hover) opens the value editor. Booleans show green (true) / red (false), `null` is greyed out. Editable datapoints with role `switch` render a toggle, role `button` a ⚡ trigger button (non-expert mode); `url` values render as clickable links |
-| Unit | Unit of the value |
+| Unit | Unit of the value; inline-editable dropdown with autocomplete |
 | Ack | Green (acknowledged) / yellow (unacknowledged) dot |
 | Last Update | Timestamp `DD.MM.YYYY HH:MM:SS` |
 | **Delete** | Trash icon with confirmation dialog (last column, always visible) |
 
 All data columns (except + and Delete) can be toggled via the **column picker dropdown**. The selection is saved in `localStorage`.
+
+Name, Room, Function, Role, Type, Value, and Unit are the seven inline-editable cells; **while the object editor drawer is open they lock** — pencil icons hide and clicks do nothing, since the drawer is already editing that row. The Value column's boolean switch and its ⚡ trigger button are exempt (they actuate the datapoint, not an editor), and the batch bar for checked rows is unaffected. Locking applies to the drawer surface only — with the dialog surface the table sits behind the overlay and is unreachable regardless. See [Object Editor](#object-editor-objecteditor).
 
 #### Column Management
 
@@ -221,7 +224,7 @@ All data columns (except + and Delete) can be toggled via the **column picker dr
 
 #### Row Actions
 
-- **Click row**: opens the object editor with live value, object metadata, and edit controls. By default it's a resizable drawer on the right — the table stays visible and ↑/↓ moves the selection with the drawer following immediately. With the opt-in dialog surface (Settings → Display), it opens as a full-screen dialog instead and the table is not reachable while it's open
+- **Click row**: opens the object editor with live value, object metadata, and edit controls. By default it's a resizable drawer on the right — the table stays visible and ↑/↓ moves the selection with the drawer following immediately, though the row's own inline cell editors lock while the drawer is open (see the column table above). With the opt-in dialog surface (Settings → Display), or whenever dual-pane view is on, it opens as a full-screen dialog instead and the table is not reachable while it's open
 - **Right-click row**: opens context menu (see below)
 - **History icon**: opens the History modal directly
 - **Delete icon** (far right): shows confirmation dialog before irreversible deletion
@@ -324,7 +327,7 @@ Opened via the gear icon in the header. Changes are applied only on **Save** (dr
 | Show type icons | on/off | on | Shows a small type icon (state/device/channel/folder) in the table |
 | Animate group expand/collapse | on/off | off | Smooth CSS animation when expanding/collapsing path groups |
 | Hide alias source/target lines | on/off | off | Hides the extra sub-rows showing an alias's source/target datapoint beneath the alias row |
-| Open the object editor as a dialog | on/off | off | Off puts the editor in a resizable column on the right and keeps the table visible (the drawer); on restores the full-screen dialog. Takes effect the next time the editor opens — changing it while the editor is open does nothing until you close and reopen it |
+| Open the object editor as a dialog | on/off | off | Off puts the editor in a resizable column on the right and keeps the table visible (the drawer); on restores the full-screen dialog. Takes effect the next time the editor opens — changing it while the editor is open does nothing until you close and reopen it. With dual-pane view on, this toggle has no visible effect — dual-pane always forces the dialog either way |
 | Drag & drop to create aliases | on/off | off | Lets you drag a datapoint row onto an `alias.0.*` row or folder/device/channel header (dual-pane view only) to open the Create Alias dialog pre-filled; off by default to avoid click latency from the native `draggable` attribute — see [Drag & drop to create aliases](#drag--drop-to-create-aliases) |
 | Back up database values before deleting | on/off | on | Downloads a JSON dump of the affected rows before delete-all, the 3-month purge, dedupe, orphan delete and deleting a single row. If the export fails, nothing is deleted — see [Backup & Restore](#backup--restore-db-values) |
 | Sidebar tree font size | S / M / L / XL | M | Text size in the object tree |
@@ -349,16 +352,17 @@ Opened via the gear icon in the header. Changes are applied only on **Save** (dr
 
 ### Object Editor (ObjectEditor)
 
-Opened via **row click**, **right-click → "Edit object"**, the tree's folder pencil / context menu, or the palette command **"Toggle object editor"**. The editor itself (`ObjectEditor`) is the same component either way; which frame it renders in is a setting — **Settings → Display → "Open the object editor as a dialog"**, off by default:
+Opened via **row click**, **right-click → "Edit object"**, the tree's folder pencil / context menu, or the palette command **"Toggle object editor"**. The editor itself (`ObjectEditor`) is the same component either way; which frame it renders in resolves from **Settings → Display → "Open the object editor as a dialog"** (off by default) **or** from dual-pane view — either one being on selects the dialog:
 
-- **Drawer** (default, `ObjectDrawer`) — a **resizable column on the right**; the table stays visible next to it
+- **Drawer** (default, `ObjectDrawer`) — a **resizable column on the right**; the table stays visible next to it. Only available in single-pane mode
   - **Divider**: drag to resize (25–70% of the content width); double-click resets to 40%. Width persists across sessions
   - **Follows the selection**: with the drawer open, ↑/↓ in the table moves the selection and the drawer swaps content immediately — no extra click needed
-  - **Dual-pane mode**: the drawer always takes the right slot — the panel you opened it from moves to the left, the other panel hides until the drawer closes
+  - **Locks the table's inline cell editors**: while the drawer is open, the seven `Editable*` cells (Name, Role, Unit, Type, Value, Room, Function) render read-only — pencil icons hidden, clicks inert — so a stray click while paging with ↑/↓ can't pop a dropdown out from under the drawer. The Value column's boolean switch and ⚡ trigger button still work (they actuate the datapoint, not an editor), and the batch bar is unaffected. Only the drawer locks them; the dialog surface already makes the table unreachable
   - **Below 768 px viewport width**: the drawer takes the full content width and the list hides
   - The sidebar collapses automatically while the drawer is open and comes back on close, unless you toggled it yourself in the meantime
-- **Dialog** (opt-in, `ObjectEditModal`) — the pre-drawer full-screen dialog, a plain overlay. None of the drawer's layout behaviours apply: the table is unreachable while it's open, so ↑/↓ only move the focus ring (not the editor), no panel is hidden in dual-pane mode, and the sidebar does not auto-collapse — the overlay already covers it
-- **The surface is frozen for the lifetime of an editor session**: flipping the setting while the editor is open does nothing until you close and reopen it. This is deliberate — it stops the frame from being swapped out from under an unsaved draft
+- **Dialog** (opt-in via the setting, or forced by dual-pane view, `ObjectEditModal`) — the pre-drawer full-screen dialog, a plain overlay. None of the drawer's layout behaviours apply: the table is unreachable while it's open, so ↑/↓ only move the focus ring (not the editor), no panel is hidden in dual-pane mode, and the sidebar does not auto-collapse — the overlay already covers it
+- **Dual-pane view forces the dialog**: two lists plus a drawer would leave nothing usable of either, so turning on dual-pane view selects the dialog surface even with the setting off. See [Dual-Pane View](#dual-pane-view)
+- **The surface is frozen for the lifetime of an editor session**: flipping the setting, or toggling dual-pane view, while the editor is open does nothing until you close and reopen it. This is deliberate — it stops the frame from being swapped out from under an unsaved draft. Concretely: opening the drawer in single-pane mode and then turning dual-pane on keeps the drawer mounted (coexisting with both panels) until you close it
 - **Escape**: closes the editor, either surface (after a confirm if there are unsaved changes); Escape in the table still just clears the focus ring
 - **Tabs**: Details, JSON, Alias (only for `alias.*` ids), Custom Settings, SmartName, Scripts, and History (only when history is configured)
   - **Details**: editable fields (name, type, role, unit, description, min/max, read/write); live value with controls (switch/button/number/boolean/text based on type and role); expert mode (wrench icon) for free-form value input. Fields save individually as you leave them, like before
