@@ -814,7 +814,19 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
     'trash': () => setTrashOpen(true),
     'script-index': () => setConfirmScriptRefresh(true),
     'toggle-group': () => onToggleGroupByPath?.(),
-    'toggle-drawer': () => setEditorOpen((v) => !v),
+    'toggle-drawer': () => {
+      // With nothing selected, `shownId` inside useEditorSelection has
+      // nothing to show either — flipping `editorOpen` to true just leaves
+      // it stuck on, with both frames rendering nothing. Fall back to the
+      // keyboard-focused row (the same one Enter would select, see the
+      // container's Escape/Enter handling above) so the palette command
+      // does something visible instead of silently arming a no-op flag.
+      if (selectedId !== null) { setEditorOpen((v) => !v); return; }
+      if (focusedId !== null && filteredIds.includes(focusedId)) {
+        onSelect(focusedId);
+        setEditorOpen(true);
+      }
+    },
     'toggle-desc': () => persistSettings({ ...appSettings, showDesc: !showDesc }),
     'toggle-alias-rows': () => persistSettings({ ...appSettings, hideAliasSubRows: !hideAliasSubRows }),
     'fit-columns': () => fitToContainer(),
