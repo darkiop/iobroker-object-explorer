@@ -155,6 +155,47 @@ describe('SelectionContext — editorSurface freezes for the editor session', ()
   })
 })
 
+describe('SelectionContext — editorSurface forces modal in dual-pane mode', () => {
+  function useBoth() {
+    return { selection: useSelectionContext(), settings: useAppSettingsContext() }
+  }
+
+  it('resolves to modal when panel2Open is true, even with editorAsModal false', () => {
+    const { result } = renderHook(useBoth, { wrapper })
+    expect(result.current.selection.editorSurface).toBe('drawer')
+
+    act(() => {
+      result.current.settings.setAppSettings((prev) => ({ ...prev, panel2Open: true, editorAsModal: false }))
+    })
+    expect(result.current.selection.editorSurface).toBe('modal')
+  })
+
+  it('turning panel2Open on while the editor is open does not flip the surface mid-session', () => {
+    const { result } = renderHook(useBoth, { wrapper })
+    expect(result.current.selection.editorSurface).toBe('drawer')
+
+    act(() => { result.current.selection.setEditorOpen(true) })
+    act(() => {
+      result.current.settings.setAppSettings((prev) => ({ ...prev, panel2Open: true }))
+    })
+    // The freeze applies to panel2Open exactly like editorAsModal — the
+    // surface must not change while the editor is open.
+    expect(result.current.selection.editorSurface).toBe('drawer')
+  })
+
+  it('resolves to modal after closing and reopening with panel2Open still on', () => {
+    const { result } = renderHook(useBoth, { wrapper })
+    act(() => { result.current.selection.setEditorOpen(true) })
+    act(() => {
+      result.current.settings.setAppSettings((prev) => ({ ...prev, panel2Open: true }))
+    })
+    expect(result.current.selection.editorSurface).toBe('drawer')
+
+    act(() => { result.current.selection.setEditorOpen(false) })
+    expect(result.current.selection.editorSurface).toBe('modal')
+  })
+})
+
 describe('SelectionContext — editorSurface: no frame swap while open (integration)', () => {
   // Stand-ins for ObjectDrawer/ObjectEditModal: each is a distinct component
   // holding its own local state, so a remount (the bug this freeze prevents)

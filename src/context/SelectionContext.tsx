@@ -13,13 +13,18 @@ interface SelectionContextValue {
   editorOpen: boolean;
   /**
    * Which frame is mounted for the current (or next) editor session.
-   * Resolved from `AppSettings.editorAsModal`, but frozen for the lifetime of
-   * an open editor — it only re-resolves while `editorOpen` is false. If it
-   * tracked the setting live, flipping it while a draft was dirty would swap
-   * the mounted frame (ObjectDrawer <-> ObjectEditModal) out from under the
-   * user: React unmounts the old one, the draft and its dirty gate go with
-   * it, and nothing ever prompts. Freezing means the new value takes effect
-   * the next time the editor opens, not mid-session.
+   * Resolved from `AppSettings.editorAsModal`, but forced to `'modal'`
+   * whenever `AppSettings.panel2Open` is true — two lists plus a drawer
+   * leaves nothing usable of either, so dual-pane always gets the dialog
+   * regardless of the drawer/modal setting. Frozen for the lifetime of an
+   * open editor — it only re-resolves while `editorOpen` is false. If it
+   * tracked either input live, flipping it while a draft was dirty would
+   * swap the mounted frame (ObjectDrawer <-> ObjectEditModal) out from under
+   * the user: React unmounts the old one, the draft and its dirty gate go
+   * with it, and nothing ever prompts. Freezing means the new value takes
+   * effect the next time the editor opens, not mid-session — so opening the
+   * drawer in single-pane mode and then switching the second pane on keeps
+   * the drawer mounted (coexisting with two panes) until the editor closes.
    *
    * Single source of truth: every consumer that needs to know the surface
    * (App.tsx, Layout.tsx, StateList.tsx, panelSlotClasses) reads this field,
@@ -62,7 +67,7 @@ export function SelectionContextProvider({ children }: { children: ReactNode }) 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [editorOpen, setEditorOpen] = useState(false);
   const [editorSurface, setEditorSurface] = useState<EditorSurface>(
-    () => (appSettings.editorAsModal ? 'modal' : 'drawer')
+    () => (appSettings.panel2Open || appSettings.editorAsModal ? 'modal' : 'drawer')
   );
   const [editInitialTab, setEditInitialTab] = useState<EditTab | undefined>(undefined);
   const [historyModalId, setHistoryModalId] = useState<string | null>(null);
@@ -75,9 +80,9 @@ export function SelectionContextProvider({ children }: { children: ReactNode }) 
   // Re-resolve only while closed — see the field's doc comment for why.
   useEffect(() => {
     if (editorOpen) return;
-    const resolved: EditorSurface = appSettings.editorAsModal ? 'modal' : 'drawer';
+    const resolved: EditorSurface = appSettings.panel2Open || appSettings.editorAsModal ? 'modal' : 'drawer';
     setEditorSurface((prev) => (prev === resolved ? prev : resolved));
-  }, [editorOpen, appSettings.editorAsModal]);
+  }, [editorOpen, appSettings.panel2Open, appSettings.editorAsModal]);
 
   const value = useMemo<SelectionContextValue>(() => ({
     selectedId, editorOpen, editorSurface, editInitialTab, historyModalId, newDatapointInitialId,
