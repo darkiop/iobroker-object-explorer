@@ -11,6 +11,7 @@ import SearchBar, { type SearchBarHandle } from './components/SearchBar';
 import StateTree from './components/StateTree';
 import StateList from './components/statelist/StateList';
 const ObjectDrawer = lazy(() => import('./components/editor/ObjectDrawer'));
+const ObjectEditModal = lazy(() => import('./components/editor/ObjectEditModal'));
 const HistoryModal = lazy(() => import('./components/modals/HistoryModal'));
 const NewDatapointModal = lazy(() => import('./components/modals/NewDatapointModal'));
 const HelpModal = lazy(() => import('./components/modals/HelpModal'));
@@ -895,6 +896,16 @@ function AppContent() {
             />
           </Suspense>
         )}
+        {appSettings.editorAsModal && (
+          <Suspense fallback={null}>
+            <ObjectEditModal
+              objects={allObjects}
+              language={appSettings.language}
+              dateFormat={appSettings.dateFormat}
+              onOpenHistory={(id) => setHistoryModalId(id)}
+            />
+          </Suspense>
+        )}
         {newDatapointInitialId !== null && (
           <Suspense fallback={null}>
             <NewDatapointModal
@@ -1030,15 +1041,17 @@ function AppContent() {
             </PanelContextProvider>
           )}
 
-          <Suspense fallback={null}>
-            <ObjectDrawer
-              objects={allObjects}
-              language={appSettings.language}
-              dateFormat={appSettings.dateFormat}
-              onOpenHistory={(id) => setHistoryModalId(id)}
-              containerRef={panelContainerRef}
-            />
-          </Suspense>
+          {!appSettings.editorAsModal && (
+            <Suspense fallback={null}>
+              <ObjectDrawer
+                objects={allObjects}
+                language={appSettings.language}
+                dateFormat={appSettings.dateFormat}
+                onOpenHistory={(id) => setHistoryModalId(id)}
+                containerRef={panelContainerRef}
+              />
+            </Suspense>
+          )}
         </div>
       </div>
     </Layout>

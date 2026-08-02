@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import type { ReactNode } from 'react';
 import { AlertTriangle, X } from 'lucide-react';
-import Modal from '../ui/Modal';
+import Modal, { type ModalLayer } from '../ui/Modal';
 
 interface Props {
   title: string;
@@ -14,9 +14,12 @@ interface Props {
   onConfirm: () => void;
   onCancel: () => void;
   language?: 'en' | 'de';
+  /** Stacking layer for the shared `ui/Modal` shell — pass `'nested'` when this
+   *  confirm is opened from inside another dialog. Default 'base'. */
+  layer?: ModalLayer;
 }
 
-export default function ConfirmDialog({ title, message, description, confirmLabel, extra, confirmDisabled, onConfirm, onCancel, language = 'en' }: Props) {
+export default function ConfirmDialog({ title, message, description, confirmLabel, extra, confirmDisabled, onConfirm, onCancel, language = 'en', layer }: Props) {
   const isEn = language === 'en';
   const effectiveConfirmLabel = confirmLabel ?? (isEn ? 'Delete' : 'Löschen');
   const effectiveDescription = description ?? (isEn ? 'The following datapoint will be deleted permanently:' : 'Folgender Datenpunkt wird unwiderruflich gelöscht:');
@@ -35,6 +38,7 @@ export default function ConfirmDialog({ title, message, description, confirmLabe
       panelClassName="w-full max-w-sm"
       closeOnEscape={false}
       titleId="confirm-dialog-title"
+      {...(layer ? { layer } : {})}
     >
         <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200 dark:border-gray-700">
           <div className="flex items-center gap-2 text-red-500">

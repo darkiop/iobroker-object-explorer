@@ -157,6 +157,7 @@ export default function SettingsModal({ namespaceSuggestions = [] }: { namespace
       includeIdPrefixes: settingsDraft.includeIdPrefixes ?? [],
       dragDropEnabled: settingsDraft.dragDropEnabled ?? false,
       drawerWidth: appSettings.drawerWidth,
+      editorAsModal: settingsDraft.editorAsModal,
       dbBackupBeforeDelete: settingsDraft.dbBackupBeforeDelete ?? true,
       trashEnabled: settingsDraft.trashEnabled ?? true,
       trashRetentionDays: settingsDraft.trashRetentionDays ?? 30,
@@ -323,6 +324,15 @@ export default function SettingsModal({ namespaceSuggestions = [] }: { namespace
                     {isEn
                       ? 'Shows text next to the icons in the toolbar buttons; off shows icons only.'
                       : 'Zeigt Text neben den Icons der Toolbar-Buttons an; aus zeigt nur die Icons.'}
+                  </p>
+                </div>
+                <div className="flex flex-col gap-1">
+                  <SettingsToggleRow isEn={isEn} labelEn="Open the object editor as a dialog" labelDe="Objekt-Editor als Dialog öffnen"
+                    value={settingsDraft.editorAsModal} onToggle={() => setSettingsDraft((prev) => ({ ...prev, editorAsModal: !prev.editorAsModal }))} />
+                  <p className="text-[11px] text-gray-400 dark:text-gray-500 leading-relaxed pl-1">
+                    {isEn
+                      ? 'Off puts the editor in a resizable column on the right and keeps the table visible; on restores the full-screen dialog.'
+                      : 'Aus zeigt den Editor als breitenverstellbare Spalte rechts, die Tabelle bleibt sichtbar; an bringt den Vollbild-Dialog zurück.'}
                   </p>
                 </div>
                 <div className="flex flex-col gap-1">

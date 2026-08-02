@@ -93,6 +93,9 @@ export interface AppSettings {
   /** Width of the object drawer in percent of the panel area. Written on
    *  mouseup only — persisting on every mousemove would hammer localStorage. */
   drawerWidth: number;
+  /** When on, the object editor opens as a full-screen dialog (the pre-drawer
+   *  behavior) instead of the resizable right-hand column. Off by default. */
+  editorAsModal: boolean;
   /** When on, every destructive database action (delete-all, 3-month purge,
    *  dedupe, orphan delete) downloads a JSON dump of the affected rows first and
    *  aborts the delete if that export fails. On by default. */
@@ -157,6 +160,7 @@ export function getDefaultAppSettings(): AppSettings {
     includeIdPrefixes: [],
     dragDropEnabled: false,
     drawerWidth: DRAWER_WIDTH_DEFAULT,
+    editorAsModal: false,
     dbBackupBeforeDelete: true,
     trashEnabled: true,
     trashRetentionDays: 30,
@@ -272,6 +276,7 @@ export function loadAppSettings(): AppSettings {
         : [],
       dragDropEnabled: parsed.dragDropEnabled === true,
       drawerWidth: clampDrawerWidth(parsed.drawerWidth),
+      editorAsModal: parsed.editorAsModal === true,
       // Default on: an absent key (settings saved before this feature existed)
       // must mean "backup enabled", so `!== false` rather than `=== true`.
       dbBackupBeforeDelete: parsed.dbBackupBeforeDelete !== false,
