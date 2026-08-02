@@ -82,7 +82,7 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
   const { setFocusedPanel } = useCommands();
   const markFocused = React.useCallback(() => setFocusedPanel(panelId), [setFocusedPanel, panelId]);
   const { treeSearch } = useFilterContext();
-  const { selectedId, setSelectedId: onSelect, setHistoryModalId: _setHistoryModalId, setEnumManagerOpen, setAliasReplaceInitialStr, setEditInitialTab, setAutoAliasDeviceId, setAutoAliasSourceIds, drawerOpen, setDrawerOpen } = useSelectionContext();
+  const { selectedId, setSelectedId: onSelect, setHistoryModalId: _setHistoryModalId, setEnumManagerOpen, setAliasReplaceInitialStr, setEditInitialTab, setAutoAliasDeviceId, setAutoAliasSourceIds, editorOpen, setEditorOpen } = useSelectionContext();
   const { appSettings, expertMode, scriptUsedIds, scriptsFetching, scriptLastUpdated, setScriptUsedIds, setConfirmScriptRefresh, handleToggleGroupByPath: _handleToggleGroupByPath, persistSettings } = useAppSettingsContext();
   const onToggleGroupByPath = onToggleGroupByPathOverride ?? _handleToggleGroupByPath;
 
@@ -90,15 +90,15 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
   const groupByPath = groupByPathOverride !== undefined ? groupByPathOverride : settingsGroupByPath;
   const onOpenEnumManager = React.useCallback(() => setEnumManagerOpen(true), [setEnumManagerOpen]);
   const onOpenAliasReplace = React.useCallback((initialStr?: string) => setAliasReplaceInitialStr(initialStr ?? null), [setAliasReplaceInitialStr]);
-  const onEditClick = React.useCallback((id: string) => { onSelect(id); setEditInitialTab('details'); setDrawerOpen(true); }, [onSelect, setEditInitialTab, setDrawerOpen]);
-  const onScriptsClick = React.useCallback((id: string) => { onSelect(id); setEditInitialTab('scripts'); setDrawerOpen(true); }, [onSelect, setEditInitialTab, setDrawerOpen]);
-  const onCustomClick = React.useCallback((id: string) => { onSelect(id); setEditInitialTab('custom'); setDrawerOpen(true); }, [onSelect, setEditInitialTab, setDrawerOpen]);
-  const onAliasClick = React.useCallback((id: string) => { onSelect(id); setEditInitialTab('alias'); setDrawerOpen(true); }, [onSelect, setEditInitialTab, setDrawerOpen]);
-  const onSmartNameClick = React.useCallback((id: string) => { onSelect(id); setEditInitialTab('smartname'); setDrawerOpen(true); }, [onSelect, setEditInitialTab, setDrawerOpen]);
+  const onEditClick = React.useCallback((id: string) => { onSelect(id); setEditInitialTab('details'); setEditorOpen(true); }, [onSelect, setEditInitialTab, setEditorOpen]);
+  const onScriptsClick = React.useCallback((id: string) => { onSelect(id); setEditInitialTab('scripts'); setEditorOpen(true); }, [onSelect, setEditInitialTab, setEditorOpen]);
+  const onCustomClick = React.useCallback((id: string) => { onSelect(id); setEditInitialTab('custom'); setEditorOpen(true); }, [onSelect, setEditInitialTab, setEditorOpen]);
+  const onAliasClick = React.useCallback((id: string) => { onSelect(id); setEditInitialTab('alias'); setEditorOpen(true); }, [onSelect, setEditInitialTab, setEditorOpen]);
+  const onSmartNameClick = React.useCallback((id: string) => { onSelect(id); setEditInitialTab('smartname'); setEditorOpen(true); }, [onSelect, setEditInitialTab, setEditorOpen]);
   const handleRowSelect = React.useCallback((id: string) => {
     onSelect(id);
-    setDrawerOpen(true);
-  }, [onSelect, setDrawerOpen]);
+    setEditorOpen(true);
+  }, [onSelect, setEditorOpen]);
 
   const effectiveDefaults: Record<SortKey, number> = { ...BUILTIN_DEFAULT_WIDTHS, ...(customDefaultWidths ?? {}) };
   const effectiveMin: Partial<Record<SortKey, number>> = { ...BUILTIN_MIN_WIDTHS, ...(customMinWidths ?? {}) };
@@ -614,8 +614,8 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
   const handleRowEditJsonClick = React.useCallback((id: string) => {
     setEditInitialTab('json');
     onSelect(id);
-    setDrawerOpen(true);
-  }, [setEditInitialTab, onSelect, setDrawerOpen]);
+    setEditorOpen(true);
+  }, [setEditInitialTab, onSelect, setEditorOpen]);
   const handleOpenValueModal = React.useCallback((id: string) => {
     setValueEditId(id);
   }, []);
@@ -777,7 +777,7 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
         key: e.key,
         focusedId,
         filteredIds,
-        drawerOpen,
+        editorOpen,
       });
       if (nextId !== null) {
         setFocusedId(nextId);
@@ -813,7 +813,7 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
     'trash': () => setTrashOpen(true),
     'script-index': () => setConfirmScriptRefresh(true),
     'toggle-group': () => onToggleGroupByPath?.(),
-    'toggle-drawer': () => setDrawerOpen((v) => !v),
+    'toggle-drawer': () => setEditorOpen((v) => !v),
     'toggle-desc': () => persistSettings({ ...appSettings, showDesc: !showDesc }),
     'toggle-alias-rows': () => persistSettings({ ...appSettings, hideAliasSubRows: !hideAliasSubRows }),
     'fit-columns': () => fitToContainer(),
@@ -1281,7 +1281,7 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
                         {item.prefix && objects[item.prefix] && (
                           <Tooltip content={isEn ? 'Edit object' : 'Objekt bearbeiten'}>
                             <button
-                              onClick={(e) => { e.stopPropagation(); onSelect(item.prefix); setDrawerOpen(true); }}
+                              onClick={(e) => { e.stopPropagation(); onSelect(item.prefix); setEditorOpen(true); }}
                               className="ml-1 opacity-0 group-hover/sep:opacity-100 transition-opacity text-gray-400 hover:text-gray-900 dark:text-gray-500 dark:hover:text-white"
                             >
                               <Pencil size={12} />
@@ -1543,7 +1543,7 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
       onCloseNewAlias={() => setNewAliasOpen(false)}
       onCloseImport={() => setImportOpen(false)}
       onCloseOptimize={() => { setOptimizeOpen(false); setOptimizePath(undefined); }}
-      onOpenEditFromOptimize={(id) => { setOptimizeOpen(false); setOptimizePath(undefined); onSelect(id); setDrawerOpen(true); }}
+      onOpenEditFromOptimize={(id) => { setOptimizeOpen(false); setOptimizePath(undefined); onSelect(id); setEditorOpen(true); }}
       onCloseHistory={() => { setHistoryModalId(null); setHistoryInitialExtra([]); }}
       onCloseValueEdit={() => setValueEditId(null)}
       onConfirmDeleteId={(permanent) => { deleteObject.mutate({ id: deletingId!, permanent }); setDeletingId(null); }}
@@ -1573,7 +1573,7 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
       onCtxOptimize={(id) => { setOptimizeOpen(true); setOptimizePath(id); setCtxMenu(null); }}
       onCtxEditRoom={(id) => setRoomEditId(id)}
       onCtxEditFunction={(id) => setFnEditId(id)}
-      onCtxEditObject={(id) => { onSelect(id); setEditInitialTab('details'); setDrawerOpen(true); }}
+      onCtxEditObject={(id) => { onSelect(id); setEditInitialTab('details'); setEditorOpen(true); }}
       onCtxCopySource={(id) => setCopySourceId(id)}
       onCtxRename={(id) => setRenameId(id)}
       onCtxMove={(id) => setMoveId(id)}

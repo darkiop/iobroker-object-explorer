@@ -154,7 +154,7 @@ function AppContent() {
 
   // ── Selection Context ────────────────────────────────────────────────────
   const {
-    setSelectedId, drawerOpen,
+    setSelectedId, editorOpen,
     historyModalId, setHistoryModalId, newDatapointInitialId, setNewDatapointInitialId,
     enumManagerOpen, setEnumManagerOpen, aliasReplaceInitialStr, setAliasReplaceInitialStr,
     autoAliasDeviceId, setAutoAliasDeviceId,
@@ -242,12 +242,12 @@ function AppContent() {
 
   // Refit both panel columns whenever panel width changes (drag, double-click, any future trigger)
   useEffect(() => {
-    if (!appSettings.panel2Open && !drawerOpen) return;
+    if (!appSettings.panel2Open && !editorOpen) return;
     requestAnimationFrame(() => {
       stateListRef.current?.fitToContainer();
       p2StateListRef.current?.fitToContainer();
     });
-  }, [p1Width, appSettings.panel2Open, drawerOpen, appSettings.drawerWidth]);
+  }, [p1Width, appSettings.panel2Open, editorOpen, appSettings.drawerWidth]);
 
   // ── Connectivity ─────────────────────────────────────────────────────────
   const lpConnectedRef = useRef(false);
@@ -544,7 +544,7 @@ function AppContent() {
 
   // ── Render ───────────────────────────────────────────────────────────────
   const slots = panelSlotClasses({
-    drawerOpen,
+    editorOpen,
     panel2Open: appSettings.panel2Open,
     activePanelIdx,
   });
@@ -930,7 +930,7 @@ function AppContent() {
           {/* ── Panel 1 ── */}
           <div
             className={`flex flex-col min-w-0 overflow-hidden ${activePanelIdx === 0 && appSettings.panel2Open ? 'border-t-2 border-blue-500' : 'border-t-2 border-transparent'} ${slots.panel1}`}
-            style={drawerOpen
+            style={editorOpen
               ? { flex: '1' }
               : appSettings.panel2Open
                 ? { flex: 'none', width: `${p1Width}%` }
@@ -974,7 +974,7 @@ function AppContent() {
           </div>
 
           {/* ── Divider ── */}
-          {appSettings.panel2Open && !drawerOpen && (
+          {appSettings.panel2Open && !editorOpen && (
             <div
               className="w-1 shrink-0 bg-gray-200 dark:bg-gray-700 hover:bg-blue-400 dark:hover:bg-blue-600 active:bg-blue-500 cursor-col-resize transition-colors select-none"
               onMouseDown={handleDividerMouseDown}

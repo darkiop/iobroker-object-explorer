@@ -4,9 +4,9 @@ type EditTab = 'details' | 'json' | 'alias' | 'custom' | 'scripts' | 'smartname'
 
 interface SelectionContextValue {
   selectedId: string | null;
-  /** Whether the object drawer occupies the right slot. Independent of
-   *  selectedId: the table keeps a highlighted row with the drawer closed. */
-  drawerOpen: boolean;
+  /** Whether the object editor (drawer or dialog) is open. Independent of
+   *  selectedId: the table keeps a highlighted row with the editor closed. */
+  editorOpen: boolean;
   editInitialTab: EditTab | undefined;
   historyModalId: string | null;
   newDatapointInitialId: string | null;
@@ -16,7 +16,7 @@ interface SelectionContextValue {
   /** Restricts AutoCreateAliasModal to these source states; null = every child state. */
   autoAliasSourceIds: string[] | null;
   setSelectedId: React.Dispatch<React.SetStateAction<string | null>>;
-  setDrawerOpen: React.Dispatch<React.SetStateAction<boolean>>;
+  setEditorOpen: React.Dispatch<React.SetStateAction<boolean>>;
   setEditInitialTab: React.Dispatch<React.SetStateAction<EditTab | undefined>>;
   setHistoryModalId: React.Dispatch<React.SetStateAction<string | null>>;
   setNewDatapointInitialId: React.Dispatch<React.SetStateAction<string | null>>;
@@ -36,7 +36,7 @@ export function useSelectionContext(): SelectionContextValue {
 
 export function SelectionContextProvider({ children }: { children: ReactNode }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [editorOpen, setEditorOpen] = useState(false);
   const [editInitialTab, setEditInitialTab] = useState<EditTab | undefined>(undefined);
   const [historyModalId, setHistoryModalId] = useState<string | null>(null);
   const [newDatapointInitialId, setNewDatapointInitialId] = useState<string | null>(null);
@@ -46,13 +46,13 @@ export function SelectionContextProvider({ children }: { children: ReactNode }) 
   const [autoAliasSourceIds, setAutoAliasSourceIds] = useState<string[] | null>(null);
 
   const value = useMemo<SelectionContextValue>(() => ({
-    selectedId, drawerOpen, editInitialTab, historyModalId, newDatapointInitialId,
+    selectedId, editorOpen, editInitialTab, historyModalId, newDatapointInitialId,
     enumManagerOpen, aliasReplaceInitialStr, autoAliasDeviceId, autoAliasSourceIds,
-    setSelectedId, setDrawerOpen, setEditInitialTab, setHistoryModalId, setNewDatapointInitialId,
+    setSelectedId, setEditorOpen, setEditInitialTab, setHistoryModalId, setNewDatapointInitialId,
     setEnumManagerOpen, setAliasReplaceInitialStr, setAutoAliasDeviceId, setAutoAliasSourceIds,
-  }), [selectedId, drawerOpen, editInitialTab, historyModalId, newDatapointInitialId,
+  }), [selectedId, editorOpen, editInitialTab, historyModalId, newDatapointInitialId,
     enumManagerOpen, aliasReplaceInitialStr, autoAliasDeviceId, autoAliasSourceIds,
-    setSelectedId, setDrawerOpen, setEditInitialTab, setHistoryModalId, setNewDatapointInitialId,
+    setSelectedId, setEditorOpen, setEditInitialTab, setHistoryModalId, setNewDatapointInitialId,
     setEnumManagerOpen, setAliasReplaceInitialStr, setAutoAliasDeviceId, setAutoAliasSourceIds]);
 
   return <SelectionContext.Provider value={value}>{children}</SelectionContext.Provider>;

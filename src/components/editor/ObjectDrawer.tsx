@@ -20,7 +20,7 @@ interface Props {
 
 export default function ObjectDrawer({ objects, language, dateFormat, onOpenHistory, containerRef }: Props) {
   const isEn = language === 'en';
-  const { selectedId, setSelectedId, drawerOpen, setDrawerOpen, editInitialTab } = useSelectionContext();
+  const { selectedId, setSelectedId, editorOpen, setEditorOpen, editInitialTab } = useSelectionContext();
   const { appSettings, handleSetDrawerWidth } = useAppSettingsContext();
 
   // The id actually on screen. It lags `selectedId` while a draft tab is dirty.
@@ -52,13 +52,13 @@ export default function ObjectDrawer({ objects, language, dateFormat, onOpenHist
   const resolvedOnce = resolvedForRef.current === shownId;
 
   useEffect(() => {
-    if (drawerOpen && shownId !== null && !liveObj && resolvedOnce) setDrawerOpen(false);
-  }, [drawerOpen, shownId, liveObj, resolvedOnce, setDrawerOpen]);
+    if (editorOpen && shownId !== null && !liveObj && resolvedOnce) setEditorOpen(false);
+  }, [editorOpen, shownId, liveObj, resolvedOnce, setEditorOpen]);
 
   const close = useCallback(() => {
-    setDrawerOpen(false);
+    setEditorOpen(false);
     setPendingId(null);
-  }, [setDrawerOpen]);
+  }, [setEditorOpen]);
 
   const handleKeyDown = useCallback((e: React.KeyboardEvent<HTMLDivElement>) => {
     if (e.key !== 'Escape') return;
@@ -101,7 +101,7 @@ export default function ObjectDrawer({ objects, language, dateFormat, onOpenHist
     document.addEventListener('mouseup', onMouseUp);
   }, [appSettings.drawerWidth, containerRef, handleSetDrawerWidth]);
 
-  if (!drawerOpen || shownId === null) return null;
+  if (!editorOpen || shownId === null) return null;
   // Same skeleton StateTree used to build for virtual folder nodes, so saving
   // in the editor still creates the object.
   const obj: IoBrokerObject = liveObj ?? {

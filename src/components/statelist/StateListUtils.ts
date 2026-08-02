@@ -66,7 +66,7 @@ export interface ArrowNavInput {
   key: 'ArrowUp' | 'ArrowDown';
   focusedId: string | null;
   filteredIds: string[];
-  drawerOpen: boolean;
+  editorOpen: boolean;
 }
 
 export interface ArrowNavResult {
@@ -78,11 +78,11 @@ export interface ArrowNavResult {
   select: boolean;
 }
 
-export function nextArrowSelection({ key, focusedId, filteredIds, drawerOpen }: ArrowNavInput): ArrowNavResult {
+export function nextArrowSelection({ key, focusedId, filteredIds, editorOpen }: ArrowNavInput): ArrowNavResult {
   const currentIndex = focusedId !== null ? filteredIds.indexOf(focusedId) : -1;
   const nextIndex = key === 'ArrowDown'
     ? Math.min(filteredIds.length - 1, currentIndex + 1)
     : Math.max(0, currentIndex > 0 ? currentIndex - 1 : 0);
   const nextId = filteredIds[nextIndex] ?? null;
-  return { nextId, nextIndex, select: drawerOpen && nextId !== null };
+  return { nextId, nextIndex, select: editorOpen && nextId !== null };
 }

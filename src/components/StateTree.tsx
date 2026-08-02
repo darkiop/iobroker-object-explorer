@@ -491,7 +491,7 @@ const TreeNodeComponent = memo(function TreeNodeComponent({
 
 function StateTree({ stateIds, allObjects, historyIds, smartIds, onCreateAtPath, onSearch, onTreeScope, onDropAlias }: StateTreeProps) {
   const { treeFilter, treeSearch, setTreeSearch, treeExpandSignal, pattern, historyOnly, smartOnly } = useFilterContext();
-  const { selectedId, setSelectedId, setDrawerOpen, setAliasReplaceInitialStr, setAutoAliasDeviceId, setAutoAliasSourceIds } = useSelectionContext();
+  const { selectedId, setSelectedId, setEditorOpen, setAliasReplaceInitialStr, setAutoAliasDeviceId, setAutoAliasSourceIds } = useSelectionContext();
   const { appSettings, persistSettings } = useAppSettingsContext();
 
   const language = appSettings.language;
@@ -509,12 +509,12 @@ function StateTree({ stateIds, allObjects, historyIds, smartIds, onCreateAtPath,
   // Kept out of TreeNodeComponent (memoized) so a SelectionContext subscription
   // there doesn't defeat memo — that context's value changes on every
   // selectedId change, which would re-render every tree node on each arrow-key
-  // step while the drawer is open (Task 8). setSelectedId/setDrawerOpen are
+  // step while the drawer is open (Task 8). setSelectedId/setEditorOpen are
   // stable useState setters, so this callback is stable too.
   const openInDrawer = useCallback((id: string) => {
     setSelectedId(id);
-    setDrawerOpen(true);
-  }, [setSelectedId, setDrawerOpen]);
+    setEditorOpen(true);
+  }, [setSelectedId, setEditorOpen]);
 
   const {
     expandSignal, setExpandSignal,

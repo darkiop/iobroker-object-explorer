@@ -65,7 +65,7 @@ export default function Layout({ sidebar, children, apiConnected = true, realtim
   const startWidth = useRef(0);
   const sidebarWidthRef = useRef(sidebarWidth);
   const collapsedRef = useRef(collapsed);
-  const { drawerOpen } = useSelectionContext();
+  const { editorOpen } = useSelectionContext();
   /** Set when this component auto-collapsed the sidebar for the drawer, so
    *  close can restore it — and a manual toggle in between can disclaim it. */
   const autoCollapsedRef = useRef(false);
@@ -127,7 +127,7 @@ export default function Layout({ sidebar, children, apiConnected = true, realtim
   // must not be overwritten by this. Restore on close only if we were the
   // ones who collapsed it — a manual toggle in between clears the ref below.
   useEffect(() => {
-    if (drawerOpen) {
+    if (editorOpen) {
       if (!collapsedRef.current) {
         autoCollapsedRef.current = true;
         setCollapsed(true);
@@ -138,7 +138,7 @@ export default function Layout({ sidebar, children, apiConnected = true, realtim
       setCollapsed(false);
       if (onSidebarToggle) setTimeout(onSidebarToggle, 210);
     }
-  }, [drawerOpen, onSidebarToggle]);
+  }, [editorOpen, onSidebarToggle]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {

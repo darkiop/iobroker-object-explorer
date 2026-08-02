@@ -10,9 +10,9 @@ import { SelectionContextProvider, useSelectionContext } from '../context/Select
 const LS_SIDEBAR_COLLAPSED = 'iobroker-explorer-sidebar-collapsed';
 
 function DrawerToggle() {
-  const { drawerOpen, setDrawerOpen } = useSelectionContext();
+  const { editorOpen, setEditorOpen } = useSelectionContext();
   return (
-    <button onClick={() => setDrawerOpen(!drawerOpen)}>toggle-drawer</button>
+    <button onClick={() => setEditorOpen(!editorOpen)}>toggle-drawer</button>
   );
 }
 

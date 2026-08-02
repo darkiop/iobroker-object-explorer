@@ -23,13 +23,13 @@ const initialObjects: Record<string, IoBrokerObject> = {
 
 function Harness() {
   const containerRef = useRef<HTMLDivElement>(null);
-  const { setSelectedId, setDrawerOpen } = useSelectionContext();
+  const { setSelectedId, setEditorOpen } = useSelectionContext();
   const [objects, setObjects] = useState(initialObjects);
   return (
     <div ref={containerRef}>
-      <button onClick={() => { setSelectedId('test.0.a'); setDrawerOpen(true); }}>open-a</button>
+      <button onClick={() => { setSelectedId('test.0.a'); setEditorOpen(true); }}>open-a</button>
       <button onClick={() => setSelectedId('test.0.b')}>select-b</button>
-      <button onClick={() => { setSelectedId('test.0.virtualFolder'); setDrawerOpen(true); }}>open-virtual</button>
+      <button onClick={() => { setSelectedId('test.0.virtualFolder'); setEditorOpen(true); }}>open-virtual</button>
       <button onClick={() => setObjects((prev) => { const next = { ...prev }; delete next['test.0.a']; return next; })}>delete-a</button>
       <ObjectDrawer
         objects={objects}

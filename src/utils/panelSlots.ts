@@ -14,7 +14,7 @@
  * pane still gets a class at all.
  */
 export interface PanelSlotInput {
-  drawerOpen: boolean;
+  editorOpen: boolean;
   panel2Open: boolean;
   activePanelIdx: number;
 }
@@ -26,8 +26,8 @@ export interface PanelSlotClasses {
 
 const VISIBLE = 'max-md:hidden';
 
-export function panelSlotClasses({ drawerOpen, panel2Open, activePanelIdx }: PanelSlotInput): PanelSlotClasses {
-  if (!drawerOpen) return { panel1: '', panel2: '' };
+export function panelSlotClasses({ editorOpen, panel2Open, activePanelIdx }: PanelSlotInput): PanelSlotClasses {
+  if (!editorOpen) return { panel1: '', panel2: '' };
   if (!panel2Open) return { panel1: VISIBLE, panel2: '' };
   return activePanelIdx === 1
     ? { panel1: 'hidden', panel2: VISIBLE }
