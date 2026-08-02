@@ -107,7 +107,7 @@ The app is then reachable at `http://localhost:8080`.
 └─────────────────────┴─────────────────────────────────────────────────────────┘
 ```
 
-Resizable drag handle sits between **StateTree** sidebar and main content. In **dual-pane mode** (`Columns2` icon) the right side renders a second independent `Toolbar + SearchBar + StateList` stack side by side. Opening the object editor takes over that right slot instead — see [Object Editor](#object-editor-objecteditor).
+Resizable drag handle sits between **StateTree** sidebar and main content. In **dual-pane mode** (`Columns2` icon) the right side renders a second independent `Toolbar + SearchBar + StateList` stack side by side. With the default drawer surface, opening the object editor takes over that right slot instead — see [Object Editor](#object-editor-objecteditor).
 
 | Area | Component | Notes |
 |---|---|---|
@@ -117,7 +117,7 @@ Resizable drag handle sits between **StateTree** sidebar and main content. In **
 | Search bar | inside `StateList.tsx` | Pattern input, quick/saved filters |
 | Table | `StateList.tsx` + `StateRow.tsx` | Virtualized rows, sortable/resizable columns |
 | Batch bar | `BatchComboControl.tsx` | Appears when rows are checked |
-| Object editor | `editor/ObjectDrawer.tsx` + `editor/ObjectEditor.tsx` | Resizable drawer on the right; opens on row click / right-click, table stays visible |
+| Object editor | `editor/ObjectDrawer.tsx` or `editor/ObjectEditModal.tsx` + `editor/ObjectEditor.tsx` | Resizable drawer on the right (default) or a full-screen dialog (opt-in setting); opens on row click / right-click |
 
 ---
 
@@ -148,7 +148,7 @@ Toggle with the **Columns2** icon in the header. Shows two independent datapoint
 - **Drag & drop to create aliases** (opt-in, dual-pane only): drag a datapoint from one pane onto an `alias.0.*` row or folder/device/channel header in the other to open the Create Alias dialog — see [Drag & drop to create aliases](#drag--drop-to-create-aliases)
 - **Reset Filters** button resets both panels simultaneously
 - **Hidden column tooltips**: when columns are hidden (e.g. Name, Ack, Timestamp), their values appear highlighted in blue at the top of the row hover tooltip
-- **Object editor takes the right slot**: opening the editor from either panel moves the panel you're working in to the left and hides the other one — the drawer always sits on the right. Closing it restores both panels with their column widths and scroll position untouched
+- **Object editor takes the right slot** (drawer surface only): opening the editor from either panel moves the panel you're working in to the left and hides the other one — the drawer always sits on the right. Closing it restores both panels with their column widths and scroll position untouched. With the dialog surface (Settings → Display → "Open the object editor as a dialog") the editor is an overlay instead, so both panels stay exactly as they were underneath it
 
 ---
 
@@ -221,7 +221,7 @@ All data columns (except + and Delete) can be toggled via the **column picker dr
 
 #### Row Actions
 
-- **Click row**: opens the object editor as a resizable drawer on the right with live value, object metadata, and edit controls; the table stays visible and ↑/↓ moves the selection with the drawer following immediately
+- **Click row**: opens the object editor with live value, object metadata, and edit controls. By default it's a resizable drawer on the right — the table stays visible and ↑/↓ moves the selection with the drawer following immediately. With the opt-in dialog surface (Settings → Display), it opens as a full-screen dialog instead and the table is not reachable while it's open
 - **Right-click row**: opens context menu (see below)
 - **History icon**: opens the History modal directly
 - **Delete icon** (far right): shows confirmation dialog before irreversible deletion
@@ -240,7 +240,7 @@ All data columns (except + and Delete) can be toggled via the **column picker dr
 | Edit room | Open room dropdown directly |
 | Edit function | Open function dropdown directly |
 | Edit value | Open ValueEditModal |
-| Edit object | Open the object editor drawer (Details / JSON / Alias / Custom Settings) |
+| Edit object | Open the object editor (Details / JSON / Alias / Custom Settings) — drawer or dialog, per Settings → Display |
 | Open in other panel | Navigate the other panel to this datapoint's namespace (dual-pane mode only) |
 | Copy datapoint | Open copy dialog |
 | Rename datapoint | Open rename dialog |
@@ -324,6 +324,7 @@ Opened via the gear icon in the header. Changes are applied only on **Save** (dr
 | Show type icons | on/off | on | Shows a small type icon (state/device/channel/folder) in the table |
 | Animate group expand/collapse | on/off | off | Smooth CSS animation when expanding/collapsing path groups |
 | Hide alias source/target lines | on/off | off | Hides the extra sub-rows showing an alias's source/target datapoint beneath the alias row |
+| Open the object editor as a dialog | on/off | off | Off puts the editor in a resizable column on the right and keeps the table visible (the drawer); on restores the full-screen dialog. Takes effect the next time the editor opens — changing it while the editor is open does nothing until you close and reopen it |
 | Drag & drop to create aliases | on/off | off | Lets you drag a datapoint row onto an `alias.0.*` row or folder/device/channel header (dual-pane view only) to open the Create Alias dialog pre-filled; off by default to avoid click latency from the native `draggable` attribute — see [Drag & drop to create aliases](#drag--drop-to-create-aliases) |
 | Back up database values before deleting | on/off | on | Downloads a JSON dump of the affected rows before delete-all, the 3-month purge, dedupe, orphan delete and deleting a single row. If the export fails, nothing is deleted — see [Backup & Restore](#backup--restore-db-values) |
 | Sidebar tree font size | S / M / L / XL | M | Text size in the object tree |
@@ -348,13 +349,17 @@ Opened via the gear icon in the header. Changes are applied only on **Save** (dr
 
 ### Object Editor (ObjectEditor)
 
-Opened via **row click**, **right-click → "Edit object"**, the tree's folder pencil / context menu, or the palette command **"Toggle object editor"**. Renders as a **resizable drawer on the right** — the table stays visible, it is not a full-screen dialog:
+Opened via **row click**, **right-click → "Edit object"**, the tree's folder pencil / context menu, or the palette command **"Toggle object editor"**. The editor itself (`ObjectEditor`) is the same component either way; which frame it renders in is a setting — **Settings → Display → "Open the object editor as a dialog"**, off by default:
 
-- **Divider**: drag to resize (25–70% of the content width); double-click resets to 40%. Width persists across sessions
-- **Follows the selection**: with the drawer open, ↑/↓ in the table moves the selection and the drawer swaps content immediately — no extra click needed. With the drawer closed, ↑/↓ only moves the focus ring as before
-- **Escape**: closes the drawer (after a confirm if there are unsaved changes); Escape in the table still just clears the focus ring
-- **Dual-pane mode**: the drawer always takes the right slot — the panel you opened it from moves to the left, the other panel hides until the drawer closes
-- **Below 768 px viewport width**: the drawer takes the full content width and the list hides
+- **Drawer** (default, `ObjectDrawer`) — a **resizable column on the right**; the table stays visible next to it
+  - **Divider**: drag to resize (25–70% of the content width); double-click resets to 40%. Width persists across sessions
+  - **Follows the selection**: with the drawer open, ↑/↓ in the table moves the selection and the drawer swaps content immediately — no extra click needed
+  - **Dual-pane mode**: the drawer always takes the right slot — the panel you opened it from moves to the left, the other panel hides until the drawer closes
+  - **Below 768 px viewport width**: the drawer takes the full content width and the list hides
+  - The sidebar collapses automatically while the drawer is open and comes back on close, unless you toggled it yourself in the meantime
+- **Dialog** (opt-in, `ObjectEditModal`) — the pre-drawer full-screen dialog, a plain overlay. None of the drawer's layout behaviours apply: the table is unreachable while it's open, so ↑/↓ only move the focus ring (not the editor), no panel is hidden in dual-pane mode, and the sidebar does not auto-collapse — the overlay already covers it
+- **The surface is frozen for the lifetime of an editor session**: flipping the setting while the editor is open does nothing until you close and reopen it. This is deliberate — it stops the frame from being swapped out from under an unsaved draft
+- **Escape**: closes the editor, either surface (after a confirm if there are unsaved changes); Escape in the table still just clears the focus ring
 - **Tabs**: Details, JSON, Alias (only for `alias.*` ids), Custom Settings, SmartName, Scripts, and History (only when history is configured)
   - **Details**: editable fields (name, type, role, unit, description, min/max, read/write); live value with controls (switch/button/number/boolean/text based on type and role); expert mode (wrench icon) for free-form value input. Fields save individually as you leave them, like before
   - **JSON**: raw JSON editor with syntax error display; save via `PUT`
@@ -363,9 +368,9 @@ Opened via **row click**, **right-click → "Edit object"**, the tree's folder p
   - **SmartName**: smart-home name configuration
   - **Scripts**: javascript.0 scripts that reference the current datapoint
   - **History**: the history chart, shown only when history is configured (sql.0)
-- **Saving**: JSON / Alias / Custom Settings / SmartName have an explicit Save button and a "Saved" toast — the drawer stays open afterward, so you can keep working on the same or the next datapoint
-- **Rename / Move from the drawer**: the editor follows the object to its new id instead of closing
-- **Delete from the drawer**: closes it; if the object disappears out from under it for another reason (e.g. deleted elsewhere, or a trash restore), it also closes
+- **Saving**: JSON / Alias / Custom Settings / SmartName have an explicit Save button and a "Saved" toast — the editor stays open afterward, so you can keep working on the same or the next datapoint
+- **Rename / Move**: the editor follows the object to its new id instead of closing
+- **Delete**: closes the editor; if the object disappears out from under it for another reason (e.g. deleted elsewhere, or a trash restore), it also closes
 - **Header buttons**: expert mode toggle (wrench), delete datapoint (trash), close (X)
 - A tree folder node with no backing object yet (an intermediate path segment with no real ioBroker object — see `docs/features.md` → Virtual Folders) still opens the editor with a synthesised skeleton — saving materialises the object
 
@@ -685,10 +690,10 @@ Press **`?`** to open the keyboard shortcuts overview.
 | `Ctrl B` / `Cmd B` | Global | Toggle sidebar |
 | `?` | Global | Show keyboard shortcuts modal |
 | `Esc` | Global | Close open modal / deselect row |
-| `Esc` | Object editor open | Close the editor (confirms first if there are unsaved changes) |
-| `↑` / `↓` | Table focused, editor open | Move the selection; the editor follows immediately |
-| `↑` / `↓` | Table focused, editor closed | Move the focus ring only |
-| `Enter` | Table focused | Open the focused row in the object editor drawer |
+| `Esc` | Object editor open | Close the editor (confirms first if there are unsaved changes); both surfaces |
+| `↑` / `↓` | Table focused, drawer surface open | Move the selection; the drawer follows immediately |
+| `↑` / `↓` | Table focused, editor closed or dialog surface open | Move the focus ring only — the dialog covers the table |
+| `Enter` | Table focused | Open the focused row in the object editor |
 | `Esc` | Column filter | Clear focused column filter input |
 
 ---
@@ -741,7 +746,7 @@ SearchBar (pattern input)
   → StateTree               — hierarchical navigation
 
 Row click / Right-click → Edit object
-  → ObjectDrawer            — resizable right-hand column, table stays visible
+  → ObjectDrawer (default) or ObjectEditModal (opt-in setting), frozen for the editor session
      → ObjectEditor         — Details / JSON / Alias / Custom Settings / SmartName / Scripts / History tabs
 
 History icon / menu entry
@@ -1011,9 +1016,11 @@ All writes go directly to the REST API. React Query optimistic updates (`onMutat
 | `src/components/statelist/StateListUtils.ts` | Pure utility functions (name extraction, threshold check, …) |
 | `src/components/history/HistoryChart.tsx` | Recharts chart with time range, aggregation, multi-series, zoom/pan, periodic comparison, stats, export PNG, delete functions |
 | `src/components/history/HistoryChartUtils.ts` | Chart helper utilities (aggregation, data processing) |
-| `src/components/editor/ObjectDrawer.tsx` | Resizable right-hand drawer frame: width (`AppSettings.drawerWidth`), scoped Escape handler, dirty gate when the selection changes mid-edit |
-| `src/components/editor/ObjectEditor.tsx` | Editor body (tabs: Details, JSON, Alias, Custom Settings, SmartName, Scripts, History); opened on row click, context menu, tree folder pencil, or the "Toggle object editor" palette command |
-| `src/utils/panelSlots.ts` | IO-free `panelSlotClasses()`: which pane gets `order`/`hidden` classes when the drawer is open in dual-pane mode |
+| `src/components/editor/ObjectDrawer.tsx` | Resizable right-hand drawer frame (default surface): width (`AppSettings.drawerWidth`), scoped Escape handler, divider drag; selection-following and the dirty gate come from `useEditorSelection` |
+| `src/components/editor/ObjectEditModal.tsx` | Full-screen dialog frame (opt-in via `AppSettings.editorAsModal`), the pre-drawer behavior; same `useEditorSelection` hook, renders through the shared `ui/Modal` shell |
+| `src/components/editor/useEditorSelection.ts` | Shared selection-following + dirty-gate hook consumed by both frames: `shownId` (lags the selection while a draft is dirty), the discard-changes prompt, rename/move follow, delete-elsewhere close |
+| `src/components/editor/ObjectEditor.tsx` | Editor body (tabs: Details, JSON, Alias, Custom Settings, SmartName, Scripts, History), frame-agnostic; opened on row click, context menu, tree folder pencil, or the "Toggle object editor" palette command |
+| `src/utils/panelSlots.ts` | IO-free `panelSlotClasses()`: which pane gets `order`/`hidden` classes when the drawer surface is open in dual-pane mode (a no-op when the dialog surface is active) |
 | `src/components/modals/HistoryModal.tsx` | Full-size history modal with extra series management (up to 4 additional datapoints) |
 | `src/components/modals/NewDatapointModal.tsx` | Form for creating new datapoints |
 | `src/components/modals/CreateAliasModal.tsx` | Dialog for creating a single alias datapoint |

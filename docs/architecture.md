@@ -98,7 +98,11 @@ flowchart TD
     SL --> SV["useStateValues(pageIds)<br/>batched, 30s poll"]
     SV --> API2["api: /state/id1,id2,...<br/>bulk-by-id, URL-chunked"]
 
-    SL -->|"row click / right-click"| OEM["ObjectDrawer → ObjectEditor"]
+    SL -->|"row click / right-click"| SURF{"editorSurface<br/>(frozen while open)"}
+    SURF -->|"drawer (default)"| OED["ObjectDrawer"]
+    SURF -->|"dialog (opt-in)"| OEDLG["ObjectEditModal"]
+    OED --> OEM["ObjectEditor"]
+    OEDLG --> OEM
     SL -->|"history icon"| HM["HistoryModal → HistoryChart"]
     HM --> HIST["api: sendTo sql.0 getHistory"]
 
@@ -160,8 +164,10 @@ flowchart TD
     CELLS --> CM["ContextMenu (portal)"]
 
     SLIST --> SLM["StateListModals (useStateListModals)"]
-    LAYOUT --> OED["ObjectDrawer<br/>(right slot, SelectionContext)"]
+    LAYOUT --> OED["ObjectDrawer<br/>(default, right slot, SelectionContext)"]
+    LAYOUT --> OEDLG["ObjectEditModal<br/>(opt-in dialog, editorAsModal)"]
     OED --> OEM["ObjectEditor"]
+    OEDLG --> OEM
     OEM --> TABS["Tabs: Details / JSON / Alias /<br/>Custom / Scripts / History / SmartName"]
 
     SLM --> M1["History / Value / New / Import"]
@@ -171,7 +177,7 @@ flowchart TD
     TB --> HELP["HelpModal"]
 
     classDef modal fill:#44337a,stroke:#b794f4,color:#fff;
-    class OEM,M1,M2,M3,SET,HELP modal;
+    class OEM,OEDLG,M1,M2,M3,SET,HELP modal;
 ```
 
 ---

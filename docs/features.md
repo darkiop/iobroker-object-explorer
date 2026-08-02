@@ -60,7 +60,7 @@
 
 ## Row Actions & Context Menu
 
-- Clicking a row opens the object editor as a resizable drawer on the right — the table stays visible
+- Clicking a row opens the object editor — a resizable drawer on the right by default (table stays visible), or a full-screen dialog if "Open the object editor as a dialog" is enabled in Settings → Display
 - Double-clicking a value opens the ValueEditModal (focused value editor)
 - Right-click context menu: copy ID / name / value, show history, set as filter, edit room/function, edit object, copy datapoint, rename, move, create alias, replace alias target, delete datapoint
 - Inline editing of name, role, unit and value directly in the table
@@ -81,11 +81,11 @@
 ## Object Editor (ObjectEditor)
 
 - Opens via row click, right-click → "Edit object", the tree's folder pencil / context menu, or the palette command "Toggle object editor"
-- Renders as a **resizable drawer on the right** instead of a full-screen dialog — the table stays visible next to it
-- Divider drags the width (25–70%), double-click resets to 40%; the width is remembered
-- With the drawer open, ↑/↓ in the table moves the selection and the drawer follows immediately; with it closed, ↑/↓ only moves the focus ring
-- Escape closes the drawer (confirms first if there are unsaved changes); Escape in the table still just clears the focus ring
-- In dual-pane mode the drawer takes the right slot — the panel it was opened from moves left, the other hides until it closes; below 768 px viewport width it takes the full content width and the list hides
+- Two surfaces, chosen in Settings → Display → "Open the object editor as a dialog" (off by default):
+  - **Drawer** (default): a **resizable column on the right** — the table stays visible next to it. Divider drags the width (25–70%), double-click resets to 40%, width remembered. With it open, ↑/↓ in the table moves the selection and the drawer follows immediately. In dual-pane mode it takes the right slot — the panel it was opened from moves left, the other hides until it closes; below 768 px viewport width it takes the full content width and the list hides. The sidebar auto-collapses while it's open (restored on close, unless toggled manually in between)
+  - **Dialog** (opt-in): the pre-drawer full-screen overlay. The table stays behind it and is not reachable — ↑/↓ only move the focus ring, no pane is hidden in dual-pane mode, and the sidebar does not auto-collapse
+  - The chosen surface is **frozen for the lifetime of an open editor** — flipping the setting takes effect only the next time the editor opens, never mid-session
+- Escape closes the editor on either surface (confirms first if there are unsaved changes); Escape in the table still just clears the focus ring
 - **Details** tab: metadata (name, type, role, unit, min/max, read/write), live value with ack/quality/timestamp, value controls (switch, button, number, text, boolean); fields save individually as you leave them
 - Expert mode: free-form input field with automatic type conversion
 - Number inputs validated against `common.min`/`common.max`, in both the number control and the expert control
@@ -95,8 +95,8 @@
 - **Custom** tab: adapter-specific settings (`common.custom`)
 - **SmartName** tab: smart-home name configuration
 - **Scripts** tab: javascript.0 scripts that reference the current datapoint
-- Saving on JSON / Alias / Custom / SmartName shows a "Saved" toast and keeps the drawer open; renaming or moving from the drawer follows the object to its new id instead of closing it
-- Delete datapoint directly from the drawer, which then closes
+- Saving on JSON / Alias / Custom / SmartName shows a "Saved" toast and keeps the editor open; renaming or moving follows the object to its new id instead of closing it
+- Delete datapoint directly from the editor, which then closes
 
 ## Creating & Managing Datapoints
 
@@ -215,7 +215,7 @@ Grenzen: Objekt zuerst wiederherstellen, dann die History — ohne Datenpunkt in
 - Each panel has its own search filter, tree navigation and column settings
 - Drag & drop: drag a row from panel 1 onto the `alias.0.*` namespace in panel 2 → CreateAliasModal opens pre-filled (enabled in the settings)
 - "Open in other panel" action in the context menu
-- Opening the object editor takes over the right slot: the panel you opened it from moves left, the other hides; closing the editor restores both with their column widths and scroll position intact
+- With the drawer surface (default), opening the object editor takes over the right slot: the panel you opened it from moves left, the other hides; closing the editor restores both with their column widths and scroll position intact. With the dialog surface (opt-in setting), the editor is an overlay and neither panel is touched
 
 ## Realtime Transport
 
@@ -250,6 +250,7 @@ Grenzen: Objekt zuerst wiederherstellen, dann die History — ohne Datenpunkt in
 - Connection: ioBroker host, Socket.io host/port, admin port, realtime transport
 - Display: language (DE/EN), date format (DE/US/ISO), font size (table + tree), row height, tree counter mode, description on/off, grouping by path, tree view mode, object icons, group-expand animation
 - Columns: pick visible columns, custom widths, show unit in the value column (`showUnitInValue`)
+- Object editor as a dialog (`editorAsModal`, off by default): switches the editor from the resizable drawer to the pre-drawer full-screen dialog; takes effect the next time the editor opens
 - Filters: configurable quick-filter buttons, include script IDs, load only visible state values (`loadOnlyVisibleStateValues`), ID prefix filter (`includeIdPrefixes`), default alias filter on startup
 - Performance: object auto-refresh, cache settings (reloads + TTL)
 - Enable drag & drop (dual-pane only)

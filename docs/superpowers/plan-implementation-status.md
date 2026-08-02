@@ -1,6 +1,6 @@
 # Plan Status
 
-As of 2026-07-30 — all plans under `docs/` checked against the current code on branch `master`. The object-drawer plan below was verified on `feat/object-drawer` (2026-07-31), not yet merged.
+As of 2026-07-30 — all plans under `docs/` checked against the current code on branch `master`. The object-drawer and editor-surface-toggle plans below were verified on `feat/object-drawer` (2026-07-31 and 2026-08-02 respectively), not yet merged.
 
 Legend: ✅ done · ⚠️ partial · ❌ open
 
@@ -19,6 +19,12 @@ Legend: ✅ done · ⚠️ partial · ❌ open
 | [plans/2026-07-21-rest-api-auth.md](plans/2026-07-21-rest-api-auth.md) | ❌ open | no auth code in `src/api/iobroker.ts`; CLAUDE.md still states "no auth support" |
 | [specs/2026-07-21-optimization-performance.md](specs/2026-07-21-optimization-performance.md) | ⚠️ partial | merge of optimization-plan + performance-analysis, verified against the code; see the measures table below |
 | [specs/2026-07-21-i18n-language-files-design.md](specs/2026-07-21-i18n-language-files-design.md) | ❌ open | design only, no plan written yet |
+
+### Moved to `done/` (2026-08-02)
+
+| Plan | Status | Evidence |
+|---|---|---|
+| [done/2026-08-02-editor-surface-toggle.md](done/2026-08-02-editor-surface-toggle.md) | ✅ done | all 6 tasks implemented (see below); `src/components/editor/ObjectEditModal.tsx` and `src/components/editor/useEditorSelection.ts` exist, `AppSettings.editorAsModal` and `SelectionContext.editorSurface` are wired through `App.tsx`, `Layout.tsx`, `StateList.tsx`, `panelSlots.ts` |
 
 ### Moved to `done/` (2026-07-31)
 
@@ -125,6 +131,21 @@ Task 9's documentation steps landed in `docs/features.md:132`, `README.md:257`, 
 - `src/hooks/useEscapeKey.ts` — ✅ (pre-existing, not from this plan)
 
 Filed to `done/`; the shell and its opt-outs are documented under "Modal shell" in `CLAUDE.md`.
+
+### ✅ 2026-08-02-editor-surface-toggle.md — editor surface toggle
+
+All 6 tasks implemented; plan moved to `done/`.
+
+| Task | Evidence |
+|---|---|
+| 1 rename `drawerOpen` → `editorOpen` | `src/context/SelectionContext.tsx`, no remaining hits for `drawerOpen`/`setDrawerOpen` in `src/` |
+| 2 extract the selection gate into a hook | `src/components/editor/useEditorSelection.ts` + `.test.tsx`; `ObjectDrawer.tsx` now consumes it instead of owning the logic |
+| 3 the modal frame and the setting | `src/components/editor/ObjectEditModal.tsx` + `.test.tsx`, `AppSettings.editorAsModal` in `src/context/UIContext.tsx`, toggle row in `SettingsModal.tsx`'s Display tab, both frames rendered from `App.tsx` keyed on `SelectionContext.editorSurface` |
+| 4 make the four drawer-only behaviours conditional | `panelSlotClasses()` (`src/utils/panelSlots.ts`) returns empty classes when `editorAsModal`; `Layout.tsx`'s sidebar auto-collapse effect and `nextArrowSelection()` (`StateListUtils.ts`) both gate on the surface |
+| 5 documentation | this pass — `CLAUDE.md`, `README.md`, `docs/features.md`, `docs/architecture.md`, `HelpModal.tsx` |
+| 6 final gate | `npx tsc --noEmit`, `npx vitest run`, `npm run lint`, `npm run build` |
+
+The interface that shipped differs from the plan's draft in one place: the hook returns `pending` / `confirmPending` / `cancelPending` (an `EditorPending` discriminated union with `kind: 'switch' | 'close'`) rather than the plan's `pendingId` / `confirmSwitch` / `cancelSwitch` — a close request and a selection-switch both land on the same prompt but need different follow-up, so they're one field instead of two. `SelectionContext` also grew `editorSurface: 'drawer' | 'modal'` as the single source of truth for which frame is mounted, resolved from `editorAsModal` but frozen while `editorOpen` is true — every consumer (`App.tsx`, `Layout.tsx`, `StateList.tsx`, `panelSlotClasses`) reads `editorSurface`, never the raw setting, so the two can't disagree mid-session. Task 3's closing-path choice: `ObjectEditModal` passes the hook's `close()` straight through as `ui/Modal`'s `onClose`, so neither `closeOnEscape` nor `closeOnBackdrop` needs to be disabled — the gate lives inside `close()` itself.
 
 ### ✅ 2026-07-31-object-drawer.md — object drawer
 
