@@ -2,15 +2,26 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSelectionContext } from '../../context/SelectionContext';
 import type { IoBrokerObject } from '../../types/iobroker';
 
+/**
+ * What the discard-changes prompt is waiting on: either a selection change
+ * that would abandon the current draft, or a close request (Escape, the X
+ * button, the Cancel button) hitting the same draft. Not interchangeable —
+ * a close is not a switch to some id — so `confirmPending`/`cancelPending`
+ * branch on `kind`.
+ */
+export type EditorPending =
+  | { kind: 'switch'; id: string }
+  | { kind: 'close' };
+
 export interface EditorSelection {
   /** The id actually on screen. Lags `selectedId` while a draft tab is dirty. */
   shownId: string | null;
   /** The object to edit, or a synthesised folder skeleton for a virtual folder. */
   obj: IoBrokerObject | null;
-  /** Set while a selection change is waiting on the discard prompt. */
-  pendingId: string | null;
-  confirmSwitch: () => void;
-  cancelSwitch: () => void;
+  /** Set while a selection change or a close request is waiting on the discard prompt. */
+  pending: EditorPending | null;
+  confirmPending: () => void;
+  cancelPending: () => void;
   setDirty: (dirty: boolean) => void;
   /** Follow a rename or move to the object's new id. */
   relocate: (newId: string) => void;
@@ -20,20 +31,20 @@ export interface EditorSelection {
 /**
  * Shared selection-following and dirty-gate logic for both editor surfaces
  * (drawer and, later, dialog). Owns no rendering — callers render their own
- * `ConfirmDialog` for the pending-switch prompt, since the drawer and the
- * modal need it at different z-layers.
+ * `ConfirmDialog` for the pending prompt, since the drawer and the modal need
+ * it at different z-layers.
  */
 export function useEditorSelection(objects: Record<string, IoBrokerObject>): EditorSelection {
   const { selectedId, setSelectedId, editorOpen, setEditorOpen } = useSelectionContext();
 
   // The id actually on screen. It lags `selectedId` while a draft tab is dirty.
   const [shownId, setShownId] = useState<string | null>(selectedId);
-  const [pendingId, setPendingId] = useState<string | null>(null);
+  const [pending, setPending] = useState<EditorPending | null>(null);
   const dirtyRef = useRef(false);
 
   useEffect(() => {
     if (selectedId === null || selectedId === shownId) return;
-    if (dirtyRef.current) { setPendingId(selectedId); return; }
+    if (dirtyRef.current) { setPending({ kind: 'switch', id: selectedId }); return; }
     setShownId(selectedId);
   }, [selectedId, shownId]);
 
@@ -58,21 +69,35 @@ export function useEditorSelection(objects: Record<string, IoBrokerObject>): Edi
     if (editorOpen && shownId !== null && !liveObj && resolvedOnce) setEditorOpen(false);
   }, [editorOpen, shownId, liveObj, resolvedOnce, setEditorOpen]);
 
+  // The only close gate either surface has. A caller that already handled its
+  // own confirmation (e.g. a delete that makes the draft moot) must clear the
+  // dirty flag itself via setDirty(false) before calling close() — otherwise
+  // this reprompts for a draft that no longer means anything.
   const close = useCallback(() => {
+    if (dirtyRef.current) { setPending({ kind: 'close' }); return; }
     setEditorOpen(false);
-    setPendingId(null);
+    setPending(null);
   }, [setEditorOpen]);
 
-  const confirmSwitch = useCallback(() => {
+  const confirmPending = useCallback(() => {
+    if (pending === null) return;
     dirtyRef.current = false;
-    setShownId(pendingId);
-    setPendingId(null);
-  }, [pendingId]);
+    if (pending.kind === 'switch') {
+      setShownId(pending.id);
+      setPending(null);
+    } else {
+      setPending(null);
+      setEditorOpen(false);
+    }
+  }, [pending, setEditorOpen]);
 
-  const cancelSwitch = useCallback(() => {
-    setSelectedId(shownId);
-    setPendingId(null);
-  }, [setSelectedId, shownId]);
+  const cancelPending = useCallback(() => {
+    // A switch snaps selectedId back to what's on screen so the table's
+    // highlight and the editor agree again. A close just drops the prompt —
+    // the draft stays open and stays dirty.
+    if (pending?.kind === 'switch') setSelectedId(shownId);
+    setPending(null);
+  }, [pending, setSelectedId, shownId]);
 
   const setDirty = useCallback((dirty: boolean) => {
     dirtyRef.current = dirty;
@@ -93,5 +118,5 @@ export function useEditorSelection(objects: Record<string, IoBrokerObject>): Edi
     native: {},
   } as IoBrokerObject);
 
-  return { shownId, obj, pendingId, confirmSwitch, cancelSwitch, setDirty, relocate, close };
+  return { shownId, obj, pending, confirmPending, cancelPending, setDirty, relocate, close };
 }

@@ -17,18 +17,22 @@ const initialObjects: Record<string, IoBrokerObject> = {
 function Harness() {
   const { setSelectedId, editorOpen, setEditorOpen } = useSelectionContext();
   const [objects, setObjects] = useState(initialObjects);
-  const { shownId, obj, pendingId } = useEditorSelection(objects);
+  const { shownId, obj, pending, confirmPending, cancelPending, setDirty, close } = useEditorSelection(objects);
   return (
     <div>
       <button onClick={() => { setSelectedId('test.0.a'); setEditorOpen(true); }}>open-a</button>
       <button onClick={() => setSelectedId('test.0.b')}>select-b</button>
       <button onClick={() => { setSelectedId('test.0.virtualFolder'); setEditorOpen(true); }}>open-virtual</button>
       <button onClick={() => setObjects((prev) => { const next = { ...prev }; delete next['test.0.a']; return next; })}>delete-a</button>
+      <button onClick={() => setDirty(true)}>make-dirty</button>
+      <button onClick={close}>close</button>
+      <button onClick={confirmPending}>confirm-pending</button>
+      <button onClick={cancelPending}>cancel-pending</button>
       <div data-testid="editorOpen">{String(editorOpen)}</div>
       <div data-testid="shownId">{shownId ?? ''}</div>
       <div data-testid="objId">{obj?._id ?? ''}</div>
       <div data-testid="objType">{obj?.type ?? ''}</div>
-      <div data-testid="pendingId">{pendingId ?? ''}</div>
+      <div data-testid="pendingKind">{pending?.kind ?? ''}</div>
     </div>
   );
 }
@@ -86,5 +90,47 @@ describe('useEditorSelection', () => {
     await waitFor(() => expect(screen.getByTestId('shownId').textContent).toBe('test.0.a'));
     await user.click(screen.getByText('delete-a'));
     await waitFor(() => expect(screen.getByTestId('editorOpen').textContent).toBe('false'));
+  });
+
+  it('close() while dirty prompts instead of closing', async () => {
+    const user = userEvent.setup();
+    renderHarness();
+    await user.click(screen.getByText('open-a'));
+    await waitFor(() => expect(screen.getByTestId('shownId').textContent).toBe('test.0.a'));
+    await user.click(screen.getByText('make-dirty'));
+    await user.click(screen.getByText('close'));
+    expect(screen.getByTestId('editorOpen').textContent).toBe('true');
+    expect(screen.getByTestId('pendingKind').textContent).toBe('close');
+  });
+
+  it('confirming a close prompt actually closes', async () => {
+    const user = userEvent.setup();
+    renderHarness();
+    await user.click(screen.getByText('open-a'));
+    await waitFor(() => expect(screen.getByTestId('shownId').textContent).toBe('test.0.a'));
+    await user.click(screen.getByText('make-dirty'));
+    await user.click(screen.getByText('close'));
+    expect(screen.getByTestId('pendingKind').textContent).toBe('close');
+    await user.click(screen.getByText('confirm-pending'));
+    expect(screen.getByTestId('editorOpen').textContent).toBe('false');
+    expect(screen.getByTestId('pendingKind').textContent).toBe('');
+  });
+
+  it('cancelling a close prompt keeps the editor open and the draft dirty', async () => {
+    const user = userEvent.setup();
+    renderHarness();
+    await user.click(screen.getByText('open-a'));
+    await waitFor(() => expect(screen.getByTestId('shownId').textContent).toBe('test.0.a'));
+    await user.click(screen.getByText('make-dirty'));
+    await user.click(screen.getByText('close'));
+    expect(screen.getByTestId('pendingKind').textContent).toBe('close');
+    await user.click(screen.getByText('cancel-pending'));
+    expect(screen.getByTestId('editorOpen').textContent).toBe('true');
+    expect(screen.getByTestId('pendingKind').textContent).toBe('');
+    // The draft is still dirty — cancel must not have cleared it — so a
+    // second close() prompts again instead of closing outright.
+    await user.click(screen.getByText('close'));
+    expect(screen.getByTestId('editorOpen').textContent).toBe('true');
+    expect(screen.getByTestId('pendingKind').textContent).toBe('close');
   });
 });

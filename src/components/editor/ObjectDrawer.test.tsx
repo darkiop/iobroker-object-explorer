@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen, waitFor, cleanup } from '@testing-library/react';
+import { render, screen, waitFor, cleanup, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useRef } from 'react';
@@ -73,5 +73,20 @@ describe('ObjectDrawer', () => {
     region.focus();
     await user.type(region, '{Escape}');
     await waitFor(() => expect(screen.queryByRole('region', { name: 'Object editor' })).toBeNull());
+  });
+
+  it('Escape does not discard an unsaved draft — it asks first', async () => {
+    const user = userEvent.setup();
+    renderHarness();
+    await user.click(screen.getByText('open-a'));
+    const region = await screen.findByRole('region', { name: 'Object editor' });
+    await user.click(await screen.findByRole('button', { name: 'JSON' }));
+    const textarea = await screen.findByRole('textbox');
+    fireEvent.change(textarea, { target: { value: '{"changed":true}' } });
+    region.focus();
+    await user.type(region, '{Escape}');
+    // Still open, with the discard prompt up instead of a silent close.
+    expect(await screen.findByText(/Discard changes\?/)).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Object editor' })).toBeTruthy();
   });
 });

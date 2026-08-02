@@ -1,8 +1,7 @@
-import { useState, useRef, useEffect, useLayoutEffect, useMemo, lazy, Suspense } from 'react';
+import { useState, useEffect, useMemo, lazy, Suspense } from 'react';
 import { X, Save, Wrench, Trash2, Copy, PenLine, FolderInput, Lock } from 'lucide-react';
 import { usePutObject, useExtendObject, useStateDetail, useSetState, useAllRoles, useAllUnits, useDeleteObject, useAllObjects, useRoomEnums, useFunctionEnums, useUpdateRoomMembership, useUpdateFunctionMembership, useCustomSupportedInstances, useObjectFresh, useScriptUsages } from '../../hooks/useStates';
 import { hasHistory } from '../../api/iobroker';
-import ConfirmDialog from '../modals/ConfirmDialog';
 import DeleteConfirmDialog from '../modals/DeleteConfirmDialog';
 import CopyDatapointModal from '../modals/CopyDatapointModal';
 import RenameDatapointModal from '../modals/RenameDatapointModal';
@@ -31,7 +30,8 @@ interface Props {
    *  new id instead of closing. */
   onRelocated?: (newId: string) => void;
   /** Mirrors the unsaved state of the four draft tabs to the host, which needs
-   *  it to gate a selection change. */
+   *  it to gate a selection change and a close request (Escape, the X button,
+   *  the Cancel button — none of them prompt on their own; the host does). */
   onDirtyChange?: (dirty: boolean) => void;
 }
 
@@ -126,9 +126,6 @@ export default function ObjectEditor({
     setFnEnumId(nextFn);
   }, [id, obj.enums]);
 
-  const [showCloseConfirm, setShowCloseConfirm] = useState(false);
-  const showCloseConfirmRef = useRef(false);
-
   const isDirty = useMemo(() => {
     if (tab === 'json') return draft !== JSON.stringify(obj, null, 2);
     if (tab === 'alias') {
@@ -153,22 +150,7 @@ export default function ObjectEditor({
     }
     return false;
   }, [tab, draft, obj, aliasSeparateIds, aliasId, aliasReadId, aliasWriteId, aliasRead, aliasWrite, customDraft, smartNameDraft]);
-  const isDirtyRef = useRef(isDirty);
-  // useLayoutEffect: runs synchronously after commit, before paint — guaranteed up-to-date
-  useLayoutEffect(() => { isDirtyRef.current = isDirty; }, [isDirty]);
   useEffect(() => { onDirtyChange?.(isDirty); }, [isDirty, onDirtyChange]);
-
-  function openCloseConfirm() {
-    showCloseConfirmRef.current = true;
-    setShowCloseConfirm(true);
-  }
-  function requestClose() {
-    if (isDirtyRef.current) { openCloseConfirm(); } else { onClose(); }
-  }
-  function cancelCloseConfirm() {
-    showCloseConfirmRef.current = false;
-    setShowCloseConfirm(false);
-  }
 
   function handleExtend(common: Record<string, unknown>) {
     extend.mutate({ id, common });
@@ -310,17 +292,18 @@ export default function ObjectEditor({
           title={isEn ? 'Delete 1 datapoint' : '1 Datenpunkt löschen'}
           message={id}
           count={1}
-          onConfirm={(permanent) => { deleteObject.mutate({ id, permanent }, { onSuccess: onClose }); setConfirmDelete(false); }}
+          onConfirm={(permanent) => {
+            deleteObject.mutate({ id, permanent }, {
+              // The object is gone; there is nothing left to discard. Clear
+              // the host's dirty flag first (a plain ref write, not a state
+              // update, so it lands before onClose reads it) or the host's
+              // own gate would mistake this delete for an unsaved draft and
+              // prompt again instead of closing.
+              onSuccess: () => { onDirtyChange?.(false); onClose(); },
+            });
+            setConfirmDelete(false);
+          }}
           onCancel={() => setConfirmDelete(false)}
-          language={language}
-        />
-      )}
-      {showCloseConfirm && (
-        <ConfirmDialog
-          title={isEn ? 'Discard changes?' : 'Änderungen verwerfen?'}
-          message={isEn ? 'Unsaved changes will be lost.' : 'Nicht gespeicherte Änderungen gehen verloren.'}
-          onConfirm={() => { cancelCloseConfirm(); onClose(); }}
-          onCancel={cancelCloseConfirm}
           language={language}
         />
       )}
@@ -348,7 +331,7 @@ export default function ObjectEditor({
                   <Wrench size={15} />
                 </button>
               )}
-              <button onClick={requestClose} className="p-1 rounded text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700">
+              <button onClick={onClose} className="p-1 rounded text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700">
                 <X size={15} />
               </button>
             </div>
@@ -516,7 +499,7 @@ export default function ObjectEditor({
             </div>
             <div className="flex items-center gap-2">
               <button
-                onClick={requestClose}
+                onClick={onClose}
                 className="px-4 py-1.5 text-sm rounded-lg border border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
               >
                 {isEn ? 'Cancel' : 'Abbrechen'}

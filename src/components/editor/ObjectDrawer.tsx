@@ -23,7 +23,7 @@ export default function ObjectDrawer({ objects, language, dateFormat, onOpenHist
   const isEn = language === 'en';
   const { editorOpen, editInitialTab } = useSelectionContext();
   const { appSettings, handleSetDrawerWidth } = useAppSettingsContext();
-  const { shownId, obj, pendingId, confirmSwitch, cancelSwitch, setDirty, relocate, close } = useEditorSelection(objects);
+  const { shownId, obj, pending, confirmPending, cancelPending, setDirty, relocate, close } = useEditorSelection(objects);
 
   const handleKeyDown = useCallback((e: React.KeyboardEvent<HTMLDivElement>) => {
     if (e.key !== 'Escape') return;
@@ -70,12 +70,12 @@ export default function ObjectDrawer({ objects, language, dateFormat, onOpenHist
 
   return (
     <>
-      {pendingId !== null && (
+      {pending !== null && (
         <ConfirmDialog
           title={isEn ? 'Discard changes?' : 'Änderungen verwerfen?'}
           message={isEn ? 'Unsaved changes will be lost.' : 'Nicht gespeicherte Änderungen gehen verloren.'}
-          onConfirm={confirmSwitch}
-          onCancel={cancelSwitch}
+          onConfirm={confirmPending}
+          onCancel={cancelPending}
           language={language}
         />
       )}
