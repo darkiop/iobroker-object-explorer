@@ -125,7 +125,7 @@ describe('Layout auto-collapse on drawer open', () => {
     expect(collapseButton()).toBeTruthy();
   });
 
-  it('restores an already auto-collapsed sidebar immediately if the setting flips to dialog mode while open', async () => {
+  it('does not restore an auto-collapsed sidebar when the setting flips while the editor is still open', async () => {
     const user = userEvent.setup();
     renderLayout();
     expect(collapseButton()).toBeTruthy();
@@ -133,8 +133,31 @@ describe('Layout auto-collapse on drawer open', () => {
     await user.click(screen.getByText('toggle-drawer'));
     await waitFor(() => expect(expandButton()).toBeTruthy());
 
+    // editorSurface is frozen for the lifetime of the open editor (see
+    // SelectionContext) — flipping the underlying setting now must not
+    // retroactively restore the sidebar. If it did, the sidebar would be
+    // popping in and out from under someone still using the drawer.
     await user.click(screen.getByText('toggle-editor-as-modal'));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(expandButton()).toBeTruthy();
+
+    // Closing releases the auto-collapse regardless of which surface it ends on.
+    await user.click(screen.getByText('toggle-drawer'));
     await waitFor(() => expect(collapseButton()).toBeTruthy());
     expect(localStorage.getItem(LS_SIDEBAR_COLLAPSED)).toBeNull();
+  });
+
+  it('picks up the flipped setting on the next open: no collapse, since the surface resolved to the dialog', async () => {
+    const user = userEvent.setup();
+    renderLayout();
+
+    await user.click(screen.getByText('toggle-drawer'));
+    await waitFor(() => expect(expandButton()).toBeTruthy());
+    await user.click(screen.getByText('toggle-editor-as-modal'));
+    await user.click(screen.getByText('toggle-drawer')); // close
+
+    await user.click(screen.getByText('toggle-drawer')); // reopen
+    await new Promise((r) => setTimeout(r, 50));
+    expect(collapseButton()).toBeTruthy();
   });
 });

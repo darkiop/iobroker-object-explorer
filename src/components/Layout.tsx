@@ -65,7 +65,7 @@ export default function Layout({ sidebar, children, apiConnected = true, realtim
   const startWidth = useRef(0);
   const sidebarWidthRef = useRef(sidebarWidth);
   const collapsedRef = useRef(collapsed);
-  const { editorOpen } = useSelectionContext();
+  const { editorOpen, editorSurface } = useSelectionContext();
   /** Set when this component auto-collapsed the sidebar for the drawer, so
    *  close can restore it — and a manual toggle in between can disclaim it. */
   const autoCollapsedRef = useRef(false);
@@ -128,10 +128,12 @@ export default function Layout({ sidebar, children, apiConnected = true, realtim
   // ones who collapsed it — a manual toggle in between clears the ref below.
   //
   // The full-screen dialog surface already covers the sidebar itself, so it
-  // never needs the extra room — `wantCollapsed` stays false for it, which
-  // also restores an already-auto-collapsed sidebar immediately if the
-  // setting is flipped to the dialog while the editor is open.
-  const wantCollapsed = editorOpen && !appSettings.editorAsModal;
+  // never needs the extra room — `wantCollapsed` stays false for it. Reads
+  // `editorSurface`, not `appSettings.editorAsModal` directly: the surface is
+  // frozen for the lifetime of an open editor (see SelectionContext), so
+  // flipping the setting mid-session does *not* retroactively collapse or
+  // restore the sidebar — that only happens the next time the editor opens.
+  const wantCollapsed = editorOpen && editorSurface === 'drawer';
   useEffect(() => {
     if (wantCollapsed) {
       if (!collapsedRef.current) {

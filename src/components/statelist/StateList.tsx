@@ -82,7 +82,7 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
   const { setFocusedPanel } = useCommands();
   const markFocused = React.useCallback(() => setFocusedPanel(panelId), [setFocusedPanel, panelId]);
   const { treeSearch } = useFilterContext();
-  const { selectedId, setSelectedId: onSelect, setHistoryModalId: _setHistoryModalId, setEnumManagerOpen, setAliasReplaceInitialStr, setEditInitialTab, setAutoAliasDeviceId, setAutoAliasSourceIds, editorOpen, setEditorOpen } = useSelectionContext();
+  const { selectedId, setSelectedId: onSelect, setHistoryModalId: _setHistoryModalId, setEnumManagerOpen, setAliasReplaceInitialStr, setEditInitialTab, setAutoAliasDeviceId, setAutoAliasSourceIds, editorOpen, editorSurface, setEditorOpen } = useSelectionContext();
   const { appSettings, expertMode, scriptUsedIds, scriptsFetching, scriptLastUpdated, setScriptUsedIds, setConfirmScriptRefresh, handleToggleGroupByPath: _handleToggleGroupByPath, persistSettings } = useAppSettingsContext();
   const onToggleGroupByPath = onToggleGroupByPathOverride ?? _handleToggleGroupByPath;
 
@@ -778,7 +778,7 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
         focusedId,
         filteredIds,
         editorOpen,
-        editorAsModal: appSettings.editorAsModal,
+        editorAsModal: editorSurface === 'modal',
       });
       if (nextId !== null) {
         setFocusedId(nextId);

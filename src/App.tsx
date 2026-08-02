@@ -155,7 +155,7 @@ function AppContent() {
 
   // ── Selection Context ────────────────────────────────────────────────────
   const {
-    setSelectedId, editorOpen,
+    setSelectedId, editorOpen, editorSurface,
     historyModalId, setHistoryModalId, newDatapointInitialId, setNewDatapointInitialId,
     enumManagerOpen, setEnumManagerOpen, aliasReplaceInitialStr, setAliasReplaceInitialStr,
     autoAliasDeviceId, setAutoAliasDeviceId,
@@ -548,12 +548,14 @@ function AppContent() {
     editorOpen,
     panel2Open: appSettings.panel2Open,
     activePanelIdx,
-    editorAsModal: appSettings.editorAsModal,
+    editorAsModal: editorSurface === 'modal',
   });
   // The drawer is the only surface that shares the layout row with the panes
   // — it needs the active pane to yield width and the pane divider to step
   // aside. The dialog is a portal overlay and must leave both untouched.
-  const drawerOpen = editorOpen && !appSettings.editorAsModal;
+  // Reads editorSurface (frozen for the editor's session), not
+  // appSettings.editorAsModal directly — see SelectionContext's doc comment.
+  const drawerOpen = editorOpen && editorSurface === 'drawer';
 
   return (
     <>
@@ -901,7 +903,7 @@ function AppContent() {
             />
           </Suspense>
         )}
-        {appSettings.editorAsModal && (
+        {editorSurface === 'modal' && (
           <Suspense fallback={null}>
             <ObjectEditModal
               objects={allObjects}
@@ -1046,7 +1048,7 @@ function AppContent() {
             </PanelContextProvider>
           )}
 
-          {!appSettings.editorAsModal && (
+          {editorSurface === 'drawer' && (
             <Suspense fallback={null}>
               <ObjectDrawer
                 objects={allObjects}

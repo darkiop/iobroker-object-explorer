@@ -1,12 +1,33 @@
-import { createContext, useContext, useState, useMemo, type ReactNode } from 'react';
+import { createContext, useContext, useState, useMemo, useEffect, type ReactNode } from 'react';
+import { useAppSettingsContext } from './UIContext';
 
 type EditTab = 'details' | 'json' | 'alias' | 'custom' | 'scripts' | 'smartname';
+
+/** Which frame renders the object editor. */
+export type EditorSurface = 'drawer' | 'modal';
 
 interface SelectionContextValue {
   selectedId: string | null;
   /** Whether the object editor (drawer or dialog) is open. Independent of
    *  selectedId: the table keeps a highlighted row with the editor closed. */
   editorOpen: boolean;
+  /**
+   * Which frame is mounted for the current (or next) editor session.
+   * Resolved from `AppSettings.editorAsModal`, but frozen for the lifetime of
+   * an open editor — it only re-resolves while `editorOpen` is false. If it
+   * tracked the setting live, flipping it while a draft was dirty would swap
+   * the mounted frame (ObjectDrawer <-> ObjectEditModal) out from under the
+   * user: React unmounts the old one, the draft and its dirty gate go with
+   * it, and nothing ever prompts. Freezing means the new value takes effect
+   * the next time the editor opens, not mid-session.
+   *
+   * Single source of truth: every consumer that needs to know the surface
+   * (App.tsx, Layout.tsx, StateList.tsx, panelSlotClasses) reads this field,
+   * never `appSettings.editorAsModal` directly — two independently-resolved
+   * copies could disagree mid-session (e.g. a dialog with a hidden pane,
+   * because panelSlotClasses thought the drawer was still active).
+   */
+  editorSurface: EditorSurface;
   editInitialTab: EditTab | undefined;
   historyModalId: string | null;
   newDatapointInitialId: string | null;
@@ -35,8 +56,14 @@ export function useSelectionContext(): SelectionContextValue {
 }
 
 export function SelectionContextProvider({ children }: { children: ReactNode }) {
+  // Reads UIContext, so SelectionContextProvider must be mounted inside
+  // UIContextProvider — true today in App.tsx and every test harness.
+  const { appSettings } = useAppSettingsContext();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [editorOpen, setEditorOpen] = useState(false);
+  const [editorSurface, setEditorSurface] = useState<EditorSurface>(
+    () => (appSettings.editorAsModal ? 'modal' : 'drawer')
+  );
   const [editInitialTab, setEditInitialTab] = useState<EditTab | undefined>(undefined);
   const [historyModalId, setHistoryModalId] = useState<string | null>(null);
   const [newDatapointInitialId, setNewDatapointInitialId] = useState<string | null>(null);
@@ -45,12 +72,19 @@ export function SelectionContextProvider({ children }: { children: ReactNode }) 
   const [autoAliasDeviceId, setAutoAliasDeviceId] = useState<string | null>(null);
   const [autoAliasSourceIds, setAutoAliasSourceIds] = useState<string[] | null>(null);
 
+  // Re-resolve only while closed — see the field's doc comment for why.
+  useEffect(() => {
+    if (editorOpen) return;
+    const resolved: EditorSurface = appSettings.editorAsModal ? 'modal' : 'drawer';
+    setEditorSurface((prev) => (prev === resolved ? prev : resolved));
+  }, [editorOpen, appSettings.editorAsModal]);
+
   const value = useMemo<SelectionContextValue>(() => ({
-    selectedId, editorOpen, editInitialTab, historyModalId, newDatapointInitialId,
+    selectedId, editorOpen, editorSurface, editInitialTab, historyModalId, newDatapointInitialId,
     enumManagerOpen, aliasReplaceInitialStr, autoAliasDeviceId, autoAliasSourceIds,
     setSelectedId, setEditorOpen, setEditInitialTab, setHistoryModalId, setNewDatapointInitialId,
     setEnumManagerOpen, setAliasReplaceInitialStr, setAutoAliasDeviceId, setAutoAliasSourceIds,
-  }), [selectedId, editorOpen, editInitialTab, historyModalId, newDatapointInitialId,
+  }), [selectedId, editorOpen, editorSurface, editInitialTab, historyModalId, newDatapointInitialId,
     enumManagerOpen, aliasReplaceInitialStr, autoAliasDeviceId, autoAliasSourceIds,
     setSelectedId, setEditorOpen, setEditInitialTab, setHistoryModalId, setNewDatapointInitialId,
     setEnumManagerOpen, setAliasReplaceInitialStr, setAutoAliasDeviceId, setAutoAliasSourceIds]);

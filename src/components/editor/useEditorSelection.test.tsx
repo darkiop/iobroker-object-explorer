@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { useEditorSelection } from './useEditorSelection';
 import { SelectionContextProvider, useSelectionContext } from '../../context/SelectionContext';
+import { UIContextProvider } from '../../context/UIContext';
 import type { IoBrokerObject } from '../../types/iobroker';
 
 const initialObjects: Record<string, IoBrokerObject> = {
@@ -38,8 +39,10 @@ function Harness() {
 }
 
 function renderHarness() {
+  // SelectionContextProvider reads UIContext (to resolve editorSurface), so
+  // it must be mounted inside UIContextProvider — same as App.tsx.
   return render(
-    <SelectionContextProvider><Harness /></SelectionContextProvider>,
+    <UIContextProvider><SelectionContextProvider><Harness /></SelectionContextProvider></UIContextProvider>,
   );
 }
 
