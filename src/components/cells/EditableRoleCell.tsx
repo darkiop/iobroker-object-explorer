@@ -6,7 +6,7 @@ import { useToast } from '../../context/ToastContext';
 import { getRoleColor } from '../../utils/roleColor';
 import { Tooltip } from '../ui/Tooltip';
 
-const EditableRoleCell = React.memo(function EditableRoleCell({ id, role, objType: _objType, suggestions, language = 'en', cellStyle, cellClassName }: { id: string; role: string; objType?: string; suggestions: string[]; language?: 'en' | 'de'; cellStyle?: React.CSSProperties; cellClassName?: string }) {
+const EditableRoleCell = React.memo(function EditableRoleCell({ id, role, objType: _objType, suggestions, language = 'en', cellStyle, cellClassName, locked = false }: { id: string; role: string; objType?: string; suggestions: string[]; language?: 'en' | 'de'; cellStyle?: React.CSSProperties; cellClassName?: string; locked?: boolean }) {
   const isEn = language === 'en';
   const [editing, setEditing] = useState(false);
   const [filter, setFilter] = useState('');
@@ -48,22 +48,22 @@ const EditableRoleCell = React.memo(function EditableRoleCell({ id, role, objTyp
       data-col="role"
       style={cellStyle}
       className={cellClassName ?? "px-3 py-[var(--row-py)] text-gray-500 dark:text-gray-400 text-xs font-mono overflow-hidden group/role"}
-      onClick={(e) => { e.stopPropagation(); openEdit(); }}
+      onClick={locked ? undefined : (e) => { e.stopPropagation(); openEdit(); }}
     >
       <div className="flex items-center gap-1.5">
         {role ? (
           <>
             <Tooltip content={role}><span className={`truncate font-semibold ${getRoleColor(role)}`}>{role}</span></Tooltip>
-            <Tooltip content={isEn ? 'Edit role' : 'Rolle bearbeiten'}><Pencil size={12} className="ml-auto opacity-0 group-hover/role:opacity-100 text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300 shrink-0 transition-opacity" /></Tooltip>
+            {!locked && <Tooltip content={isEn ? 'Edit role' : 'Rolle bearbeiten'}><Pencil size={12} className="ml-auto opacity-0 group-hover/role:opacity-100 text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300 shrink-0 transition-opacity" /></Tooltip>}
           </>
         ) : (
           <>
             <span className="text-gray-300 dark:text-gray-600 italic font-sans">{isEn ? 'Select role…' : 'Rolle wählen…'}</span>
-            <Tooltip content={isEn ? 'Edit role' : 'Rolle bearbeiten'}><Pencil size={12} className="ml-auto opacity-0 group-hover/role:opacity-100 text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300 shrink-0 transition-opacity" /></Tooltip>
+            {!locked && <Tooltip content={isEn ? 'Edit role' : 'Rolle bearbeiten'}><Pencil size={12} className="ml-auto opacity-0 group-hover/role:opacity-100 text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300 shrink-0 transition-opacity" /></Tooltip>}
           </>
         )}
       </div>
-      {editing && cellRect && createPortal(
+      {!locked && editing && cellRect && createPortal(
         <>
           <div className="fixed inset-0 z-[9998]" onMouseDown={close} />
           <div

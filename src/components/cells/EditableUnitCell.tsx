@@ -5,7 +5,7 @@ import { useExtendObject } from '../../hooks/useStates';
 import { useToast } from '../../context/ToastContext';
 import { Tooltip } from '../ui/Tooltip';
 
-const EditableUnitCell = React.memo(function EditableUnitCell({ id, unit, suggestions, language = 'en' }: { id: string; unit: string; suggestions: string[]; language?: 'en' | 'de' }) {
+const EditableUnitCell = React.memo(function EditableUnitCell({ id, unit, suggestions, language = 'en', locked = false }: { id: string; unit: string; suggestions: string[]; language?: 'en' | 'de'; locked?: boolean }) {
   const isEn = language === 'en';
   const [editing, setEditing] = useState(false);
   const [filter, setFilter] = useState('');
@@ -43,13 +43,13 @@ const EditableUnitCell = React.memo(function EditableUnitCell({ id, unit, sugges
       ref={cellRef}
       data-col="unit"
       className="px-3 py-[var(--row-py)] text-gray-500 dark:text-gray-400 text-xs font-mono overflow-hidden group/unit"
-      onClick={(e) => { e.stopPropagation(); openEdit(); }}
+      onClick={locked ? undefined : (e) => { e.stopPropagation(); openEdit(); }}
     >
       <div className="flex items-center gap-1.5">
         {unit && <Tooltip content={unit}><span className="truncate min-w-0">{unit}</span></Tooltip>}
-        <Tooltip content={isEn ? 'Edit unit' : 'Einheit bearbeiten'}><Pencil size={12} className="opacity-0 group-hover/unit:opacity-100 text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300 shrink-0 transition-opacity" /></Tooltip>
+        {!locked && <Tooltip content={isEn ? 'Edit unit' : 'Einheit bearbeiten'}><Pencil size={12} className="opacity-0 group-hover/unit:opacity-100 text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300 shrink-0 transition-opacity" /></Tooltip>}
       </div>
-      {editing && cellRect && createPortal(
+      {!locked && editing && cellRect && createPortal(
         <>
           <div className="fixed inset-0 z-[9998]" onMouseDown={close} />
           <div

@@ -30,6 +30,9 @@ export interface StateRowProps {
   fnInherited?: boolean;
   isSelected: boolean;
   isChecked: boolean;
+  /** True while the drawer (not the dialog) is the open editing surface — the
+   *  seven Editable* cells render read-only and don't open their dropdowns. */
+  editLocked?: boolean;
   aliasIds: string[] | undefined;
   ownTargetExists: boolean;
   visibleCols: SortKey[];
@@ -85,7 +88,7 @@ function aliasIdsEqual(a?: string[], b?: string[]): boolean {
 
 const StateRow = React.memo(function StateRow({
   id, state, obj, roomName, fnName,
-  isSelected, isChecked, aliasIds, ownTargetExists,
+  isSelected, isChecked, editLocked = false, aliasIds, ownTargetExists,
   visibleCols, colWidths, roles, units, roomEnums, fnEnums,
   roomInherited = false, fnInherited = false,
   onSelect, onEditClick, onCheck, onContextMenu, onHistoryClick, onScriptsClick, onCustomClick, onAliasClick, onSmartNameClick, onNavigateTo, onDeleteClick, onEditJson,
@@ -369,7 +372,7 @@ const StateRow = React.memo(function StateRow({
           </div>
         </td>
       )}
-      {show('name') && <EditableNameCell id={id} name={name} desc={resolveI18n(obj?.common?.desc)} showDesc={showDesc} language={language} />}
+      {show('name') && <EditableNameCell id={id} name={name} desc={resolveI18n(obj?.common?.desc)} showDesc={showDesc} language={language} locked={editLocked} />}
       {show('write') && (
         <td style={{ width: colWidths['write'], minWidth: colWidths['write'] }} className="py-[var(--row-py)] align-middle">
           <Tooltip content={obj?.common?.write === false ? (isEn ? 'Read-only' : 'Schreibgeschützt') : undefined}>
@@ -498,6 +501,7 @@ const StateRow = React.memo(function StateRow({
           forceEdit={roomEditForced}
           onEditEnd={onRoomEditEnd}
           language={language}
+          locked={editLocked}
         />
       )}
       {show('function') && (
@@ -511,12 +515,13 @@ const StateRow = React.memo(function StateRow({
           forceEdit={fnEditForced}
           onEditEnd={onFnEditEnd}
           language={language}
+          locked={editLocked}
         />
       )}
-      {show('type') && <EditableTypeCell id={id} typeValue={obj?.common?.type || ''} objType={obj?.type} language={language} />}
-      {show('role') && <EditableRoleCell id={id} role={obj?.common?.role || ''} objType={obj?.type} suggestions={roles} language={language} />}
-      {show('value') && (obj?.type === 'folder' || obj?.type === 'device' || obj?.type === 'channel' ? <td data-col="value" /> : <EditableValueCell id={id} state={state} obj={obj} expertMode={expertMode} onOpen={onOpenValueModal} language={language} unitSuffix={showUnitInValue ? unit : undefined} showTypeIcon={showObjectTypeIcons} />)}
-      {show('unit') && (obj?.type === 'folder' || obj?.type === 'device' || obj?.type === 'channel' ? <td data-col="unit" /> : <EditableUnitCell id={id} unit={unit} suggestions={units} language={language} />)}
+      {show('type') && <EditableTypeCell id={id} typeValue={obj?.common?.type || ''} objType={obj?.type} language={language} locked={editLocked} />}
+      {show('role') && <EditableRoleCell id={id} role={obj?.common?.role || ''} objType={obj?.type} suggestions={roles} language={language} locked={editLocked} />}
+      {show('value') && (obj?.type === 'folder' || obj?.type === 'device' || obj?.type === 'channel' ? <td data-col="value" /> : <EditableValueCell id={id} state={state} obj={obj} expertMode={expertMode} onOpen={onOpenValueModal} language={language} unitSuffix={showUnitInValue ? unit : undefined} showTypeIcon={showObjectTypeIcons} locked={editLocked} />)}
+      {show('unit') && (obj?.type === 'folder' || obj?.type === 'device' || obj?.type === 'channel' ? <td data-col="unit" /> : <EditableUnitCell id={id} unit={unit} suggestions={units} language={language} locked={editLocked} />)}
       {show('ack') && (
         <td data-col="ack" className="px-3 py-[var(--row-py)]">
           {state ? (
@@ -555,6 +560,7 @@ const StateRow = React.memo(function StateRow({
     prev.fnInherited === next.fnInherited &&
     prev.isSelected === next.isSelected &&
     prev.isChecked === next.isChecked &&
+    prev.editLocked === next.editLocked &&
     aliasIdsEqual(prev.aliasIds, next.aliasIds) &&
     prev.ownTargetExists === next.ownTargetExists &&
     prev.visibleCols === next.visibleCols &&

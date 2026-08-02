@@ -1,8 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import StateRow from './StateRow';
 import { TooltipProvider } from '../ui/Tooltip';
+import { ToastProvider } from '../../context/ToastContext';
 import type { SortKey } from './StateListColumns';
 
 class ResizeObserverStub {
@@ -18,15 +20,18 @@ const baseObj = {
   native: {},
 };
 
-const visibleCols: SortKey[] = ['checkbox', 'id', 'write'];
+const visibleCols: SortKey[] = ['checkbox', 'id', 'write', 'role'];
 const colWidths: Record<SortKey, number> = {
   checkbox: 30, id: 200, name: 150, write: 60, history: 40, custom: 40, smart: 40,
   alias: 40, scripts: 40, room: 100, function: 100, type: 80, role: 80, value: 100,
   unit: 60, ack: 40, ts: 120,
 } as Record<SortKey, number>;
 
-function renderRow(overrides: { onSelect?: (id: string) => void; onDeleteClick?: (id: string) => void } = {}) {
+function renderRow(overrides: { onSelect?: (id: string) => void; onDeleteClick?: (id: string) => void; editLocked?: boolean } = {}) {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
+    <QueryClientProvider client={qc}>
+    <ToastProvider>
     <TooltipProvider delayDuration={0}>
       <table>
         <tbody>
@@ -38,11 +43,12 @@ function renderRow(overrides: { onSelect?: (id: string) => void; onDeleteClick?:
             fnName=""
             isSelected={false}
             isChecked={false}
+            editLocked={overrides.editLocked}
             aliasIds={undefined}
             ownTargetExists={false}
             visibleCols={visibleCols}
             colWidths={colWidths}
-            roles={[]}
+            roles={['value', 'switch']}
             units={[]}
             roomEnums={[]}
             fnEnums={[]}
@@ -67,6 +73,8 @@ function renderRow(overrides: { onSelect?: (id: string) => void; onDeleteClick?:
         </tbody>
       </table>
     </TooltipProvider>
+    </ToastProvider>
+    </QueryClientProvider>
   );
 }
 
@@ -97,5 +105,23 @@ describe('StateRow', () => {
 
     expect(onDeleteClick).toHaveBeenCalledWith('test.0.foo');
     expect(onSelect).not.toHaveBeenCalled();
+  });
+
+  it('clicking the role cell opens its dropdown when the drawer is not locking edits', async () => {
+    const user = userEvent.setup({ delay: null });
+    renderRow({ editLocked: false });
+
+    await user.click(screen.getByText('value'));
+
+    expect(screen.getByPlaceholderText('Filter…')).toBeTruthy();
+  });
+
+  it('clicking the role cell does not open its dropdown while the drawer is open (editLocked)', async () => {
+    const user = userEvent.setup({ delay: null });
+    renderRow({ editLocked: true });
+
+    await user.click(screen.getByText('value'));
+
+    expect(screen.queryByPlaceholderText('Filter…')).toBeNull();
   });
 });

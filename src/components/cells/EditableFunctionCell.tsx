@@ -4,7 +4,7 @@ import { Pencil } from 'lucide-react';
 import { Tooltip } from '../ui/Tooltip';
 import { getEnumColor } from '../../utils/enumColor';
 
-const EditableFunctionCell = React.memo(function EditableFunctionCell({ id, currentFnEnumId, fnName, fnEnums, onSelectFunction, forceEdit, onEditEnd, language = 'en', inherited = false, cellStyle, cellClassName }: {
+const EditableFunctionCell = React.memo(function EditableFunctionCell({ id, currentFnEnumId, fnName, fnEnums, onSelectFunction, forceEdit, onEditEnd, language = 'en', inherited = false, cellStyle, cellClassName, locked = false }: {
   id: string;
   currentFnEnumId: string | null;
   fnName: string;
@@ -17,6 +17,7 @@ const EditableFunctionCell = React.memo(function EditableFunctionCell({ id, curr
   inherited?: boolean;
   cellStyle?: React.CSSProperties;
   cellClassName?: string;
+  locked?: boolean;
 }) {
   const isEn = language === 'en';
   const [editing, setEditing] = useState(false);
@@ -24,11 +25,21 @@ const EditableFunctionCell = React.memo(function EditableFunctionCell({ id, curr
   const cellRef = useRef<HTMLTableCellElement>(null);
 
   useEffect(() => {
-    if (forceEdit && !editing) {
+    // Skip while locked: the context menu's "Edit function" action forces this
+    // open independently of the click gate below, so it needs its own check.
+    if (forceEdit && !editing && !locked) {
       if (cellRef.current) setCellRect(cellRef.current.getBoundingClientRect());
       setEditing(true);
     }
-  }, [forceEdit]);
+  }, [forceEdit, locked]);
+
+  // Room/Function are the only cells whose dropdown doesn't capture keyboard
+  // focus (no filter input), so arrow/Enter navigation can select a different
+  // row — opening the drawer — while this one is still open. Close it rather
+  // than leave it to silently reappear once the drawer closes and unlocks it.
+  useEffect(() => {
+    if (locked && editing) close();
+  }, [locked]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function openEdit() {
     if (cellRef.current) setCellRect(cellRef.current.getBoundingClientRect());
@@ -51,26 +62,28 @@ const EditableFunctionCell = React.memo(function EditableFunctionCell({ id, curr
       data-col="function"
       style={cellStyle}
       className={cellClassName ?? "px-3 py-[var(--row-py)] text-gray-500 dark:text-gray-400 text-xs overflow-hidden group/fn"}
-      onClick={(e) => { e.stopPropagation(); openEdit(); }}
+      onClick={locked ? undefined : (e) => { e.stopPropagation(); openEdit(); }}
     >
-      <Tooltip content={
+      <Tooltip content={locked ? (fnName || undefined) : (
         <span className="flex flex-col gap-0.5">
           {fnName && <span>{fnName}</span>}
           {inherited && <span className="opacity-70">{isEn ? 'Inherited from a parent object' : 'Vom übergeordneten Objekt geerbt'}</span>}
           <span className="opacity-70">{isEn ? 'Edit function' : 'Funktion bearbeiten'}</span>
         </span>
-      }>
+      )}>
         <div className="flex items-center gap-1.5">
           {fnName && (
             <span className={`truncate min-w-0 ${getEnumColor(fnName)} ${inherited ? 'opacity-50 italic' : ''}`}>{fnName}</span>
           )}
-          <Pencil
-            size={12}
-            className="ml-auto opacity-0 group-hover/fn:opacity-100 text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300 shrink-0 transition-opacity"
-          />
+          {!locked && (
+            <Pencil
+              size={12}
+              className="ml-auto opacity-0 group-hover/fn:opacity-100 text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300 shrink-0 transition-opacity"
+            />
+          )}
         </div>
       </Tooltip>
-      {editing && cellRect && createPortal(
+      {!locked && editing && cellRect && createPortal(
         <>
           <div className="fixed inset-0 z-[9998]" onMouseDown={close} />
           <div

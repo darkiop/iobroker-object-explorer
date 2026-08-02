@@ -7,7 +7,7 @@ import { getTypeColor } from '../../utils/typeColor';
 import { TYPE_OPTIONS } from '../statelist/StateListConstants';
 import { Tooltip } from '../ui/Tooltip';
 
-const EditableTypeCell = React.memo(function EditableTypeCell({ id, typeValue, objType, language = 'en' }: { id: string; typeValue: string; objType?: string; language?: 'en' | 'de' }) {
+const EditableTypeCell = React.memo(function EditableTypeCell({ id, typeValue, objType, language = 'en', locked = false }: { id: string; typeValue: string; objType?: string; language?: 'en' | 'de'; locked?: boolean }) {
   const isEn = language === 'en';
   const [editing, setEditing] = useState(false);
   const [filter, setFilter] = useState('');
@@ -49,13 +49,13 @@ const EditableTypeCell = React.memo(function EditableTypeCell({ id, typeValue, o
       ref={cellRef}
       data-col="type"
       className="px-3 py-[var(--row-py)] text-gray-500 dark:text-gray-400 text-xs font-mono overflow-hidden group/type"
-      onClick={(e) => { e.stopPropagation(); openEdit(); }}
+      onClick={locked ? undefined : (e) => { e.stopPropagation(); openEdit(); }}
     >
       <div className="flex items-center gap-1.5">
         {typeValue ? (
           <>
             <Tooltip content={typeValue}><span className={`truncate font-semibold ${getTypeColor(typeValue)}`}>{typeValue}</span></Tooltip>
-            <Tooltip content={isEn ? 'Edit type' : 'Typ bearbeiten'}><Pencil size={12} className="opacity-0 group-hover/type:opacity-100 text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300 shrink-0 transition-opacity" /></Tooltip>
+            {!locked && <Tooltip content={isEn ? 'Edit type' : 'Typ bearbeiten'}><Pencil size={12} className="opacity-0 group-hover/type:opacity-100 text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300 shrink-0 transition-opacity" /></Tooltip>}
           </>
         ) : objType && objType !== 'state' ? (
           <Tooltip content={objType}><span className={`truncate font-semibold ${getTypeColor(objType)}`}>{objType}</span></Tooltip>
@@ -63,7 +63,7 @@ const EditableTypeCell = React.memo(function EditableTypeCell({ id, typeValue, o
           <span className="text-gray-300 dark:text-gray-600 italic font-sans">{isEn ? 'Select type…' : 'Typ wählen…'}</span>
         )}
       </div>
-      {editing && cellRect && createPortal(
+      {!locked && editing && cellRect && createPortal(
         <>
           <div className="fixed inset-0 z-[9998]" onMouseDown={close} />
           <div

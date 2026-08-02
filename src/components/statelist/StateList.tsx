@@ -83,6 +83,12 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
   const markFocused = React.useCallback(() => setFocusedPanel(panelId), [setFocusedPanel, panelId]);
   const { treeSearch } = useFilterContext();
   const { selectedId, setSelectedId: onSelect, setHistoryModalId: _setHistoryModalId, setEnumManagerOpen, setAliasReplaceInitialStr, setEditInitialTab, setAutoAliasDeviceId, setAutoAliasSourceIds, editorOpen, editorSurface, setEditorOpen } = useSelectionContext();
+  // The drawer is the editing surface once it's open — a stray click on a row's
+  // inline cell editors (role, unit, ...) while paging with arrow keys would pop
+  // a portal dropdown that has nothing to do with the drawer. The dialog surface
+  // is a portal overlay that already makes the table unreachable, so this only
+  // applies to the drawer. Plain boolean so StateRow's memo comparator still works.
+  const editLocked = editorOpen && editorSurface === 'drawer';
   const { appSettings, expertMode, scriptUsedIds, scriptsFetching, scriptLastUpdated, setScriptUsedIds, setConfirmScriptRefresh, handleToggleGroupByPath: _handleToggleGroupByPath, persistSettings } = useAppSettingsContext();
   const onToggleGroupByPath = onToggleGroupByPathOverride ?? _handleToggleGroupByPath;
 
@@ -1490,6 +1496,7 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
                   language={language}
                   expertMode={expertMode}
                   isFocused={focusedId === id && selectedId !== id}
+                  editLocked={editLocked}
                   showDesc={showDesc} showObjectTypeIcons={showObjectTypeIcons}
                   hideAliasSubRows={hideAliasSubRows}
                   showUnitInValue={showUnitInValue}

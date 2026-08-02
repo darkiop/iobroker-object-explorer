@@ -16,6 +16,7 @@ const EditableValueCell = React.memo(function EditableValueCell({
   language = 'en',
   unitSuffix,
   showTypeIcon = true,
+  locked = false,
 }: {
   id: string;
   state: IoBrokerState | undefined;
@@ -25,6 +26,11 @@ const EditableValueCell = React.memo(function EditableValueCell({
   language?: 'en' | 'de';
   unitSuffix?: string;
   showTypeIcon?: boolean;
+  /** True while the drawer is the open editing surface — suppresses the Edit
+   *  value affordance (pencil, click-to-open). ValueEditModal is a separate
+   *  dialog rather than an inline dropdown, but is locked too for consistency:
+   *  the drawer already shows and edits this value. */
+  locked?: boolean;
 }) {
   const isEn = language === 'en';
   const setStateVal = useSetState();
@@ -110,14 +116,16 @@ const EditableValueCell = React.memo(function EditableValueCell({
               />
             </Tooltip>
           )}
-          <Tooltip content={isEn ? 'Edit value' : 'Wert bearbeiten'}>
-            <button
-              onClick={(e) => { e.stopPropagation(); onOpen(id); }}
-              className="ml-auto opacity-0 group-hover/value:opacity-100 text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300 shrink-0 transition-opacity"
-            >
-              <Pencil size={12} />
-            </button>
-          </Tooltip>
+          {!locked && (
+            <Tooltip content={isEn ? 'Edit value' : 'Wert bearbeiten'}>
+              <button
+                onClick={(e) => { e.stopPropagation(); onOpen(id); }}
+                className="ml-auto opacity-0 group-hover/value:opacity-100 text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300 shrink-0 transition-opacity"
+              >
+                <Pencil size={12} />
+              </button>
+            </Tooltip>
+          )}
         </div>
       </td>
     );
@@ -127,7 +135,7 @@ const EditableValueCell = React.memo(function EditableValueCell({
     <td
       data-col="value"
       className="px-3 py-[var(--row-py)] text-xs text-left font-mono overflow-hidden whitespace-nowrap group/value"
-      onClick={(e) => { e.stopPropagation(); onOpen(id); }}
+      onClick={locked ? (e) => e.stopPropagation() : (e) => { e.stopPropagation(); onOpen(id); }}
     >
       <div className={`flex items-center justify-start gap-1 ${valueColor}`}>
         {showTypeIcon && obj?.common?.type && (
@@ -165,14 +173,16 @@ const EditableValueCell = React.memo(function EditableValueCell({
             />
           </Tooltip>
         )}
-        <Tooltip content={isEn ? 'Edit value' : 'Wert bearbeiten'}>
-          <button
-            onClick={(e) => { e.stopPropagation(); onOpen(id); }}
-            className="ml-auto opacity-0 group-hover/value:opacity-100 text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300 shrink-0 transition-opacity"
-          >
-            <Pencil size={12} />
-          </button>
-        </Tooltip>
+        {!locked && (
+          <Tooltip content={isEn ? 'Edit value' : 'Wert bearbeiten'}>
+            <button
+              onClick={(e) => { e.stopPropagation(); onOpen(id); }}
+              className="ml-auto opacity-0 group-hover/value:opacity-100 text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300 shrink-0 transition-opacity"
+            >
+              <Pencil size={12} />
+            </button>
+          </Tooltip>
+        )}
       </div>
     </td>
   );
