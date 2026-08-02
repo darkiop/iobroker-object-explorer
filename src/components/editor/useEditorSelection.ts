@@ -66,8 +66,29 @@ export function useEditorSelection(objects: Record<string, IoBrokerObject>): Edi
   const resolvedOnce = resolvedForRef.current === shownId;
 
   useEffect(() => {
-    if (editorOpen && shownId !== null && !liveObj && resolvedOnce) setEditorOpen(false);
-  }, [editorOpen, shownId, liveObj, resolvedOnce, setEditorOpen]);
+    if (!editorOpen || shownId === null || liveObj || !resolvedOnce) return;
+    // The object behind the shown draft is gone — deleted from somewhere
+    // other than this editor's own Delete button (a row menu, a subtree or
+    // batch delete, a realtime push from another client). Both frames stay
+    // mounted across a close (App renders them on `editorSurface`, not
+    // `editorOpen`), so a stale `dirtyRef`/`pending` would otherwise survive
+    // the close and swallow the very next selection: the follow-selection
+    // effect above would see "dirty" and queue a switch prompt instead of
+    // advancing, for a draft that no longer means anything.
+    dirtyRef.current = false;
+    setPending(null);
+    if (selectedId !== null && selectedId !== shownId) {
+      // A different object is already selected — most likely the very click
+      // that is reopening the editor landed in the same tick as this effect,
+      // before the follow-selection effect's update to `shownId` above was
+      // visible here (both effects still see this render's stale `shownId`).
+      // Adopting the new selection instead of unconditionally closing keeps
+      // this effect from winning that race and cancelling the reopen.
+      setShownId(selectedId);
+    } else {
+      setEditorOpen(false);
+    }
+  }, [editorOpen, shownId, liveObj, resolvedOnce, selectedId, setEditorOpen]);
 
   // The only close gate either surface has. A caller that already handled its
   // own confirmation (e.g. a delete that makes the draft moot) must clear the

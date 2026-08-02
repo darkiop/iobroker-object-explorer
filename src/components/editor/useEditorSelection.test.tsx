@@ -23,6 +23,7 @@ function Harness() {
     <div>
       <button onClick={() => { setSelectedId('test.0.a'); setEditorOpen(true); }}>open-a</button>
       <button onClick={() => setSelectedId('test.0.b')}>select-b</button>
+      <button onClick={() => { setSelectedId('test.0.b'); setEditorOpen(true); }}>open-b</button>
       <button onClick={() => { setSelectedId('test.0.virtualFolder'); setEditorOpen(true); }}>open-virtual</button>
       <button onClick={() => setObjects((prev) => { const next = { ...prev }; delete next['test.0.a']; return next; })}>delete-a</button>
       <button onClick={() => setDirty(true)}>make-dirty</button>
@@ -78,6 +79,27 @@ describe('useEditorSelection', () => {
     await waitFor(() => expect(screen.getByTestId('shownId').textContent).toBe('test.0.a'));
     await user.click(screen.getByText('delete-a'));
     await waitFor(() => expect(screen.getByTestId('editorOpen').textContent).toBe('false'));
+  });
+
+  it('recovers from a delete-while-dirty instead of locking the editor', async () => {
+    const user = userEvent.setup();
+    renderHarness();
+    // Regression: deleting the shown, dirty object from elsewhere (a row
+    // menu, a batch delete, a realtime push) used to leave `dirtyRef` and
+    // `pending` set after the vanish effect closed the editor. Both frames
+    // stay mounted across a close, so that stale state survived and
+    // swallowed the very next attempt to open a different object: the
+    // follow-selection effect saw "dirty" and queued a switch prompt for an
+    // object that was already gone, instead of advancing.
+    await user.click(screen.getByText('open-a'));
+    await waitFor(() => expect(screen.getByTestId('shownId').textContent).toBe('test.0.a'));
+    await user.click(screen.getByText('make-dirty'));
+    await user.click(screen.getByText('delete-a'));
+    await waitFor(() => expect(screen.getByTestId('editorOpen').textContent).toBe('false'));
+    await user.click(screen.getByText('open-b'));
+    await waitFor(() => expect(screen.getByTestId('editorOpen').textContent).toBe('true'));
+    expect(screen.getByTestId('objId').textContent).toBe('test.0.b');
+    expect(screen.getByTestId('pendingKind').textContent).toBe('');
   });
 
   it('closes on a later delete after moving from a virtual folder to a real object', async () => {
