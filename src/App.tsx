@@ -525,9 +525,14 @@ function AppContent() {
     function handleKeyDown(e: KeyboardEvent) {
       if (e.key === 'Escape') {
         // A dialog owns Escape while it is open — the Modal shell closes the
-        // topmost dialog itself. The drawer owns its own scoped Escape handler
-        // (ObjectDrawer.tsx) and is not a dialog, so it is unaffected here.
-        if (hasOpenModal()) return;
+        // topmost dialog itself. The drawer is not a dialog (not on that
+        // stack) but owns Escape too while open — via its own document-level
+        // listener (ObjectDrawer.tsx), since focus is usually still on the
+        // table when it opens. Without this check, StateList's container
+        // Escape handler (which clears local focus without stopping
+        // propagation) would reach here and deselect the row out from under
+        // an editor that's still open and showing it.
+        if (hasOpenModal() || (editorOpen && editorSurface === 'drawer')) return;
         setSelectedId(null);
         return;
       }
@@ -541,7 +546,7 @@ function AppContent() {
     }
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [appSettings.panel2Open, setSelectedId, setActivePanelIdx]);
+  }, [appSettings.panel2Open, setSelectedId, setActivePanelIdx, editorOpen, editorSurface]);
 
   // ── Render ───────────────────────────────────────────────────────────────
   const slots = panelSlotClasses({

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, lazy, Suspense } from 'react'
 import { X } from 'lucide-react';
 import { useSelectionContext } from '../../context/SelectionContext';
 import { useAppSettingsContext } from '../../context/UIContext';
+import { hasOpenModal } from '../../hooks/useModalStack';
 import ConfirmDialog from '../modals/ConfirmDialog';
 import { useEditorSelection } from './useEditorSelection';
 import type { IoBrokerObject } from '../../types/iobroker';
@@ -24,12 +25,38 @@ export default function ObjectDrawer({ objects, language, dateFormat, onOpenHist
   const { editorOpen, editInitialTab } = useSelectionContext();
   const { appSettings, handleSetDrawerWidth } = useAppSettingsContext();
   const { shownId, obj, pending, confirmPending, cancelPending, setDirty, relocate, close } = useEditorSelection(objects);
+  const regionRef = useRef<HTMLDivElement>(null);
 
-  const handleKeyDown = useCallback((e: React.KeyboardEvent<HTMLDivElement>) => {
-    if (e.key !== 'Escape') return;
-    e.stopPropagation();
-    close();
-  }, [close]);
+  // Escape must close the drawer through the dirty gate no matter where focus
+  // currently sits. Opening the drawer (a row click) never moves focus into
+  // it, so a handler scoped to this subtree (a React onKeyDown on the region
+  // div) only ever saw the event when a test or a user had explicitly
+  // tabbed/clicked into the drawer first — not the real entry path. A
+  // document-level listener sees Escape regardless of focus, same as App's
+  // global one.
+  //
+  // Gated on hasOpenModal() so a real stacked dialog (e.g. HistoryModal
+  // opened from the History tab) keeps owning Escape — the drawer must
+  // defer to it exactly like App's handler does, without becoming a modal
+  // itself (no useModalStack entry, no focus trap).
+  useEffect(() => {
+    if (!editorOpen) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key !== 'Escape') return;
+      if (hasOpenModal()) return;
+      close();
+    }
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [editorOpen, close]);
+
+  // Focus lands in the drawer only on the open transition (dependency is
+  // `editorOpen` alone, not `shownId`) — arrow-key paging changes `shownId`
+  // repeatedly while the drawer stays open, and stealing focus back on every
+  // page would fight the table's own arrow-key handling and break it.
+  useEffect(() => {
+    if (editorOpen) regionRef.current?.focus();
+  }, [editorOpen]);
 
   // ── Divider ────────────────────────────────────────────────────────────────
   const [dragWidth, setDragWidth] = useState<number | null>(null);
@@ -85,10 +112,10 @@ export default function ObjectDrawer({ objects, language, dateFormat, onOpenHist
         onDoubleClick={() => handleSetDrawerWidth(40)}
       />
       <div
+        ref={regionRef}
         role="region"
         aria-label={isEn ? 'Object editor' : 'Objekt-Editor'}
         tabIndex={-1}
-        onKeyDown={handleKeyDown}
         className="flex flex-col min-w-0 overflow-hidden border-l border-gray-200 dark:border-gray-700 max-md:!w-full"
         style={{ width: `${width}%` }}
       >

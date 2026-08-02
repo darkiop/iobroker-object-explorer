@@ -65,26 +65,35 @@ describe('ObjectDrawer', () => {
     expect(screen.queryByRole('region', { name: 'Object editor' })).toBeNull();
   });
 
-  it('closes on Escape inside the drawer', async () => {
+  it('closes on Escape even when focus never left the table', async () => {
     const user = userEvent.setup();
     renderHarness();
-    await user.click(screen.getByText('open-a'));
-    const region = await screen.findByRole('region', { name: 'Object editor' });
-    region.focus();
-    await user.type(region, '{Escape}');
+    const opener = screen.getByText('open-a');
+    await user.click(opener);
+    await screen.findByRole('region', { name: 'Object editor' });
+    // Opening the drawer from a table row never moves DOM focus into it —
+    // simulate focus staying on the opener (standing in for the table's own
+    // container) instead of pre-focusing the region, which was masking the
+    // real bug: Escape only worked if something had already put focus inside
+    // the drawer's own subtree.
+    opener.focus();
+    await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('region', { name: 'Object editor' })).toBeNull());
   });
 
   it('Escape does not discard an unsaved draft — it asks first', async () => {
     const user = userEvent.setup();
     renderHarness();
-    await user.click(screen.getByText('open-a'));
-    const region = await screen.findByRole('region', { name: 'Object editor' });
+    const opener = screen.getByText('open-a');
+    await user.click(opener);
+    await screen.findByRole('region', { name: 'Object editor' });
     await user.click(await screen.findByRole('button', { name: 'JSON' }));
     const textarea = await screen.findByRole('textbox');
     fireEvent.change(textarea, { target: { value: '{"changed":true}' } });
-    region.focus();
-    await user.type(region, '{Escape}');
+    // Same as above: focus back on the opener, not inside the drawer, before
+    // Escape is pressed.
+    opener.focus();
+    await user.keyboard('{Escape}');
     // Still open, with the discard prompt up instead of a silent close.
     expect(await screen.findByText(/Discard changes\?/)).toBeTruthy();
     expect(screen.getByRole('region', { name: 'Object editor' })).toBeTruthy();
