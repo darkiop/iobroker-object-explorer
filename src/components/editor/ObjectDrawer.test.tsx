@@ -65,17 +65,40 @@ describe('ObjectDrawer', () => {
     expect(screen.queryByRole('region', { name: 'Object editor' })).toBeNull();
   });
 
+  // B-14: the drawer used to focus itself on open so its scoped Escape handler
+  // would fire. That silently killed arrow-key paging — StateList listens for
+  // ↑/↓ via onKeyDown on its own container, which never sees events once focus
+  // sits in a sibling subtree. Escape runs off a document listener instead, so
+  // the drawer has no reason to take focus at all.
+  it('does not take focus when it opens, so the table keeps receiving arrow keys', async () => {
+    const user = userEvent.setup();
+    renderHarness();
+    const opener = screen.getByText('open-a');
+
+    // Reopening is the case that matters. On the very first open `shownId` is
+    // still null, so the drawer renders nothing that commit and a focus effect
+    // finds no node to grab. On every later open `shownId` already equals
+    // `selectedId`, the region mounts in the same commit, and a focus effect
+    // would land — which is why the bug only bit after the first use.
+    await user.click(opener);
+    await screen.findByRole('region', { name: 'Object editor' });
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Object editor' })).toBeNull());
+
+    opener.focus();
+    await user.click(opener);
+    const region = await screen.findByRole('region', { name: 'Object editor' });
+    expect(region.contains(document.activeElement)).toBe(false);
+  });
+
   it('closes on Escape even when focus never left the table', async () => {
     const user = userEvent.setup();
     renderHarness();
     const opener = screen.getByText('open-a');
     await user.click(opener);
     await screen.findByRole('region', { name: 'Object editor' });
-    // Opening the drawer from a table row never moves DOM focus into it —
-    // simulate focus staying on the opener (standing in for the table's own
-    // container) instead of pre-focusing the region, which was masking the
-    // real bug: Escape only worked if something had already put focus inside
-    // the drawer's own subtree.
+    // Focus stays where the click left it — on the opener, standing in for the
+    // table's own container. Pre-focusing the region here would mask B-14.
     opener.focus();
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('region', { name: 'Object editor' })).toBeNull());

@@ -25,7 +25,6 @@ export default function ObjectDrawer({ objects, language, dateFormat, onOpenHist
   const { editorOpen, editInitialTab } = useSelectionContext();
   const { appSettings, handleSetDrawerWidth } = useAppSettingsContext();
   const { shownId, obj, pending, confirmPending, cancelPending, setDirty, relocate, close } = useEditorSelection(objects);
-  const regionRef = useRef<HTMLDivElement>(null);
 
   // Escape must close the drawer through the dirty gate no matter where focus
   // currently sits. Opening the drawer (a row click) never moves focus into
@@ -50,13 +49,12 @@ export default function ObjectDrawer({ objects, language, dateFormat, onOpenHist
     return () => document.removeEventListener('keydown', onKeyDown);
   }, [editorOpen, close]);
 
-  // Focus lands in the drawer only on the open transition (dependency is
-  // `editorOpen` alone, not `shownId`) — arrow-key paging changes `shownId`
-  // repeatedly while the drawer stays open, and stealing focus back on every
-  // page would fight the table's own arrow-key handling and break it.
-  useEffect(() => {
-    if (editorOpen) regionRef.current?.focus();
-  }, [editorOpen]);
+  // The drawer deliberately does NOT take focus when it opens. `StateList`
+  // handles ↑/↓ through an onKeyDown on its own container, which only sees
+  // events from its own subtree — the drawer is a sibling, so moving focus
+  // here silently kills arrow-key paging, the whole point of the drawer.
+  // Escape does not need focus either; it runs off the document listener
+  // above. See B-14.
 
   // ── Divider ────────────────────────────────────────────────────────────────
   const [dragWidth, setDragWidth] = useState<number | null>(null);
@@ -112,7 +110,6 @@ export default function ObjectDrawer({ objects, language, dateFormat, onOpenHist
         onDoubleClick={() => handleSetDrawerWidth(40)}
       />
       <div
-        ref={regionRef}
         role="region"
         aria-label={isEn ? 'Object editor' : 'Objekt-Editor'}
         tabIndex={-1}
