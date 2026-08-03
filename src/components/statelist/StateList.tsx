@@ -1200,6 +1200,16 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
                 // above, a separate concern). Only isState rows can ever match, since
                 // a pure grouping prefix is never in filteredIds / selectedId.
                 const sepHighlight = getSepRowHighlight(item.isState, item.prefix, selectedId, focusedId);
+                // Selected/focused fill the whole row via the tr's own bg (mirroring
+                // StateRow) rather than an outline. But every <td> below paints its own
+                // opaque bg-white/dark:bg-gray-800/60 (+ hover variant) so it looks right
+                // when nothing is highlighted, and that would sit on top of the tr's
+                // background and hide it. So every cell shares this one toggle instead:
+                // painted white/grey/hover as before when unhighlighted, transparent when
+                // selected or focused, letting the tr's fill show through underneath.
+                const sepCellBg = sepHighlight
+                  ? ''
+                  : 'bg-white dark:bg-gray-800/60 group-hover/sep:bg-gray-200/70 dark:group-hover/sep:bg-gray-700/60';
                 const isSepDropTarget = dragEnabled && !!onDropAlias && !!item.prefix && item.prefix.startsWith('alias.');
                 return (
                   <tr key={`sep_${item.prefix}`}
@@ -1229,21 +1239,27 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
                         }
                       }
                     }} className={`group/sep cursor-pointer select-none ${
-                      // Sep-row <td>s each paint their own opaque bg-white/dark:bg-gray-800/60
-                      // (unlike StateRow's plain <td>s), so a background color on the <tr>
-                      // itself would never be visible — outline is the only channel that
-                      // reliably shows through. Selected/focused take priority over the
-                      // drag-and-drop target outline below: without that precedence a row
-                      // that is both selected and a drop target would fight over the same
-                      // outline-color utility with an order that isn't guaranteed by class
-                      // string order in Tailwind's generated CSS.
+                      // Fill channel: mirrors StateRow's selected/focused bg+text exactly,
+                      // now that the <td>s above go transparent (sepCellBg) for these two
+                      // states instead of fighting the tr for the same paint.
                       sepHighlight === 'selected'
-                        ? 'outline outline-2 -outline-offset-2 outline-blue-500 dark:outline-blue-400'
+                        ? 'bg-blue-600/20 text-blue-700 dark:text-blue-200'
                         : sepHighlight === 'focused'
-                          ? 'outline outline-1 -outline-offset-1 outline-blue-400 dark:outline-blue-500'
-                          : dropHoverPrefix === item.prefix
-                            ? 'outline outline-2 -outline-offset-2 outline-emerald-500'
-                            : ''
+                          ? 'bg-blue-100/60 text-blue-800 dark:bg-blue-900/40 dark:text-blue-100'
+                          : ''
+                    } ${
+                      // Outline channel: kept separate from the fill above on purpose —
+                      // background and outline are different CSS properties, so a row that
+                      // is both selected and a drop target shows the blue fill plus the
+                      // emerald drop outline together with no utility fighting over the
+                      // same property. Focused still keeps its own thin outline (as
+                      // StateRow does) and takes priority over the drop outline, same order
+                      // as before.
+                      sepHighlight === 'focused'
+                        ? 'outline outline-1 -outline-offset-1 outline-blue-400 dark:outline-blue-500'
+                        : dropHoverPrefix === item.prefix
+                          ? 'outline outline-2 -outline-offset-2 outline-emerald-500'
+                          : ''
                     }`} onContextMenu={(e) => { e.preventDefault(); setSepCtxMenu({ x: e.clientX, y: e.clientY, prefix: item.prefix }); }} onClick={() => {
                       const prefix = item.prefix;
                       const base = collapsedPrefixes === null ? new Set(allSepPrefixesRef.current) : new Set(collapsedPrefixes);
@@ -1282,7 +1298,7 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
                         }
                       }
                     }}>
-                    <td className="py-1.5 bg-white dark:bg-gray-800/60 border-y border-gray-200/80 dark:border-gray-700/60 group-hover/sep:bg-gray-200/70 dark:group-hover/sep:bg-gray-700/60 transition-colors text-center" style={{ width: DEL_COL_WIDTH, minWidth: DEL_COL_WIDTH }}>
+                    <td className={`py-1.5 ${sepCellBg} border-y border-gray-200/80 dark:border-gray-700/60 transition-colors text-center`} style={{ width: DEL_COL_WIDTH, minWidth: DEL_COL_WIDTH }}>
                       {item.prefix && (() => {
                         const prefix = item.prefix;
                         const subtreeIds = ids.filter((id) => id === prefix || id.startsWith(prefix + '.'));
@@ -1309,20 +1325,20 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
                         );
                       })()}
                     </td>
-                    <td colSpan={Math.max(1, (_sepNameBeforeType ? (_sepMainSpanWithName || 1) : (_sepMainSpan || rowColSpan + 1)) - 1)} className="py-1.5 bg-white dark:bg-gray-800/60 border-y border-gray-200/80 dark:border-gray-700/60 group-hover/sep:bg-gray-200/70 dark:group-hover/sep:bg-gray-700/60 transition-colors" style={{ paddingLeft: 12 + item.depth * 10, paddingRight: 12 }}>
+                    <td colSpan={Math.max(1, (_sepNameBeforeType ? (_sepMainSpanWithName || 1) : (_sepMainSpan || rowColSpan + 1)) - 1)} className={`py-1.5 ${sepCellBg} border-y border-gray-200/80 dark:border-gray-700/60 transition-colors`} style={{ paddingLeft: 12 + item.depth * 10, paddingRight: 12 }}>
                       <div className="flex items-center gap-2">
                         {(collapsedPrefixes === null || collapsedPrefixes.has(item.prefix) || collapsingPrefixes.has(item.prefix))
                           ? <ChevronRight size={14} className="text-gray-400 dark:text-gray-500 shrink-0" />
                           : <ChevronDown size={14} className="text-gray-400 dark:text-gray-500 shrink-0" />
                         }
-                        {objects[item.prefix]?.type === 'device'
+                        {allObjects[item.prefix]?.type === 'device'
                           ? <Cpu size={14} className="text-sky-500/80 shrink-0" />
-                          : objects[item.prefix]?.type === 'channel'
+                          : allObjects[item.prefix]?.type === 'channel'
                             ? <Layers size={14} className="text-indigo-500/80 shrink-0" />
-                            : <FolderOpen size={14} className={`shrink-0 ${objects[item.prefix] || item.prefix.split('.').length <= 2 ? 'text-yellow-500/80' : 'text-yellow-500/40'}`} />
+                            : <FolderOpen size={14} className={`shrink-0 ${allObjects[item.prefix] || item.prefix.split('.').length <= 2 ? 'text-yellow-500/80' : 'text-yellow-500/40'}`} />
                         }
                         {item.prefix
-                          ? <Tooltip content={!objects[item.prefix] && item.prefix.split('.').length > 2 ? (language === 'en' ? 'Virtual folder (no ioBroker object)' : 'Virtueller Ordner (kein ioBroker-Objekt)') : undefined}><span><ColoredId id={shortenGroupPaths && item.parentPrefix ? item.prefix.slice(item.parentPrefix.length + 1) : item.prefix} className={`text-sm font-mono font-bold ${!objects[item.prefix] && item.prefix.split('.').length > 2 ? 'opacity-50 italic' : ''}`} /></span></Tooltip>
+                          ? <Tooltip content={!allObjects[item.prefix] && item.prefix.split('.').length > 2 ? (language === 'en' ? 'Virtual folder (no ioBroker object)' : 'Virtueller Ordner (kein ioBroker-Objekt)') : undefined}><span><ColoredId id={shortenGroupPaths && item.parentPrefix ? item.prefix.slice(item.parentPrefix.length + 1) : item.prefix} className={`text-sm font-mono font-bold ${!allObjects[item.prefix] && item.prefix.split('.').length > 2 ? 'opacity-50 italic' : ''}`} /></span></Tooltip>
                           : <span className="text-sm text-gray-400 dark:text-gray-500 font-mono font-bold italic">root</span>
                         }
                         {!_sepNameBeforeType && item.prefix && allObjects[item.prefix]?.common?.name && (() => {
@@ -1347,7 +1363,7 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
                             )}
                           </span>
                         )}
-                        {item.prefix && objects[item.prefix] && (
+                        {item.prefix && allObjects[item.prefix] && (
                           <Tooltip content={isEn ? 'Edit object' : 'Objekt bearbeiten'}>
                             <button
                               onClick={(e) => { e.stopPropagation(); onSelect(item.prefix); setEditorOpen(true); }}
@@ -1403,8 +1419,8 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
                         : undefined;
                       return <>
                         {sepObj
-                          ? <EditableNameCell key="name" id={item.prefix} name={label} showDesc={false} textClassName="text-xs text-gray-600 dark:text-gray-300" tdClassName="bg-white dark:bg-gray-800/60 border-y border-gray-200/80 dark:border-gray-700/60 group-hover/sep:bg-gray-200/70 dark:group-hover/sep:bg-gray-700/60 transition-colors" language={language} />
-                          : <td key="name" style={{ width: nw, minWidth: nw }} className="px-3 py-1.5 bg-white dark:bg-gray-800/60 border-y border-gray-200/80 dark:border-gray-700/60 group-hover/sep:bg-gray-200/70 dark:group-hover/sep:bg-gray-700/60 transition-colors text-xs align-middle text-gray-600 dark:text-gray-300">
+                          ? <EditableNameCell key="name" id={item.prefix} name={label} showDesc={false} textClassName="text-xs text-gray-600 dark:text-gray-300" tdClassName={`${sepCellBg} border-y border-gray-200/80 dark:border-gray-700/60 transition-colors`} language={language} />
+                          : <td key="name" style={{ width: nw, minWidth: nw }} className={`px-3 py-1.5 ${sepCellBg} border-y border-gray-200/80 dark:border-gray-700/60 transition-colors text-xs align-middle text-gray-600 dark:text-gray-300`}>
                               <Tooltip content={label || undefined}>
                                 <div className="flex items-center gap-1.5 truncate">
                                   {iconUrl && <img src={iconUrl} alt="" className="w-4 h-4 shrink-0 object-contain" onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }} />}
@@ -1413,14 +1429,14 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
                               </Tooltip>
                             </td>
                         }
-                        {_sepFillerSpan > 0 && <td colSpan={_sepFillerSpan} className="bg-white dark:bg-gray-800/60 border-y border-gray-200/80 dark:border-gray-700/60 group-hover/sep:bg-gray-200/70 dark:group-hover/sep:bg-gray-700/60 transition-colors" />}
+                        {_sepFillerSpan > 0 && <td colSpan={_sepFillerSpan} className={`${sepCellBg} border-y border-gray-200/80 dark:border-gray-700/60 transition-colors`} />}
                       </>;
                     })()}
                     {_sepDetailCols.length > 0 && (() => {
                       // allObjects only fills in after phase 2; fall back to the filtered map
                       // so type/role are not blank while the full map is still loading.
                       const sepObj = allObjects[item.prefix] ?? objects[item.prefix];
-                      const sepCellClass = "px-3 py-1.5 bg-white dark:bg-gray-800/60 border-y border-gray-200/80 dark:border-gray-700/60 group-hover/sep:bg-gray-200/70 dark:group-hover/sep:bg-gray-700/60 transition-colors";
+                      const sepCellClass = `px-3 py-1.5 ${sepCellBg} border-y border-gray-200/80 dark:border-gray-700/60 transition-colors`;
                       return _sepDetailCols.map((k) => {
                         const w = colWidths[k];
                         if (k === 'room') {
@@ -1465,7 +1481,7 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
                         }
                         if (k === 'type') {
                           const t = item.prefix.split('.').length > 2 ? (sepObj?.type ?? 'folder') : sepObj?.type;
-                          return <td key="type" style={{ width: w, minWidth: w }} className="px-3 py-1.5 bg-white dark:bg-gray-800/60 border-y border-gray-200/80 dark:border-gray-700/60 group-hover/sep:bg-gray-200/70 dark:group-hover/sep:bg-gray-700/60 transition-colors text-xs font-mono align-middle">{t && <span className={`font-semibold ${getTypeColor(t)}`}>{t}</span>}</td>;
+                          return <td key="type" style={{ width: w, minWidth: w }} className={`${sepCellClass} text-xs font-mono align-middle`}>{t && <span className={`font-semibold ${getTypeColor(t)}`}>{t}</span>}</td>;
                         }
                         if (k === 'role') {
                           const r = sepObj?.common?.role;
@@ -1482,18 +1498,18 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
                                 suggestions={roles}
                                 language={language}
                                 cellStyle={{ width: w, minWidth: w }}
-                                cellClassName="px-3 py-1.5 bg-white dark:bg-gray-800/60 border-y border-gray-200/80 dark:border-gray-700/60 group-hover/sep:bg-gray-200/70 dark:group-hover/sep:bg-gray-700/60 transition-colors text-xs font-mono overflow-hidden align-middle group/role"
+                                cellClassName={`${sepCellClass} text-xs font-mono overflow-hidden align-middle group/role`}
                               />
                             );
                           }
-                          return <td key="role" style={{ width: w, minWidth: w }} className="px-3 py-1.5 bg-white dark:bg-gray-800/60 border-y border-gray-200/80 dark:border-gray-700/60 group-hover/sep:bg-gray-200/70 dark:group-hover/sep:bg-gray-700/60 transition-colors text-xs font-mono align-middle" />;
+                          return <td key="role" style={{ width: w, minWidth: w }} className={`${sepCellClass} text-xs font-mono align-middle`} />;
                         }
                         // Column between two content columns — no content, but the cell has to be there.
                         return <td key={k} style={{ width: w, minWidth: w }} className={`${sepCellClass} text-xs align-middle`} />;
                       });
                     })()}
                     {_sepDetailCols.length > 0 && (
-                      <td colSpan={_sepTrailingSpan} className="bg-white dark:bg-gray-800/60 border-y border-gray-200/80 dark:border-gray-700/60 group-hover/sep:bg-gray-200/70 dark:group-hover/sep:bg-gray-700/60 transition-colors" />
+                      <td colSpan={_sepTrailingSpan} className={`${sepCellBg} border-y border-gray-200/80 dark:border-gray-700/60 transition-colors`} />
                     )}
                   </tr>
                 );
