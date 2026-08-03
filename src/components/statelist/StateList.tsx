@@ -35,7 +35,7 @@ import EditableRoleCell from '../cells/EditableRoleCell';
 import EditableRoomCell from '../cells/EditableRoomCell';
 import EditableFunctionCell from '../cells/EditableFunctionCell';
 import EditableNameCell from '../cells/EditableNameCell';
-import { getObjectName, nextArrowSelection } from './StateListUtils';
+import { getObjectName, nextArrowSelection, ancestorPrefixesToExpand } from './StateListUtils';
 import { DEL_COL_WIDTH, VIRTUAL_OVERSCAN } from './StateListConstants';
 import { ROW_HEIGHT_PX } from '../../context/UIContext';
 import { useColumnResize, LS_WIDTHS_KEY } from '../../hooks/useColumnResize';
@@ -774,12 +774,33 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
     rowVirtualizer.scrollToIndex(index, { align: 'auto' });
   }
 
+  // Arrow-key navigation walks filteredIds (every id matching the current
+  // filter), not activeDisplayItems (only rows inside expanded groups render
+  // there). Landing on an id inside a collapsed group must expand it so the
+  // row exists — otherwise the selection silently moves somewhere invisible.
+  // The expansion is an async state update, so the scroll has to wait for the
+  // re-render that grows activeDisplayItems: this ref holds the id to scroll
+  // to, and the effect below (keyed on focusedId + activeDisplayItems, so it
+  // reruns whether or not an expansion was needed) resolves it to a row index
+  // once that row actually exists.
+  const pendingScrollIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    const id = pendingScrollIdRef.current;
+    if (id === null) return;
+    const idx = activeDisplayItems.findIndex((item) => item.kind === 'row' && item.id === id);
+    if (idx !== -1) {
+      scrollRowIntoView(idx);
+      pendingScrollIdRef.current = null;
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusedId, activeDisplayItems]);
+
   function handleContainerKeyDown(e: React.KeyboardEvent<HTMLDivElement>) {
     const tag = (e.target as HTMLElement).tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA') return;
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
-      const { nextId, nextIndex, select } = nextArrowSelection({
+      const { nextId, select } = nextArrowSelection({
         key: e.key,
         focusedId,
         filteredIds,
@@ -788,7 +809,13 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
       });
       if (nextId !== null) {
         setFocusedId(nextId);
-        scrollRowIntoView(nextIndex);
+        const toExpand = ancestorPrefixesToExpand(nextId, collapsedPrefixes, allSepPrefixes);
+        if (toExpand.length > 0) {
+          const base = collapsedPrefixes === null ? new Set(allSepPrefixesRef.current) : new Set(collapsedPrefixes);
+          for (const prefix of toExpand) base.delete(prefix);
+          setCollapsedPrefixes(base);
+        }
+        pendingScrollIdRef.current = nextId;
         if (select) onSelect(nextId);
       }
     } else if (e.key === 'Enter') {

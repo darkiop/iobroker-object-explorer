@@ -90,3 +90,29 @@ export function nextArrowSelection({ key, focusedId, filteredIds, editorOpen, ed
   const nextId = filteredIds[nextIndex] ?? null;
   return { nextId, nextIndex, select: editorOpen && !editorAsModal && nextId !== null };
 }
+
+/**
+ * Ancestor group prefixes of `id` that are currently collapsed and therefore
+ * hide its row in `displayItems` (StateList.tsx) — the ones that must be
+ * removed from the collapsed set for `id`'s row to actually render.
+ *
+ * `collapsedPrefixes === null` is the "everything collapsed" sentinel used by
+ * `useStateListView` (new Set() means "all expanded", null means "all
+ * collapsed"). In that case every ancestor that is itself a known group
+ * prefix (present in `allSepPrefixes`) counts as collapsed.
+ */
+export function ancestorPrefixesToExpand(
+  id: string,
+  collapsedPrefixes: Set<string> | null,
+  allSepPrefixes: Set<string>,
+): string[] {
+  const parts = id.split('.');
+  const ancestors: string[] = [];
+  for (let i = 1; i < parts.length; i++) {
+    ancestors.push(parts.slice(0, i).join('.'));
+  }
+  if (collapsedPrefixes === null) {
+    return ancestors.filter((p) => allSepPrefixes.has(p));
+  }
+  return ancestors.filter((p) => collapsedPrefixes.has(p));
+}

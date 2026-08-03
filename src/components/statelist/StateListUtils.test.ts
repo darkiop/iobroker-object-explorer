@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { getThresholdStatus, getObjectName, resolveI18n, collectGroupDeleteIds, nextArrowSelection } from './StateListUtils'
+import { getThresholdStatus, getObjectName, resolveI18n, collectGroupDeleteIds, nextArrowSelection, ancestorPrefixesToExpand } from './StateListUtils'
 import type { IoBrokerObject } from '../../types/iobroker'
 
 function obj(name: IoBrokerObject['common']['name']): IoBrokerObject {
@@ -183,5 +183,37 @@ describe('nextArrowSelection', () => {
   it('never asks for a selection change while the editor is the full-screen dialog — the table is unreachable behind it', () => {
     const r = nextArrowSelection({ key: 'ArrowDown', focusedId: 'test.0.a', filteredIds: ids, editorOpen: true, editorAsModal: true });
     expect(r).toEqual({ nextId: 'test.0.b', nextIndex: 1, select: false });
+  });
+});
+
+describe('ancestorPrefixesToExpand', () => {
+  const allSepPrefixes = new Set(['a', 'a.b', 'a.b.c']);
+
+  it('all ancestors already expanded → nothing to expand', () => {
+    const collapsedPrefixes = new Set<string>();
+    expect(ancestorPrefixesToExpand('a.b.c.d', collapsedPrefixes, allSepPrefixes)).toEqual([]);
+  });
+
+  it('id several levels deep inside collapsed parents → every collapsed ancestor', () => {
+    const collapsedPrefixes = new Set(['a', 'a.b']);
+    expect(ancestorPrefixesToExpand('a.b.c.d', collapsedPrefixes, allSepPrefixes)).toEqual(['a', 'a.b']);
+  });
+
+  it('only the deepest ancestor is collapsed → only that one', () => {
+    const collapsedPrefixes = new Set(['a.b.c']);
+    expect(ancestorPrefixesToExpand('a.b.c.d', collapsedPrefixes, allSepPrefixes)).toEqual(['a.b.c']);
+  });
+
+  it('collapsedPrefixes === null sentinel ("everything collapsed") → every ancestor that is a known group prefix', () => {
+    expect(ancestorPrefixesToExpand('a.b.c.d', null, allSepPrefixes)).toEqual(['a', 'a.b', 'a.b.c']);
+  });
+
+  it('top-level id has no ancestors → nothing to expand', () => {
+    const collapsedPrefixes = new Set(['a']);
+    expect(ancestorPrefixesToExpand('a', collapsedPrefixes, allSepPrefixes)).toEqual([]);
+  });
+
+  it('ancestor not in allSepPrefixes is ignored under the null sentinel', () => {
+    expect(ancestorPrefixesToExpand('x.y.z', null, new Set())).toEqual([]);
   });
 });
