@@ -116,3 +116,28 @@ export function ancestorPrefixesToExpand(
   }
   return ancestors.filter((p) => collapsedPrefixes.has(p));
 }
+
+/**
+ * A folder/channel/device (`common.type` folder|channel|device) that matches
+ * the current filter renders as a separator row (StateList.tsx `visit()`),
+ * never as a `StateRow` — so it needs its own selected/focused highlight
+ * instead of the one `StateRow` applies per-row. Only a separator row with
+ * `isState` true has a real object behind it and can be the selection; a
+ * pure grouping prefix (`isState` false) is never in `filteredIds` and must
+ * never highlight, no matter what `selectedId`/`focusedId` are.
+ *
+ * Mirrors `StateRow`'s precedence: selected wins over focused-only.
+ */
+export type SepRowHighlight = 'selected' | 'focused' | null;
+
+export function getSepRowHighlight(
+  isState: boolean,
+  prefix: string,
+  selectedId: string | null,
+  focusedId: string | null,
+): SepRowHighlight {
+  if (!isState) return null;
+  if (selectedId === prefix) return 'selected';
+  if (focusedId === prefix) return 'focused';
+  return null;
+}

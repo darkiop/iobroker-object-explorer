@@ -35,7 +35,7 @@ import EditableRoleCell from '../cells/EditableRoleCell';
 import EditableRoomCell from '../cells/EditableRoomCell';
 import EditableFunctionCell from '../cells/EditableFunctionCell';
 import EditableNameCell from '../cells/EditableNameCell';
-import { getObjectName, nextArrowSelection, ancestorPrefixesToExpand } from './StateListUtils';
+import { getObjectName, nextArrowSelection, ancestorPrefixesToExpand, getSepRowHighlight } from './StateListUtils';
 import { DEL_COL_WIDTH, VIRTUAL_OVERSCAN } from './StateListConstants';
 import { ROW_HEIGHT_PX } from '../../context/UIContext';
 import { useColumnResize, LS_WIDTHS_KEY } from '../../hooks/useColumnResize';
@@ -787,7 +787,9 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
   useEffect(() => {
     const id = pendingScrollIdRef.current;
     if (id === null) return;
-    const idx = activeDisplayItems.findIndex((item) => item.kind === 'row' && item.id === id);
+    const idx = activeDisplayItems.findIndex((item) =>
+      (item.kind === 'row' && item.id === id) || (item.kind === 'sep' && item.prefix === id)
+    );
     if (idx !== -1) {
       scrollRowIntoView(idx);
       pendingScrollIdRef.current = null;
@@ -1193,6 +1195,11 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
                 const hasCheckedInside = isCollapsed && [...checkedIds].some((id) => id.startsWith(item.prefix + '.') || id === item.prefix);
                 const hasFocusedInside = isCollapsed && focusedId !== null && (focusedId.startsWith(item.prefix + '.') || focusedId === item.prefix);
                 const hasHiddenSelection = hasCheckedInside || hasFocusedInside;
+                // The folder/channel/device itself being selected or focused (not a
+                // descendant hidden inside a collapsed group — that's hasHiddenSelection
+                // above, a separate concern). Only isState rows can ever match, since
+                // a pure grouping prefix is never in filteredIds / selectedId.
+                const sepHighlight = getSepRowHighlight(item.isState, item.prefix, selectedId, focusedId);
                 const isSepDropTarget = dragEnabled && !!onDropAlias && !!item.prefix && item.prefix.startsWith('alias.');
                 return (
                   <tr key={`sep_${item.prefix}`}
@@ -1221,7 +1228,23 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
                           el.classList.remove('group-row-exit');
                         }
                       }
-                    }} className={`group/sep cursor-pointer select-none ${dropHoverPrefix === item.prefix ? 'outline outline-2 -outline-offset-2 outline-emerald-500' : ''}`} onContextMenu={(e) => { e.preventDefault(); setSepCtxMenu({ x: e.clientX, y: e.clientY, prefix: item.prefix }); }} onClick={() => {
+                    }} className={`group/sep cursor-pointer select-none ${
+                      // Sep-row <td>s each paint their own opaque bg-white/dark:bg-gray-800/60
+                      // (unlike StateRow's plain <td>s), so a background color on the <tr>
+                      // itself would never be visible — outline is the only channel that
+                      // reliably shows through. Selected/focused take priority over the
+                      // drag-and-drop target outline below: without that precedence a row
+                      // that is both selected and a drop target would fight over the same
+                      // outline-color utility with an order that isn't guaranteed by class
+                      // string order in Tailwind's generated CSS.
+                      sepHighlight === 'selected'
+                        ? 'outline outline-2 -outline-offset-2 outline-blue-500 dark:outline-blue-400'
+                        : sepHighlight === 'focused'
+                          ? 'outline outline-1 -outline-offset-1 outline-blue-400 dark:outline-blue-500'
+                          : dropHoverPrefix === item.prefix
+                            ? 'outline outline-2 -outline-offset-2 outline-emerald-500'
+                            : ''
+                    }`} onContextMenu={(e) => { e.preventDefault(); setSepCtxMenu({ x: e.clientX, y: e.clientY, prefix: item.prefix }); }} onClick={() => {
                       const prefix = item.prefix;
                       const base = collapsedPrefixes === null ? new Set(allSepPrefixesRef.current) : new Set(collapsedPrefixes);
                       const wasCollapsed = base.has(prefix);

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { getThresholdStatus, getObjectName, resolveI18n, collectGroupDeleteIds, nextArrowSelection, ancestorPrefixesToExpand } from './StateListUtils'
+import { getThresholdStatus, getObjectName, resolveI18n, collectGroupDeleteIds, nextArrowSelection, ancestorPrefixesToExpand, getSepRowHighlight } from './StateListUtils'
 import type { IoBrokerObject } from '../../types/iobroker'
 
 function obj(name: IoBrokerObject['common']['name']): IoBrokerObject {
@@ -215,5 +215,34 @@ describe('ancestorPrefixesToExpand', () => {
 
   it('ancestor not in allSepPrefixes is ignored under the null sentinel', () => {
     expect(ancestorPrefixesToExpand('x.y.z', null, new Set())).toEqual([]);
+  });
+});
+
+describe('getSepRowHighlight', () => {
+  it('selectedId matches the prefix and isState is true → selected', () => {
+    expect(getSepRowHighlight(true, 'zigbee.0.device1', 'zigbee.0.device1', null)).toBe('selected');
+  });
+
+  it('focusedId matches the prefix (not selected) and isState is true → focused', () => {
+    expect(getSepRowHighlight(true, 'zigbee.0.device1', null, 'zigbee.0.device1')).toBe('focused');
+  });
+
+  it('both selectedId and focusedId match the prefix → selected wins (mirrors StateRow precedence)', () => {
+    expect(getSepRowHighlight(true, 'zigbee.0.device1', 'zigbee.0.device1', 'zigbee.0.device1')).toBe('selected');
+  });
+
+  it('neither selectedId nor focusedId matches the prefix → null', () => {
+    expect(getSepRowHighlight(true, 'zigbee.0.device1', 'zigbee.0.other', 'zigbee.0.other')).toBeNull();
+  });
+
+  it('isState false is never highlighted, even if selectedId/focusedId happen to equal the prefix', () => {
+    // A pure grouping prefix can never actually be selected/focused in practice
+    // (it isn't in filteredIds), but the guard must hold regardless.
+    expect(getSepRowHighlight(false, 'zigbee.0.device1', 'zigbee.0.device1', null)).toBeNull();
+    expect(getSepRowHighlight(false, 'zigbee.0.device1', null, 'zigbee.0.device1')).toBeNull();
+  });
+
+  it('null selectedId/focusedId never match', () => {
+    expect(getSepRowHighlight(true, 'zigbee.0.device1', null, null)).toBeNull();
   });
 });
