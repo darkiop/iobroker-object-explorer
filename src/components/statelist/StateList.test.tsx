@@ -220,3 +220,25 @@ describe('StateList — keyboard', () => {
     expect(probe()).toBe('test.0.alpha|open');
   });
 });
+
+describe('StateList — group separator row', () => {
+  // B-29: groups start collapsed, so the only separator row is the outermost
+  // one, `test`. useAllObjects is stubbed empty, so it has no object of its own
+  // — exactly a virtual folder. The tree offers the pencil for those, the
+  // table did not.
+  // The pencil carries no accessible name, hence the icon-class lookup.
+  function pencilButton(root: HTMLElement): HTMLButtonElement | null {
+    return root.querySelector('tbody tr .lucide-pencil')?.closest('button') ?? null;
+  }
+
+  it('offers the edit pencil on a folder that has no object of its own', () => {
+    const { container: root } = renderList();
+    expect(pencilButton(root)).not.toBeNull();
+  });
+
+  it('opens the editor on that folder, which materialises it on save', () => {
+    const { container: root } = renderList();
+    fireEvent.click(pencilButton(root)!);
+    expect(probe()).toBe('test|open');
+  });
+});

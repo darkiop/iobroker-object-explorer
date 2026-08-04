@@ -1319,7 +1319,10 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
                             )}
                           </span>
                         )}
-                        {item.prefix && allObjects[item.prefix] && (
+                        {/* Not gated on an existing object: for a virtual folder the
+                            editor synthesises a folder skeleton and saving materialises
+                            it — the same path the tree already offers (B-29). */}
+                        {item.prefix && (
                           <Tooltip content={isEn ? 'Edit object' : 'Objekt bearbeiten'}>
                             <button
                               onClick={(e) => { e.stopPropagation(); onSelect(item.prefix); setEditorOpen(true); }}
