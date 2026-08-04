@@ -65,7 +65,15 @@ export function resolveI18n(val: string | Record<string, string> | undefined): s
 export interface ArrowNavInput {
   key: 'ArrowUp' | 'ArrowDown';
   focusedId: string | null;
-  filteredIds: string[];
+  /** Where to continue from when no row carries the focus ring yet. A click,
+   *  the sep-row pencil, the context menu and the tree all set the selection
+   *  without touching `focusedId`, and without this the first arrow key after
+   *  one of them would restart at the top of the list. Ignored once
+   *  `focusedId` is set, and irrelevant when the selection sits outside the
+   *  current filter — `indexOf` misses and the move starts at the top, which
+   *  is the right answer there. */
+  selectedId?: string | null;
+  orderedIds: string[];
   editorOpen: boolean;
   /** The full-screen dialog covers the table, so it is unreachable while
    *  arrow keys are pressed — only the drawer can page through datapoints. */
@@ -82,12 +90,13 @@ export interface ArrowNavResult {
   select: boolean;
 }
 
-export function nextArrowSelection({ key, focusedId, filteredIds, editorOpen, editorAsModal }: ArrowNavInput): ArrowNavResult {
-  const currentIndex = focusedId !== null ? filteredIds.indexOf(focusedId) : -1;
+export function nextArrowSelection({ key, focusedId, selectedId = null, orderedIds, editorOpen, editorAsModal }: ArrowNavInput): ArrowNavResult {
+  const anchorId = focusedId ?? selectedId;
+  const currentIndex = anchorId !== null ? orderedIds.indexOf(anchorId) : -1;
   const nextIndex = key === 'ArrowDown'
-    ? Math.min(filteredIds.length - 1, currentIndex + 1)
+    ? Math.min(orderedIds.length - 1, currentIndex + 1)
     : Math.max(0, currentIndex > 0 ? currentIndex - 1 : 0);
-  const nextId = filteredIds[nextIndex] ?? null;
+  const nextId = orderedIds[nextIndex] ?? null;
   return { nextId, nextIndex, select: editorOpen && !editorAsModal && nextId !== null };
 }
 
@@ -115,6 +124,129 @@ export function ancestorPrefixesToExpand(
     return ancestors.filter((p) => allSepPrefixes.has(p));
   }
   return ancestors.filter((p) => collapsedPrefixes.has(p));
+}
+
+export type DisplayItem =
+  | { kind: 'row'; id: string; depth: number; parentPrefix?: string }
+  | { kind: 'sep'; prefix: string; isState: boolean; depth: number; parentPrefix?: string };
+
+export interface BuildDisplayItemsInput {
+  filteredIds: string[];
+  groupByPath: boolean;
+  /** Every ancestor prefix at every level, plus every folder/device/channel id. */
+  allSepPrefixes: Set<string>;
+  /** `null` is the "everything collapsed" sentinel from `useStateListView`. */
+  collapsedPrefixes: Set<string> | null;
+  /** Prefixes mid collapse animation — still drawn expanded. */
+  collapsingPrefixes: Set<string>;
+}
+
+/**
+ * The rows the table draws, in draw order: one separator row per group prefix,
+ * then that group's subgroups, then its own leaves. Leaves keep the order of
+ * `filteredIds` (i.e. the active sort), subgroups sort alphabetically.
+ *
+ * Pure so both the table and the arrow-key walk can share it — see
+ * `navigationOrder`, which needs the same order with nothing collapsed.
+ */
+export function buildDisplayItems({
+  filteredIds,
+  groupByPath,
+  allSepPrefixes,
+  collapsedPrefixes,
+  collapsingPrefixes,
+}: BuildDisplayItemsInput): DisplayItem[] {
+  if (!groupByPath) return filteredIds.map((id) => ({ kind: 'row' as const, id, depth: 0 }));
+
+  const filteredIdSet = new Set(filteredIds);
+
+  // Build parent→childPrefixes and parent→directLeaves maps from allSepPrefixes
+  const childPrefixesMap = new Map<string, Set<string>>();
+  const rootPrefixes = new Set<string>();
+  for (const prefix of allSepPrefixes) {
+    const parts = prefix.split('.');
+    if (parts.length === 1) {
+      rootPrefixes.add(prefix);
+    } else {
+      const parent = parts.slice(0, -1).join('.');
+      if (allSepPrefixes.has(parent)) {
+        if (!childPrefixesMap.has(parent)) childPrefixesMap.set(parent, new Set());
+        childPrefixesMap.get(parent)!.add(prefix);
+      } else {
+        rootPrefixes.add(prefix);
+      }
+    }
+  }
+
+  const directLeavesMap = new Map<string, string[]>();
+  for (const id of filteredIds) {
+    if (allSepPrefixes.has(id)) continue; // appears as sep row, not a leaf
+    const parts = id.split('.');
+    const parent = parts.length > 1 ? parts.slice(0, -1).join('.') : '';
+    if (!directLeavesMap.has(parent)) directLeavesMap.set(parent, []);
+    directLeavesMap.get(parent)!.push(id);
+  }
+
+  const items: DisplayItem[] = [];
+  function visit(prefix: string, depth: number, parentPrefix?: string) {
+    items.push({ kind: 'sep', prefix, depth, isState: filteredIdSet.has(prefix), parentPrefix });
+    const isCollapsed = (collapsedPrefixes === null || collapsedPrefixes.has(prefix)) && !collapsingPrefixes.has(prefix);
+    if (!isCollapsed) {
+      const children = [...(childPrefixesMap.get(prefix) ?? [])].sort((a, b) =>
+        a.localeCompare(b, undefined, { sensitivity: 'base' })
+      );
+      for (const child of children) visit(child, depth + 1, prefix);
+      for (const id of (directLeavesMap.get(prefix) ?? [])) {
+        items.push({ kind: 'row', id, depth: depth + 1, parentPrefix: prefix });
+      }
+    }
+  }
+
+  const sortedRoots = [...rootPrefixes].sort((a, b) =>
+    a.localeCompare(b, undefined, { sensitivity: 'base' })
+  );
+  for (const root of sortedRoots) visit(root, 0);
+
+  // Leaves with no ancestor prefix (edge case: single-part IDs)
+  for (const id of (directLeavesMap.get('') ?? [])) {
+    items.push({ kind: 'row', id, depth: 0 });
+  }
+
+  return items;
+}
+
+/**
+ * The ids ↑/↓ may land on, in the order their rows appear on screen.
+ *
+ * Not `filteredIds`: that is the flat sort order, and grouping draws every
+ * subgroup of a prefix *before* that prefix's own leaves, so stepping through
+ * `filteredIds` jumps into and out of folders that sit somewhere else on
+ * screen (B-20). Separator rows are included only when they have an object of
+ * their own (`isState`) — a pure grouping prefix isn't in `filteredIds` and
+ * can't be the selection, see `getSepRowHighlight`.
+ *
+ * Collapsed groups are deliberately ignored: a hidden row stays reachable and
+ * the caller expands its ancestors on arrival (`ancestorPrefixesToExpand`),
+ * which is what makes arrowing into a collapsed group open it.
+ */
+export function navigationOrder(
+  filteredIds: string[],
+  groupByPath: boolean,
+  allSepPrefixes: Set<string>,
+): string[] {
+  const items = buildDisplayItems({
+    filteredIds,
+    groupByPath,
+    allSepPrefixes,
+    collapsedPrefixes: new Set(),
+    collapsingPrefixes: new Set(),
+  });
+  const ids: string[] = [];
+  for (const item of items) {
+    if (item.kind === 'row') ids.push(item.id);
+    else if (item.isState) ids.push(item.prefix);
+  }
+  return ids;
 }
 
 /**

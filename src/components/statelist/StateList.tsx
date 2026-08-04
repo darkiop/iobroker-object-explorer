@@ -35,7 +35,7 @@ import EditableRoleCell from '../cells/EditableRoleCell';
 import EditableRoomCell from '../cells/EditableRoomCell';
 import EditableFunctionCell from '../cells/EditableFunctionCell';
 import EditableNameCell from '../cells/EditableNameCell';
-import { getObjectName, nextArrowSelection, ancestorPrefixesToExpand, getSepRowHighlight } from './StateListUtils';
+import { getObjectName, nextArrowSelection, ancestorPrefixesToExpand, getSepRowHighlight, buildDisplayItems, navigationOrder, type DisplayItem } from './StateListUtils';
 import { DEL_COL_WIDTH, VIRTUAL_OVERSCAN } from './StateListConstants';
 import { ROW_HEIGHT_PX } from '../../context/UIContext';
 import { useColumnResize, LS_WIDTHS_KEY } from '../../hooks/useColumnResize';
@@ -434,8 +434,6 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
   }, [sortedIds, valueFilter, valueFilterEmpty, tsFilterParsed, dateFormat, scriptsFilterActive, ackFilter, scriptSources,
     (valueFilter || valueFilterEmpty || tsFilterParsed.mode !== 'none' || ackFilter) ? states : null]);
 
-  type DisplayItem = { kind: 'row'; id: string; depth: number; parentPrefix?: string } | { kind: 'sep'; prefix: string; isState: boolean; depth: number; parentPrefix?: string };
-
   // All ancestor prefixes at every level, used for collapse/expand logic
   const allSepPrefixes = useMemo((): Set<string> => {
     if (!groupByPath) return new Set();
@@ -482,65 +480,19 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
     setCollapsedPrefixes(toCollapse);
   }, [groupByPath, isFilterActive, hasFilteredIds]);
 
-  const displayItems = useMemo((): DisplayItem[] => {
-    if (!groupByPath) return filteredIds.map((id) => ({ kind: 'row' as const, id, depth: 0 }));
+  const displayItems = useMemo(
+    () => buildDisplayItems({ filteredIds, groupByPath, allSepPrefixes, collapsedPrefixes, collapsingPrefixes }),
+    [filteredIds, groupByPath, collapsedPrefixes, collapsingPrefixes, allSepPrefixes],
+  );
 
-    const filteredIdSet = new Set(filteredIds);
-
-    // Build parent→childPrefixes and parent→directLeaves maps from allSepPrefixes
-    const childPrefixesMap = new Map<string, Set<string>>();
-    const rootPrefixes = new Set<string>();
-    for (const prefix of allSepPrefixes) {
-      const parts = prefix.split('.');
-      if (parts.length === 1) {
-        rootPrefixes.add(prefix);
-      } else {
-        const parent = parts.slice(0, -1).join('.');
-        if (allSepPrefixes.has(parent)) {
-          if (!childPrefixesMap.has(parent)) childPrefixesMap.set(parent, new Set());
-          childPrefixesMap.get(parent)!.add(prefix);
-        } else {
-          rootPrefixes.add(prefix);
-        }
-      }
-    }
-
-    const directLeavesMap = new Map<string, string[]>();
-    for (const id of filteredIds) {
-      if (allSepPrefixes.has(id)) continue; // appears as sep row, not a leaf
-      const parts = id.split('.');
-      const parent = parts.length > 1 ? parts.slice(0, -1).join('.') : '';
-      if (!directLeavesMap.has(parent)) directLeavesMap.set(parent, []);
-      directLeavesMap.get(parent)!.push(id);
-    }
-
-    const items: DisplayItem[] = [];
-    function visit(prefix: string, depth: number, parentPrefix?: string) {
-      items.push({ kind: 'sep', prefix, depth, isState: filteredIdSet.has(prefix), parentPrefix });
-      const isCollapsed = (collapsedPrefixes === null || collapsedPrefixes.has(prefix)) && !collapsingPrefixes.has(prefix);
-      if (!isCollapsed) {
-        const children = [...(childPrefixesMap.get(prefix) ?? [])].sort((a, b) =>
-          a.localeCompare(b, undefined, { sensitivity: 'base' })
-        );
-        for (const child of children) visit(child, depth + 1, prefix);
-        for (const id of (directLeavesMap.get(prefix) ?? [])) {
-          items.push({ kind: 'row', id, depth: depth + 1, parentPrefix: prefix });
-        }
-      }
-    }
-
-    const sortedRoots = [...rootPrefixes].sort((a, b) =>
-      a.localeCompare(b, undefined, { sensitivity: 'base' })
-    );
-    for (const root of sortedRoots) visit(root, 0);
-
-    // Leaves with no ancestor prefix (edge case: single-part IDs)
-    for (const id of (directLeavesMap.get('') ?? [])) {
-      items.push({ kind: 'row', id, depth: 0 });
-    }
-
-    return items;
-  }, [filteredIds, groupByPath, collapsedPrefixes, collapsingPrefixes, allSepPrefixes]);
+  // What ↑/↓ walk: the same order the rows are drawn in, but blind to the
+  // collapsed state, so arrowing into a collapsed group still finds its rows
+  // and opens it (B-15). Recomputed only when the set or the grouping changes,
+  // not on every collapse/expand.
+  const navigationIds = useMemo(
+    () => navigationOrder(filteredIds, groupByPath, allSepPrefixes),
+    [filteredIds, groupByPath, allSepPrefixes],
+  );
 
   const activeDisplayItems: DisplayItem[] = displayItems;
 
@@ -805,7 +757,8 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
       const { nextId, select } = nextArrowSelection({
         key: e.key,
         focusedId,
-        filteredIds,
+        selectedId,
+        orderedIds: navigationIds,
         editorOpen,
         editorAsModal: editorSurface === 'modal',
       });
@@ -821,9 +774,12 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
         if (select) onSelect(nextId);
       }
     } else if (e.key === 'Enter') {
-      if (focusedId !== null && filteredIds.includes(focusedId)) {
+      if (focusedId !== null && navigationIds.includes(focusedId)) {
         e.preventDefault();
+        // Same pair as handleRowSelect: editorOpen is its own state, not
+        // derived from selectedId, so selecting alone opens nothing.
         onSelect(focusedId);
+        setEditorOpen(true);
       }
     } else if (e.key === 'Escape') {
       setFocusedId(null);
