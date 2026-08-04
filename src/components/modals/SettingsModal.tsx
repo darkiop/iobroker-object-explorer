@@ -81,7 +81,7 @@ export default function SettingsModal({ namespaceSuggestions = [] }: { namespace
   const resetLsCmd = findCommand('reset-ls');
   const handleResetLs = () => { setSettingsOpen(false); if (resetLsCmd) dispatch(resetLsCmd); };
 
-  const [settingsTab, setSettingsTab] = useState<'connections' | 'display' | 'columns' | 'filters' | 'namespaces'>('connections');
+  const [settingsTab, setSettingsTab] = useState<'connections' | 'display' | 'columns' | 'database' | 'filters' | 'namespaces'>('connections');
   const [settingsDraft, setSettingsDraft] = useState<AppSettings>(() => initDraftFromSettings(appSettings));
   const [newQuickFilter, setNewQuickFilter] = useState('');
   const [newStripPrefix, setNewStripPrefix] = useState('');
@@ -249,11 +249,12 @@ export default function SettingsModal({ namespaceSuggestions = [] }: { namespace
         </div>
         {/* Tab bar */}
         <div className="flex border-b border-gray-200 dark:border-gray-700 px-4">
-          {(['connections', 'display', 'columns', 'filters', 'namespaces'] as const).map((tab) => {
+          {(['connections', 'display', 'columns', 'database', 'filters', 'namespaces'] as const).map((tab) => {
             const label = {
               connections: isEn ? 'Connections'   : 'Verbindungen',
               display:     isEn ? 'Display'       : 'Anzeige',
               columns:     isEn ? 'Table'         : 'Tabelle',
+              database:    isEn ? 'Database'      : 'Datenbank',
               filters:     isEn ? 'Quick Filters' : 'Schnellfilter',
               namespaces:  isEn ? 'Namespaces'    : 'Namespaces',
             }[tab];
@@ -317,6 +318,13 @@ export default function SettingsModal({ namespaceSuggestions = [] }: { namespace
                     <DateFormatDropdown value={settingsDraft.dateFormat} onChange={(dateFormat) => setSettingsDraft((prev) => ({ ...prev, dateFormat }))} />
                   </div>
                 </div>
+              </div>
+
+              <div className="border-t border-gray-200 dark:border-gray-700" />
+
+              {/* ── Header & toolbar ── */}
+              <div className="flex flex-col gap-3">
+                <SettingsGroupLabel isEn={isEn} en="Header & toolbar" de="Kopfzeile & Toolbar" />
                 <div className="flex flex-col gap-1">
                   <SettingsToggleRow isEn={isEn} labelEn="Toolbar button labels" labelDe="Beschriftungen in der Toolbar"
                     value={settingsDraft.toolbarLabels} onToggle={() => setSettingsDraft((prev) => ({ ...prev, toolbarLabels: !prev.toolbarLabels }))} />
@@ -324,15 +332,6 @@ export default function SettingsModal({ namespaceSuggestions = [] }: { namespace
                     {isEn
                       ? 'Shows text next to the icons in the toolbar buttons; off shows icons only.'
                       : 'Zeigt Text neben den Icons der Toolbar-Buttons an; aus zeigt nur die Icons.'}
-                  </p>
-                </div>
-                <div className="flex flex-col gap-1">
-                  <SettingsToggleRow isEn={isEn} labelEn="Open the object editor as a dialog" labelDe="Objekt-Editor als Dialog öffnen"
-                    value={settingsDraft.editorAsModal} onToggle={() => setSettingsDraft((prev) => ({ ...prev, editorAsModal: !prev.editorAsModal }))} />
-                  <p className="text-[11px] text-gray-400 dark:text-gray-500 leading-relaxed pl-1">
-                    {isEn
-                      ? 'Off puts the editor in a resizable column on the right and keeps the table visible; on restores the full-screen dialog.'
-                      : 'Aus zeigt den Editor als breitenverstellbare Spalte rechts, die Tabelle bleibt sichtbar; an bringt den Vollbild-Dialog zurück.'}
                   </p>
                 </div>
                 <div className="flex flex-col gap-1">
@@ -381,20 +380,6 @@ export default function SettingsModal({ namespaceSuggestions = [] }: { namespace
                       </button>
                     ))}
                   </div>
-                </div>
-                <div className="flex flex-col gap-1">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-medium text-gray-500 dark:text-gray-400">{isEn ? 'Value fetch limit' : 'Wert-Abruf-Limit'}</span>
-                    <select value={settingsDraft.pageSize} onChange={(e) => setSettingsDraft((prev) => ({ ...prev, pageSize: parseInt(e.target.value, 10) }))}
-                      className="h-7 px-2 text-xs rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 focus:outline-none focus:ring-1 focus:ring-blue-400">
-                      {PAGE_SIZE_OPTIONS.map((n) => <option key={n} value={n}>{n}</option>)}
-                    </select>
-                  </div>
-                  <p className="text-[11px] text-gray-400 dark:text-gray-500 leading-relaxed pl-1">
-                    {isEn
-                      ? 'Only used with "Fetch values for visible rows only": how many rows are fetched before the table reports its actual viewport. The table itself always shows all matching rows.'
-                      : 'Wird nur mit „Werte nur für sichtbare Zeilen laden" verwendet: für wie viele Zeilen Werte geladen werden, bevor die Tabelle ihren tatsächlichen Sichtbereich meldet. Die Tabelle zeigt immer alle passenden Zeilen.'}
-                  </p>
                 </div>
                 <div className="grid grid-cols-2 gap-x-4 gap-y-3">
                   <div className="flex flex-col gap-1">
@@ -452,71 +437,6 @@ export default function SettingsModal({ namespaceSuggestions = [] }: { namespace
                     </p>
                   </div>
                   <div className="flex flex-col gap-1">
-                    <SettingsToggleRow isEn={isEn} labelEn="Drag & drop to create aliases" labelDe="Drag & Drop für Aliase"
-                      value={settingsDraft.dragDropEnabled ?? false} onToggle={() => setSettingsDraft((prev) => ({ ...prev, dragDropEnabled: !prev.dragDropEnabled }))} />
-                    <p className="text-[11px] text-gray-400 dark:text-gray-500 leading-relaxed">
-                      {isEn
-                        ? 'Lets you drag a StateList row onto an alias.0.* tree node to create an alias. Only active in dual-pane view. Off by default — the native draggable attribute can add a slight delay to row clicks.'
-                        : 'Erlaubt das Ziehen einer StateList-Zeile auf einen alias.0.*-Baumknoten, um einen Alias zu erstellen. Nur in der Zwei-Panel-Ansicht aktiv. Standardmäßig aus — das native draggable-Attribut kann Klicks leicht verzögern.'}
-                    </p>
-                  </div>
-                  <div className="flex flex-col gap-1">
-                    <SettingsToggleRow isEn={isEn} labelEn="Back up database values before deleting" labelDe="DB-Werte vor dem Löschen sichern"
-                      value={settingsDraft.dbBackupBeforeDelete ?? true} onToggle={() => setSettingsDraft((prev) => ({ ...prev, dbBackupBeforeDelete: !prev.dbBackupBeforeDelete }))} />
-                    <p className="text-[11px] text-gray-400 dark:text-gray-500 leading-relaxed">
-                      {isEn
-                        ? 'Downloads a JSON dump of the affected rows before delete-all, 3-month purge, dedupe, orphan delete and single-row delete. If the export fails, nothing is deleted. Independent of the trash bin below.'
-                        : 'Lädt vor Delete-all, 3-Monats-Purge, Dedupe, Orphan-Delete und Einzelzeilen-Löschung einen JSON-Dump der betroffenen Zeilen herunter. Schlägt der Export fehl, wird nichts gelöscht. Unabhängig vom Papierkorb unten.'}
-                    </p>
-                  </div>
-                  <div className="flex flex-col gap-1">
-                    <SettingsToggleRow isEn={isEn} labelEn="Keep deleted data in the trash" labelDe="Gelöschte Daten im Papierkorb behalten"
-                      value={settingsDraft.trashEnabled ?? true} onToggle={() => setSettingsDraft((prev) => ({ ...prev, trashEnabled: !prev.trashEnabled }))} />
-                    <p className="text-[11px] text-gray-400 dark:text-gray-500 leading-relaxed">
-                      {isEn
-                        ? 'Deleted objects and deleted history rows are kept in the browser (IndexedDB) and can be restored from the trash. If the trash write fails, nothing is deleted.'
-                        : 'Gelöschte Objekte und gelöschte History-Zeilen bleiben im Browser (IndexedDB) und lassen sich aus dem Papierkorb wiederherstellen. Schlägt das Schreiben fehl, wird nichts gelöscht.'}
-                    </p>
-                    <div className="flex items-center gap-4 mt-1">
-                      <label className="flex items-center gap-2 text-xs text-gray-600 dark:text-gray-300">
-                        {isEn ? 'Keep for (days)' : 'Aufbewahren (Tage)'}
-                        <input
-                          type="number" min={1} max={3650}
-                          value={settingsDraft.trashRetentionDays ?? 30}
-                          onChange={(e) => setSettingsDraft((prev) => ({ ...prev, trashRetentionDays: Math.max(1, Number(e.target.value) || 30) }))}
-                          className="w-20 px-2 py-1 rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800"
-                        />
-                      </label>
-                      <label className="flex items-center gap-2 text-xs text-gray-600 dark:text-gray-300">
-                        {isEn ? 'Max size (MB)' : 'Maximalgröße (MB)'}
-                        <input
-                          type="number" min={1} max={10000}
-                          value={settingsDraft.trashMaxMB ?? 200}
-                          onChange={(e) => setSettingsDraft((prev) => ({ ...prev, trashMaxMB: Math.max(1, Number(e.target.value) || 200) }))}
-                          className="w-20 px-2 py-1 rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800"
-                        />
-                      </label>
-                    </div>
-                  </div>
-                  <div className="flex flex-col gap-1">
-                    <SettingsToggleRow isEn={isEn} labelEn="Show database warning banner" labelDe="DB-Warnhinweis anzeigen"
-                      value={settingsDraft.showDbWarning ?? true} onToggle={() => setSettingsDraft((prev) => ({ ...prev, showDbWarning: !prev.showDbWarning }))} />
-                    <p className="text-[11px] text-gray-400 dark:text-gray-500 leading-relaxed">
-                      {isEn
-                        ? 'Red banner at the top of the database modals reminding that changes act directly on the database. Can also be dismissed with its X.'
-                        : 'Roter Hinweis oben in den Datenbank-Dialogen, dass Änderungen direkt auf die Datenbank wirken. Lässt sich auch über das X schließen.'}
-                    </p>
-                  </div>
-                  <div className="flex flex-col gap-1">
-                    <SettingsToggleRow isEn={isEn} labelEn="Default to alias.0.* filter on startup" labelDe="Standardmäßig alias.0.*-Filter beim Start"
-                      value={settingsDraft.defaultAliasFilterOnStartup ?? true} onToggle={() => setSettingsDraft((prev) => ({ ...prev, defaultAliasFilterOnStartup: !prev.defaultAliasFilterOnStartup }))} />
-                    <p className="text-[11px] text-gray-400 dark:text-gray-500 leading-relaxed">
-                      {isEn
-                        ? 'When there is no saved search pattern yet, the app starts with the pattern set to alias.0.* instead of *. Turn off to start with * (all objects).'
-                        : 'Wenn noch kein gespeichertes Suchmuster vorliegt, startet die App mit dem Muster alias.0.* statt *. Aus, um mit * (alle Objekte) zu starten.'}
-                    </p>
-                  </div>
-                  <div className="flex flex-col gap-1">
                     <SettingsToggleRow isEn={isEn} labelEn="Show unit in Value column" labelDe="Einheit in der Wert-Spalte anzeigen"
                       value={settingsDraft.showUnitInValue ?? false} onToggle={() => setSettingsDraft((prev) => ({ ...prev, showUnitInValue: !prev.showUnitInValue }))} />
                     <p className="text-[11px] text-gray-400 dark:text-gray-500 leading-relaxed">
@@ -565,74 +485,34 @@ export default function SettingsModal({ namespaceSuggestions = [] }: { namespace
 
               <div className="border-t border-gray-200 dark:border-gray-700" />
 
-              {/* ── Data ── */}
+              {/* ── Behaviour ── */}
               <div className="flex flex-col gap-3">
-                <SettingsGroupLabel isEn={isEn} en="Data" de="Daten" />
+                <SettingsGroupLabel isEn={isEn} en="Behaviour" de="Verhalten" />
                 <div className="flex flex-col gap-1">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-medium text-gray-500 dark:text-gray-400">{isEn ? 'Auto-refresh objects' : 'Objekte auto-aktualisieren'}</span>
-                    <select value={settingsDraft.objectsRefreshInterval} onChange={(e) => setSettingsDraft((prev) => ({ ...prev, objectsRefreshInterval: e.target.value as 'off'|'30s'|'1m'|'5m'|'10m' }))}
-                      className="h-7 px-2 text-xs rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 focus:outline-none focus:ring-1 focus:ring-blue-400">
-                      <option value="off">{isEn ? 'Off' : 'Aus'}</option>
-                      <option value="30s">30s</option>
-                      <option value="1m">1m</option>
-                      <option value="5m">5m</option>
-                      <option value="10m">10m</option>
-                    </select>
-                  </div>
+                  <SettingsToggleRow isEn={isEn} labelEn="Open the object editor as a dialog" labelDe="Objekt-Editor als Dialog öffnen"
+                    value={settingsDraft.editorAsModal} onToggle={() => setSettingsDraft((prev) => ({ ...prev, editorAsModal: !prev.editorAsModal }))} />
                   <p className="text-[11px] text-gray-400 dark:text-gray-500 leading-relaxed pl-1">
                     {isEn
-                      ? 'Periodically reloads the full object list in the background — useful when ioBroker adapters add or remove objects during normal operation.'
-                      : 'Lädt die vollständige Objektliste periodisch im Hintergrund neu — nützlich, wenn ioBroker-Adapter während des Betriebs Objekte hinzufügen oder entfernen.'}
+                      ? 'Off puts the editor in a resizable column on the right and keeps the table visible; on restores the full-screen dialog.'
+                      : 'Aus zeigt den Editor als breitenverstellbare Spalte rechts, die Tabelle bleibt sichtbar; an bringt den Vollbild-Dialog zurück.'}
                   </p>
                 </div>
                 <div className="flex flex-col gap-1">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-medium text-gray-500 dark:text-gray-400">
-                      {isEn ? 'Reuse cache for up to' : 'Cache wiederverwenden für bis zu'}
-                    </span>
-                    <select value={settingsDraft.objectsCacheReloads} onChange={(e) => setSettingsDraft((prev) => ({ ...prev, objectsCacheReloads: e.target.value as 'off'|'5'|'10'|'20'|'50' }))}
-                      className="h-7 px-2 text-xs rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 focus:outline-none focus:ring-1 focus:ring-blue-400">
-                      <option value="off">{isEn ? 'Off (always fresh)' : 'Aus (immer frisch)'}</option>
-                      <option value="5">{isEn ? '5 loads' : '5 Ladevorgänge'}</option>
-                      <option value="10">{isEn ? '10 loads' : '10 Ladevorgänge'}</option>
-                      <option value="20">{isEn ? '20 loads' : '20 Ladevorgänge'}</option>
-                      <option value="50">{isEn ? '50 loads' : '50 Ladevorgänge'}</option>
-                    </select>
-                  </div>
+                  <SettingsToggleRow isEn={isEn} labelEn="Drag & drop to create aliases" labelDe="Drag & Drop für Aliase"
+                    value={settingsDraft.dragDropEnabled ?? false} onToggle={() => setSettingsDraft((prev) => ({ ...prev, dragDropEnabled: !prev.dragDropEnabled }))} />
                   <p className="text-[11px] text-gray-400 dark:text-gray-500 leading-relaxed pl-1">
                     {isEn
-                      ? 'Stores the object list in IndexedDB and reuses it for up to this many page loads instead of re-downloading it every time. The manual refresh button always forces a fresh fetch.'
-                      : 'Speichert die Objektliste in der IndexedDB und verwendet sie für bis zu so viele Seitenladevorgänge wieder, statt sie jedes Mal neu zu laden. Der manuelle Aktualisieren-Button erzwingt immer ein frisches Laden.'}
+                      ? 'Lets you drag a StateList row onto an alias.0.* tree node to create an alias. Only active in dual-pane view. Off by default — the native draggable attribute can add a slight delay to row clicks.'
+                      : 'Erlaubt das Ziehen einer StateList-Zeile auf einen alias.0.*-Baumknoten, um einen Alias zu erstellen. Nur in der Zwei-Panel-Ansicht aktiv. Standardmäßig aus — das native draggable-Attribut kann Klicks leicht verzögern.'}
                   </p>
                 </div>
                 <div className="flex flex-col gap-1">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-medium text-gray-500 dark:text-gray-400">
-                      {isEn ? 'Max. cache age' : 'Max. Cache-Alter'}
-                    </span>
-                    <select value={settingsDraft.objectsCacheTTL} onChange={(e) => setSettingsDraft((prev) => ({ ...prev, objectsCacheTTL: e.target.value as 'off'|'1h'|'6h'|'24h'|'7d' }))}
-                      className="h-7 px-2 text-xs rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 focus:outline-none focus:ring-1 focus:ring-blue-400">
-                      <option value="off">{isEn ? 'Off (no limit)' : 'Aus (kein Limit)'}</option>
-                      <option value="1h">{isEn ? '1 hour' : '1 Stunde'}</option>
-                      <option value="6h">{isEn ? '6 hours' : '6 Stunden'}</option>
-                      <option value="24h">{isEn ? '24 hours' : '24 Stunden'}</option>
-                      <option value="7d">{isEn ? '7 days' : '7 Tage'}</option>
-                    </select>
-                  </div>
+                  <SettingsToggleRow isEn={isEn} labelEn="Default to alias.0.* filter on startup" labelDe="Standardmäßig alias.0.*-Filter beim Start"
+                    value={settingsDraft.defaultAliasFilterOnStartup ?? true} onToggle={() => setSettingsDraft((prev) => ({ ...prev, defaultAliasFilterOnStartup: !prev.defaultAliasFilterOnStartup }))} />
                   <p className="text-[11px] text-gray-400 dark:text-gray-500 leading-relaxed pl-1">
                     {isEn
-                      ? "Discards the cached object list once it exceeds this age, even if the load count limit hasn't been reached yet."
-                      : 'Verwirft die gecachte Objektliste, sobald sie dieses Alter überschreitet — auch wenn das Lade-Limit noch nicht erreicht wurde.'}
-                  </p>
-                </div>
-                <div className="flex flex-col gap-1">
-                  <SettingsToggleRow isEn={isEn} labelEn="Fetch state values for visible rows only" labelDe="State-Werte nur für sichtbare Zeilen laden"
-                    value={settingsDraft.loadOnlyVisibleStateValues} onToggle={() => setSettingsDraft((prev) => ({ ...prev, loadOnlyVisibleStateValues: !prev.loadOnlyVisibleStateValues }))} />
-                  <p className="text-[11px] text-gray-400 dark:text-gray-500 leading-relaxed pl-1">
-                    {isEn
-                      ? 'Reduces request size on large result sets by only fetching values for rows scrolled into view (reported by the table virtualizer), instead of every matching row. Rows scrolled into view briefly show as loading. Off by default — fetches values for all rows.'
-                      : 'Reduziert die Anfragegröße bei großen Ergebnismengen, indem nur Werte für Zeilen geladen werden, die gerade sichtbar sind (vom Tabellen-Virtualizer gemeldet), statt für alle passenden Zeilen. Neu eingeblendete Zeilen zeigen kurz „lädt". Standardmäßig aus — lädt Werte für alle Zeilen.'}
+                      ? 'When there is no saved search pattern yet, the app starts with the pattern set to alias.0.* instead of *. Turn off to start with * (all objects).'
+                      : 'Wenn noch kein gespeichertes Suchmuster vorliegt, startet die App mit dem Muster alias.0.* statt *. Aus, um mit * (alle Objekte) zu starten.'}
                   </p>
                 </div>
               </div>
@@ -749,6 +629,72 @@ export default function SettingsModal({ namespaceSuggestions = [] }: { namespace
                   </div>
                 </>
               )}
+
+            </div>
+          )}
+
+          {/* Tab: Datenbank */}
+          {settingsTab === 'database' && (
+            <div className="flex flex-col gap-5">
+
+              {/* ── Deletion safety ── */}
+              <div className="flex flex-col gap-3">
+                <SettingsGroupLabel isEn={isEn} en="Deletion safety" de="Löschsicherheit" />
+                <div className="flex flex-col gap-1">
+                  <SettingsToggleRow isEn={isEn} labelEn="Back up database values before deleting" labelDe="DB-Werte vor dem Löschen sichern"
+                    value={settingsDraft.dbBackupBeforeDelete ?? true} onToggle={() => setSettingsDraft((prev) => ({ ...prev, dbBackupBeforeDelete: !prev.dbBackupBeforeDelete }))} />
+                  <p className="text-[11px] text-gray-400 dark:text-gray-500 leading-relaxed pl-1">
+                    {isEn
+                      ? 'Downloads a JSON dump of the affected rows before delete-all, 3-month purge, dedupe, orphan delete and single-row delete. If the export fails, nothing is deleted. Independent of the trash bin below.'
+                      : 'Lädt vor Delete-all, 3-Monats-Purge, Dedupe, Orphan-Delete und Einzelzeilen-Löschung einen JSON-Dump der betroffenen Zeilen herunter. Schlägt der Export fehl, wird nichts gelöscht. Unabhängig vom Papierkorb unten.'}
+                  </p>
+                </div>
+                <div className="flex flex-col gap-1">
+                  <SettingsToggleRow isEn={isEn} labelEn="Keep deleted data in the trash" labelDe="Gelöschte Daten im Papierkorb behalten"
+                    value={settingsDraft.trashEnabled ?? true} onToggle={() => setSettingsDraft((prev) => ({ ...prev, trashEnabled: !prev.trashEnabled }))} />
+                  <p className="text-[11px] text-gray-400 dark:text-gray-500 leading-relaxed pl-1">
+                    {isEn
+                      ? 'Deleted objects and deleted history rows are kept in the browser (IndexedDB) and can be restored from the trash. If the trash write fails, nothing is deleted.'
+                      : 'Gelöschte Objekte und gelöschte History-Zeilen bleiben im Browser (IndexedDB) und lassen sich aus dem Papierkorb wiederherstellen. Schlägt das Schreiben fehl, wird nichts gelöscht.'}
+                  </p>
+                  <div className="flex items-center gap-4 mt-1 pl-1">
+                    <label className="flex items-center gap-2 text-xs text-gray-600 dark:text-gray-300">
+                      {isEn ? 'Keep for (days)' : 'Aufbewahren (Tage)'}
+                      <input
+                        type="number" min={1} max={3650}
+                        value={settingsDraft.trashRetentionDays ?? 30}
+                        onChange={(e) => setSettingsDraft((prev) => ({ ...prev, trashRetentionDays: Math.max(1, Number(e.target.value) || 30) }))}
+                        className="w-20 px-2 py-1 rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800"
+                      />
+                    </label>
+                    <label className="flex items-center gap-2 text-xs text-gray-600 dark:text-gray-300">
+                      {isEn ? 'Max size (MB)' : 'Maximalgröße (MB)'}
+                      <input
+                        type="number" min={1} max={10000}
+                        value={settingsDraft.trashMaxMB ?? 200}
+                        onChange={(e) => setSettingsDraft((prev) => ({ ...prev, trashMaxMB: Math.max(1, Number(e.target.value) || 200) }))}
+                        className="w-20 px-2 py-1 rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800"
+                      />
+                    </label>
+                  </div>
+                </div>
+              </div>
+
+              <div className="border-t border-gray-200 dark:border-gray-700" />
+
+              {/* ── Database dialogs ── */}
+              <div className="flex flex-col gap-3">
+                <SettingsGroupLabel isEn={isEn} en="Database dialogs" de="Datenbank-Dialoge" />
+                <div className="flex flex-col gap-1">
+                  <SettingsToggleRow isEn={isEn} labelEn="Show database warning banner" labelDe="DB-Warnhinweis anzeigen"
+                    value={settingsDraft.showDbWarning ?? true} onToggle={() => setSettingsDraft((prev) => ({ ...prev, showDbWarning: !prev.showDbWarning }))} />
+                  <p className="text-[11px] text-gray-400 dark:text-gray-500 leading-relaxed pl-1">
+                    {isEn
+                      ? 'Red banner at the top of the database modals reminding that changes act directly on the database. Can also be dismissed with its X.'
+                      : 'Roter Hinweis oben in den Datenbank-Dialogen, dass Änderungen direkt auf die Datenbank wirken. Lässt sich auch über das X schließen.'}
+                  </p>
+                </div>
+              </div>
 
             </div>
           )}
@@ -1137,6 +1083,94 @@ export default function SettingsModal({ namespaceSuggestions = [] }: { namespace
                   >
                     <Plus size={14} />
                   </button>
+                </div>
+              </div>
+
+              <div className="border-t border-gray-200 dark:border-gray-700" />
+
+              {/* ── Data ── */}
+              <div className="flex flex-col gap-3">
+                <SettingsGroupLabel isEn={isEn} en="Data" de="Daten" />
+                <div className="flex flex-col gap-1">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-medium text-gray-500 dark:text-gray-400">{isEn ? 'Auto-refresh objects' : 'Objekte auto-aktualisieren'}</span>
+                    <select value={settingsDraft.objectsRefreshInterval} onChange={(e) => setSettingsDraft((prev) => ({ ...prev, objectsRefreshInterval: e.target.value as 'off'|'30s'|'1m'|'5m'|'10m' }))}
+                      className="h-7 px-2 text-xs rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 focus:outline-none focus:ring-1 focus:ring-blue-400">
+                      <option value="off">{isEn ? 'Off' : 'Aus'}</option>
+                      <option value="30s">30s</option>
+                      <option value="1m">1m</option>
+                      <option value="5m">5m</option>
+                      <option value="10m">10m</option>
+                    </select>
+                  </div>
+                  <p className="text-[11px] text-gray-400 dark:text-gray-500 leading-relaxed pl-1">
+                    {isEn
+                      ? 'Periodically reloads the full object list in the background — useful when ioBroker adapters add or remove objects during normal operation.'
+                      : 'Lädt die vollständige Objektliste periodisch im Hintergrund neu — nützlich, wenn ioBroker-Adapter während des Betriebs Objekte hinzufügen oder entfernen.'}
+                  </p>
+                </div>
+                <div className="flex flex-col gap-1">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-medium text-gray-500 dark:text-gray-400">
+                      {isEn ? 'Reuse cache for up to' : 'Cache wiederverwenden für bis zu'}
+                    </span>
+                    <select value={settingsDraft.objectsCacheReloads} onChange={(e) => setSettingsDraft((prev) => ({ ...prev, objectsCacheReloads: e.target.value as 'off'|'5'|'10'|'20'|'50' }))}
+                      className="h-7 px-2 text-xs rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 focus:outline-none focus:ring-1 focus:ring-blue-400">
+                      <option value="off">{isEn ? 'Off (always fresh)' : 'Aus (immer frisch)'}</option>
+                      <option value="5">{isEn ? '5 loads' : '5 Ladevorgänge'}</option>
+                      <option value="10">{isEn ? '10 loads' : '10 Ladevorgänge'}</option>
+                      <option value="20">{isEn ? '20 loads' : '20 Ladevorgänge'}</option>
+                      <option value="50">{isEn ? '50 loads' : '50 Ladevorgänge'}</option>
+                    </select>
+                  </div>
+                  <p className="text-[11px] text-gray-400 dark:text-gray-500 leading-relaxed pl-1">
+                    {isEn
+                      ? 'Stores the object list in IndexedDB and reuses it for up to this many page loads instead of re-downloading it every time. The manual refresh button always forces a fresh fetch.'
+                      : 'Speichert die Objektliste in der IndexedDB und verwendet sie für bis zu so viele Seitenladevorgänge wieder, statt sie jedes Mal neu zu laden. Der manuelle Aktualisieren-Button erzwingt immer ein frisches Laden.'}
+                  </p>
+                </div>
+                <div className="flex flex-col gap-1">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-medium text-gray-500 dark:text-gray-400">
+                      {isEn ? 'Max. cache age' : 'Max. Cache-Alter'}
+                    </span>
+                    <select value={settingsDraft.objectsCacheTTL} onChange={(e) => setSettingsDraft((prev) => ({ ...prev, objectsCacheTTL: e.target.value as 'off'|'1h'|'6h'|'24h'|'7d' }))}
+                      className="h-7 px-2 text-xs rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 focus:outline-none focus:ring-1 focus:ring-blue-400">
+                      <option value="off">{isEn ? 'Off (no limit)' : 'Aus (kein Limit)'}</option>
+                      <option value="1h">{isEn ? '1 hour' : '1 Stunde'}</option>
+                      <option value="6h">{isEn ? '6 hours' : '6 Stunden'}</option>
+                      <option value="24h">{isEn ? '24 hours' : '24 Stunden'}</option>
+                      <option value="7d">{isEn ? '7 days' : '7 Tage'}</option>
+                    </select>
+                  </div>
+                  <p className="text-[11px] text-gray-400 dark:text-gray-500 leading-relaxed pl-1">
+                    {isEn
+                      ? "Discards the cached object list once it exceeds this age, even if the load count limit hasn't been reached yet."
+                      : 'Verwirft die gecachte Objektliste, sobald sie dieses Alter überschreitet — auch wenn das Lade-Limit noch nicht erreicht wurde.'}
+                  </p>
+                </div>
+                <div className="flex flex-col gap-1">
+                  <SettingsToggleRow isEn={isEn} labelEn="Fetch state values for visible rows only" labelDe="State-Werte nur für sichtbare Zeilen laden"
+                    value={settingsDraft.loadOnlyVisibleStateValues} onToggle={() => setSettingsDraft((prev) => ({ ...prev, loadOnlyVisibleStateValues: !prev.loadOnlyVisibleStateValues }))} />
+                  <p className="text-[11px] text-gray-400 dark:text-gray-500 leading-relaxed pl-1">
+                    {isEn
+                      ? 'Reduces request size on large result sets by only fetching values for rows scrolled into view (reported by the table virtualizer), instead of every matching row. Rows scrolled into view briefly show as loading. Off by default — fetches values for all rows.'
+                      : 'Reduziert die Anfragegröße bei großen Ergebnismengen, indem nur Werte für Zeilen geladen werden, die gerade sichtbar sind (vom Tabellen-Virtualizer gemeldet), statt für alle passenden Zeilen. Neu eingeblendete Zeilen zeigen kurz „lädt". Standardmäßig aus — lädt Werte für alle Zeilen.'}
+                  </p>
+                </div>
+                <div className="flex flex-col gap-1">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-medium text-gray-500 dark:text-gray-400">{isEn ? 'Value fetch limit' : 'Wert-Abruf-Limit'}</span>
+                    <select value={settingsDraft.pageSize} onChange={(e) => setSettingsDraft((prev) => ({ ...prev, pageSize: parseInt(e.target.value, 10) }))}
+                      className="h-7 px-2 text-xs rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 focus:outline-none focus:ring-1 focus:ring-blue-400">
+                      {PAGE_SIZE_OPTIONS.map((n) => <option key={n} value={n}>{n}</option>)}
+                    </select>
+                  </div>
+                  <p className="text-[11px] text-gray-400 dark:text-gray-500 leading-relaxed pl-1">
+                    {isEn
+                      ? 'Only used with "Fetch values for visible rows only": how many rows are fetched before the table reports its actual viewport. The table itself always shows all matching rows.'
+                      : 'Wird nur mit „Werte nur für sichtbare Zeilen laden" verwendet: für wie viele Zeilen Werte geladen werden, bevor die Tabelle ihren tatsächlichen Sichtbereich meldet. Die Tabelle zeigt immer alle passenden Zeilen.'}
+                  </p>
                 </div>
               </div>
             </div>
