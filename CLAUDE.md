@@ -23,6 +23,7 @@ Vitest + `@testing-library/react` + jsdom. Test files live next to the code they
 | [docs/features.md](docs/features.md) | User-facing feature overview |
 | [docs/findings.md](docs/findings.md) · [docs/ideas.md](docs/ideas.md) · [docs/stats.md](docs/stats.md) | Audit findings + feature backlog, ideas, project metrics |
 | [docs/bugs.md](docs/bugs.md) | Small concrete defects — stale comments, missed i18n, tooling glitches; too small for findings.md |
+| [docs/manuel-tests.md](docs/manuel-tests.md) | Browser acceptance list for the object editor (drawer + dialog), with a status column. Covers what the suite cannot: layout, focus, scrolling |
 
 ## Architecture
 
