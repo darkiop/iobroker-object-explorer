@@ -2,6 +2,8 @@
 
 Guidance for Claude Code (claude.ai/code) when working in this repository.
 
+**Project language is English.** All code, identifiers, comments, docs, commit messages and PR descriptions are written in English — regardless of the language the user writes in. The only exception is user-facing UI text, which is translated (EN/DE) via `src/utils/i18n.ts`.
+
 ## Commands
 
 | | |
