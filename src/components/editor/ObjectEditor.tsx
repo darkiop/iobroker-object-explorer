@@ -176,15 +176,15 @@ export default function ObjectEditor({
     }
     setJsonError(null);
     putObject.mutate({ id, obj: parsed }, {
-      onSuccess: () => showToast(isEn ? 'Saved' : 'Gespeichert'),
+      onSuccess: () => showToast(isEn ? 'Saved' : 'Gespeichert', 'success'),
       onError: (err) => setJsonError((isEn ? 'Save failed: ' : 'Speichern fehlgeschlagen: ') + String(err)),
     });
   }
 
   function handleSaveCustom() {
     putObject.mutate({ id, obj: { ...obj, common: { ...obj.common, custom: customDraft } } }, {
-      onSuccess: () => showToast(isEn ? 'Saved' : 'Gespeichert'),
-      onError: (err) => showToast((isEn ? 'Save failed: ' : 'Speichern fehlgeschlagen: ') + String(err)),
+      onSuccess: () => showToast(isEn ? 'Saved' : 'Gespeichert', 'success'),
+      onError: (err) => showToast((isEn ? 'Save failed: ' : 'Speichern fehlgeschlagen: ') + String(err), 'error'),
     });
   }
 
@@ -214,8 +214,8 @@ export default function ObjectEditor({
       }
     }
     putObject.mutate({ id, obj: { ...obj, common: newCommon } }, {
-      onSuccess: () => showToast(isEn ? 'Saved' : 'Gespeichert'),
-      onError: (err) => showToast((isEn ? 'Save failed: ' : 'Speichern fehlgeschlagen: ') + String(err)),
+      onSuccess: () => showToast(isEn ? 'Saved' : 'Gespeichert', 'success'),
+      onError: (err) => showToast((isEn ? 'Save failed: ' : 'Speichern fehlgeschlagen: ') + String(err), 'error'),
     });
   }
 
@@ -228,8 +228,8 @@ export default function ObjectEditor({
       (newCommon as unknown as Record<string, unknown>)['smartName'] = val;
     }
     putObject.mutate({ id, obj: { ...obj, common: newCommon } }, {
-      onSuccess: () => showToast(isEn ? 'Saved' : 'Gespeichert'),
-      onError: (err) => showToast((isEn ? 'Save failed: ' : 'Speichern fehlgeschlagen: ') + String(err)),
+      onSuccess: () => showToast(isEn ? 'Saved' : 'Gespeichert', 'success'),
+      onError: (err) => showToast((isEn ? 'Save failed: ' : 'Speichern fehlgeschlagen: ') + String(err), 'error'),
     });
   }
 

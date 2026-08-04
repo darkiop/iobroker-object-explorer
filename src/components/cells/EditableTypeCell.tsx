@@ -40,7 +40,7 @@ const EditableTypeCell = React.memo(function EditableTypeCell({ id, typeValue, o
 
   function commit(val: string) {
     const trimmed = val.trim();
-    extend.mutate({ id, common: { type: trimmed || undefined } }, { onError: (err) => showToast((isEn ? 'Save failed: ' : 'Speichern fehlgeschlagen: ') + String(err)) });
+    extend.mutate({ id, common: { type: trimmed || undefined } }, { onError: (err) => showToast((isEn ? 'Save failed: ' : 'Speichern fehlgeschlagen: ') + String(err), 'error') });
     close();
   }
 

@@ -38,7 +38,7 @@ const EditableRoleCell = React.memo(function EditableRoleCell({ id, role, objTyp
   }
 
   function commit(val: string) {
-    extend.mutate({ id, common: { role: val } }, { onError: (err) => showToast((isEn ? 'Save failed: ' : 'Speichern fehlgeschlagen: ') + String(err)) });
+    extend.mutate({ id, common: { role: val } }, { onError: (err) => showToast((isEn ? 'Save failed: ' : 'Speichern fehlgeschlagen: ') + String(err), 'error') });
     close();
   }
 

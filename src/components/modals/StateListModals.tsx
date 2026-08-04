@@ -128,7 +128,7 @@ export interface StateListModalsProps {
   onStatsScriptUsedIdsChange: (ids: Set<string>) => void;
   onStatsRequestRefreshScripts: () => void;
 
-  showToast: (msg: string, type?: ToastType) => void;
+  showToast: (msg: string, type: ToastType) => void;
 }
 
 export default function StateListModals({
@@ -379,7 +379,7 @@ export default function StateListModals({
         const allChecked = groupIds.length > 0 && groupIds.every((id) => checkedIds.has(id));
         const sepItems: ContextMenuEntry[] = [];
         if (prefix) {
-          sepItems.push({ icon: <Copy size={13} />, label: isEn ? 'Copy path' : 'Pfad kopieren', onClick: () => copyToClipboard(prefix).then(() => showToast(prefix, 'success')).catch(() => showToast(isEn ? 'Copy failed' : 'Kopieren fehlgeschlagen')) });
+          sepItems.push({ icon: <Copy size={13} />, label: isEn ? 'Copy path' : 'Pfad kopieren', onClick: () => copyToClipboard(prefix).then(() => showToast(prefix, 'success')).catch(() => showToast(isEn ? 'Copy failed' : 'Kopieren fehlgeschlagen', 'error')) });
           sepItems.push({ icon: <Search size={13} />, label: isEn ? 'Set as filter' : 'Als Filter setzen', onClick: () => onSepSetFilter(prefix) });
           sepItems.push({ separator: true } as const);
         }

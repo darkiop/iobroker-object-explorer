@@ -11,7 +11,7 @@ function Trigger({
   action,
 }: {
   message: string;
-  type?: 'success' | 'error' | 'info';
+  type: 'success' | 'error' | 'info';
   action?: { label: string; onClick: () => void };
 }) {
   const showToast = useToast();
@@ -26,7 +26,7 @@ function Wrapper({
   action,
 }: {
   message: string;
-  type?: 'success' | 'error' | 'info';
+  type: 'success' | 'error' | 'info';
   action?: { label: string; onClick: () => void };
 }) {
   return (
@@ -42,6 +42,24 @@ describe('ToastContainer', () => {
     render(<Wrapper message="OK" type="success" />);
     fireEvent.click(screen.getByText('show'));
     expect(screen.getByText('OK')).toBeTruthy();
+  });
+
+  // B-26: showToast used to default to 'error', so a success was drawn with the
+  // AlertCircle icon and a red border. The default is gone — this pins the
+  // rendering the caller now has to ask for explicitly.
+  it('a success toast carries the check icon, never the error one', () => {
+    render(<Wrapper message="Saved" type="success" />);
+    fireEvent.click(screen.getByText('show'));
+    const toast = screen.getByText('Saved').parentElement!;
+    expect(toast.querySelector('.lucide-circle-check-big')).not.toBeNull();
+    expect(toast.querySelector('.lucide-circle-alert')).toBeNull();
+  });
+
+  it('an error toast carries the alert icon', () => {
+    render(<Wrapper message="Boom" type="error" />);
+    fireEvent.click(screen.getByText('show'));
+    const toast = screen.getByText('Boom').parentElement!;
+    expect(toast.querySelector('.lucide-circle-alert')).not.toBeNull();
   });
 
   it('renders info toast', () => {

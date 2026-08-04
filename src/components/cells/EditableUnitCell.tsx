@@ -34,7 +34,7 @@ const EditableUnitCell = React.memo(function EditableUnitCell({ id, unit, sugges
   function close() { setEditing(false); setFilter(''); }
 
   function commit(val: string) {
-    extend.mutate({ id, common: { unit: val } }, { onError: (err) => showToast((isEn ? 'Save failed: ' : 'Speichern fehlgeschlagen: ') + String(err)) });
+    extend.mutate({ id, common: { unit: val } }, { onError: (err) => showToast((isEn ? 'Save failed: ' : 'Speichern fehlgeschlagen: ') + String(err), 'error') });
     close();
   }
 

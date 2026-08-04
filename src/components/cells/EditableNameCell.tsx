@@ -62,7 +62,7 @@ const EditableNameCell = React.memo(function EditableNameCell({ id, name, desc, 
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter') {
-              extend.mutate({ id, common: { name: draft } }, { onError: (err) => showToast('Speichern fehlgeschlagen: ' + String(err)) });
+              extend.mutate({ id, common: { name: draft } }, { onError: (err) => showToast('Speichern fehlgeschlagen: ' + String(err), 'error') });
               setEditing(false);
             }
             if (e.key === 'Escape') setEditing(false);
@@ -73,7 +73,7 @@ const EditableNameCell = React.memo(function EditableNameCell({ id, name, desc, 
         />
         <button
           onClick={() => {
-            extend.mutate({ id, common: { name: draft } }, { onError: (err) => showToast('Speichern fehlgeschlagen: ' + String(err)) });
+            extend.mutate({ id, common: { name: draft } }, { onError: (err) => showToast('Speichern fehlgeschlagen: ' + String(err), 'error') });
             setEditing(false);
           }}
           disabled={extend.isPending}

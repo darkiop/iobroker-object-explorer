@@ -6,7 +6,7 @@ interface UseBatchEditParams {
   extendMutateAsync: (args: { id: string; common: Partial<IoBrokerObjectCommon> }) => Promise<void>;
   updateRoomBatchMutateAsync: (args: { objectIds: string[]; newRoomEnumId: string | null }) => Promise<void>;
   updateFnBatchMutateAsync: (args: { objectIds: string[]; newFnEnumId: string | null }) => Promise<void>;
-  showToast: (msg: string, type?: 'success' | 'error') => void;
+  showToast: (msg: string, type: 'success' | 'error') => void;
   isEn: boolean;
 }
 
@@ -77,7 +77,7 @@ export function useBatchEdit({
 
     if (promises.length <= 1) {
       const results = await Promise.allSettled(promises);
-      results.forEach((r) => { if (r.status === 'rejected') showToast((isEn ? 'Save failed: ' : 'Speichern fehlgeschlagen: ') + String(r.reason)); });
+      results.forEach((r) => { if (r.status === 'rejected') showToast((isEn ? 'Save failed: ' : 'Speichern fehlgeschlagen: ') + String(r.reason), 'error'); });
       return;
     }
 
@@ -88,7 +88,7 @@ export function useBatchEdit({
     await Promise.allSettled(promises.map((p) =>
       p.then(
         () => { done++; setBatchProgress({ done, total }); },
-        (err) => { done++; setBatchProgress({ done, total }); showToast((isEn ? 'Save failed: ' : 'Speichern fehlgeschlagen: ') + String(err)); }
+        (err) => { done++; setBatchProgress({ done, total }); showToast((isEn ? 'Save failed: ' : 'Speichern fehlgeschlagen: ') + String(err), 'error'); }
       )
     ));
 

@@ -226,7 +226,7 @@ const TreeNodeComponent = memo(function TreeNodeComponent({
                 ? `${node.fullPath}\n${deleteStateCount} state${deleteStateCount !== 1 ? 's' : ''}, ${deleteCount - deleteStateCount} folder/device/channel`
                 : `${node.fullPath}\n${deleteStateCount} State${deleteStateCount !== 1 ? 's' : ''}, ${deleteCount - deleteStateCount} Ordner/Gerät/Kanal`)}
           count={deleteCount}
-          onConfirm={(permanent) => { deleteSubtree.mutate({ id: node.fullPath, allObjects, permanent }, { onError: (err) => showToast((isEn ? 'Delete failed: ' : 'Löschen fehlgeschlagen: ') + String(err)) }); setConfirmDelete(false); }}
+          onConfirm={(permanent) => { deleteSubtree.mutate({ id: node.fullPath, allObjects, permanent }, { onError: (err) => showToast((isEn ? 'Delete failed: ' : 'Löschen fehlgeschlagen: ') + String(err), 'error') }); setConfirmDelete(false); }}
           onCancel={() => setConfirmDelete(false)}
           language={language}
         />

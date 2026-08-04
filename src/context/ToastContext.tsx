@@ -15,7 +15,10 @@ interface Toast {
 }
 
 interface ToastContextValue {
-  showToast: (message: string, type?: ToastType, action?: ToastAction) => void;
+  /** `type` is deliberately required: it used to default to `'error'`, so a
+   *  forgotten argument silently rendered a success as a failure (B-26). The
+   *  compiler is the guard now — there is no safe default. */
+  showToast: (message: string, type: ToastType, action?: ToastAction) => void;
   toasts: Toast[];
   dismiss: (id: number) => void;
 }
@@ -35,7 +38,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const showToast = useCallback(
-    (message: string, type: ToastType = 'error', action?: ToastAction) => {
+    (message: string, type: ToastType, action?: ToastAction) => {
       const id = nextId++;
       setToasts((prev) => [...prev, { id, message, type, action }]);
       // Toasts with action buttons are persistent — user must dismiss manually
@@ -54,7 +57,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   );
 }
 
-export function useToast(): (message: string, type?: ToastType, action?: ToastAction) => void {
+export function useToast(): (message: string, type: ToastType, action?: ToastAction) => void {
   const ctx = useContext(ToastContext);
   if (!ctx) throw new Error('useToast must be used inside ToastProvider');
   return ctx.showToast;

@@ -561,7 +561,7 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
   function handleDeleteOne(id: string, permanent = false) {
     deleteObject.mutate({ id, permanent }, {
       onSuccess: () => showToast(isEn ? `Deleted: ${id}` : `Gelöscht: ${id}`, 'success'),
-      onError: (err) => showToast((isEn ? 'Delete failed: ' : 'Löschen fehlgeschlagen: ') + String(err)),
+      onError: (err) => showToast((isEn ? 'Delete failed: ' : 'Löschen fehlgeschlagen: ') + String(err), 'error'),
     });
     setCheckedIds((prev) => { const next = new Set(prev); next.delete(id); return next; });
   }
@@ -572,7 +572,7 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
         setCheckedIds((prev) => { const next = new Set(prev); ids.forEach((id) => next.delete(id)); return next; });
         showToast(isEn ? `${ids.length} datapoints deleted` : `${ids.length} Datenpunkte gelöscht`, 'success');
       },
-      onError: (err) => showToast((isEn ? 'Delete failed: ' : 'Löschen fehlgeschlagen: ') + String(err)),
+      onError: (err) => showToast((isEn ? 'Delete failed: ' : 'Löschen fehlgeschlagen: ') + String(err), 'error'),
     });
   }
 
@@ -1384,7 +1384,7 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
                         {item.prefix && (
                           <Tooltip content={item.prefix}>
                             <button
-                              onClick={(e) => { e.stopPropagation(); copyToClipboard(item.prefix).then(() => showToast(item.prefix, 'success')).catch(() => showToast(isEn ? 'Copy failed' : 'Kopieren fehlgeschlagen')); }}
+                              onClick={(e) => { e.stopPropagation(); copyToClipboard(item.prefix).then(() => showToast(item.prefix, 'success')).catch(() => showToast(isEn ? 'Copy failed' : 'Kopieren fehlgeschlagen', 'error')); }}
                               className="opacity-0 group-hover/sep:opacity-100 transition-opacity text-gray-400 hover:text-gray-900 dark:text-gray-500 dark:hover:text-white"
                             >
                               <Copy size={12} />

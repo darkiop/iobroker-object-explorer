@@ -4,8 +4,15 @@ import type { IoBrokerObject } from '../../types/iobroker'
 
 // ── Stubs for hooks with network/context dependencies ──────────────────────
 
+// Shared spies so the save paths can be observed: `putMutate` runs the caller's
+// onSuccess so the toast it raises becomes visible to the test, `toastSpy`
+// records message *and* type — showToast defaults to 'error', so a missing
+// type argument is what B-26 was.
+const putMutate = vi.hoisted(() => vi.fn((_vars: unknown, opts?: { onSuccess?: () => void }) => { opts?.onSuccess?.(); }))
+const toastSpy = vi.hoisted(() => vi.fn())
+
 vi.mock('../../hooks/useStates', () => ({
-  usePutObject: () => ({ mutate: vi.fn(), isPending: false }),
+  usePutObject: () => ({ mutate: putMutate, isPending: false }),
   useExtendObject: () => ({ mutate: vi.fn(), isPending: false }),
   useStateDetail: () => ({ data: null }),
   useSetState: () => ({ mutate: vi.fn() }),
@@ -23,7 +30,7 @@ vi.mock('../../hooks/useStates', () => ({
 }))
 
 vi.mock('../../context/ToastContext', () => ({
-  useToast: () => vi.fn(),
+  useToast: () => toastSpy,
 }))
 
 vi.mock('../../context/UIContext', () => ({
@@ -217,6 +224,14 @@ describe('ObjectEditor — drawer contract', () => {
   it('enables Save on tabs that have a draft to save', () => {
     renderEditor({ initialTab: 'json' })
     expect((screen.getByRole('button', { name: /Save/ }) as HTMLButtonElement).disabled).toBe(false)
+  })
+
+  // B-26: the four save paths raised their "Saved" toast without a type, and
+  // showToast defaults to 'error' — success looked like failure.
+  it('raises a success toast after saving, not an error one', () => {
+    renderEditor({ initialTab: 'json' })
+    fireEvent.click(screen.getByRole('button', { name: /Save/ }))
+    expect(toastSpy).toHaveBeenCalledWith('Saved', 'success')
   })
 
   it('reports its dirty state to the host', () => {
