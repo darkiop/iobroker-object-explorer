@@ -4,11 +4,13 @@ Abnahmeliste für den Umbau des Objekt-Editors auf Branch `feat/object-drawer`. 
 
 **Voraussetzungen:** `npm run dev` (Port 5173) gegen eine echte Instanz · Fenster breiter als 768 px · Einstellung „Objekt-Editor als Dialog" **aus** · zweiter Pane **zu** · Gruppierung **an**.
 
-**Status:** ⬜ offen · ✅ ok · ❌ Fehler · ➖ entfällt
+**Status:** ⬜ offen · ✅ ok · ❌ Fehler · ⛔ blockiert (ein anderer Bug verhindert den Durchlauf) · ➖ entfällt
 
 Bei ❌ bitte einen Eintrag in [bugs.md](bugs.md) anlegen und hier die ID vermerken.
 
 Die Statusspalte trägt das Datum des Durchgangs. Ein weiterer Durchgang bekommt eine **neue** Spalte rechts daneben, die alte bleibt stehen — so ist ablesbar, was ein Fix repariert und was er nebenbei zerlegt hat. Dabei auch ein `<col>` in der `<colgroup>` ergänzen.
+
+Die Spalte **Schritte** beschreibt grob den Weg dorthin: nur so genau, dass jemand ohne Kenntnis des Branches den Test nachstellen kann. Sie ersetzt keine Klick-für-Klick-Anleitung.
 
 Die Tabellen sind HTML statt Markdown, weil Markdown keine Spaltenbreiten kennt: Spalte 1 und 2 fest, der Rest wächst mit. Die Breiten wirken in der VS-Code-Vorschau; GitHub entfernt `style`-Attribute beim Rendern und zeigt eine normale Tabelle.
 
@@ -16,257 +18,297 @@ Die Tabellen sind HTML statt Markdown, weil Markdown keine Spaltenbreiten kennt:
 
 ## A · Drawer, Grundlagen
 
+Der Drawer als Layout-Spalte: öffnen, schließen, Breite ziehen. Prüft, dass er eine Spalte neben der Tabelle ist und nicht ein Overlay darüber, und dass `drawerWidth` einen Reload übersteht.
+
 <table width="100%">
 <colgroup>
 <col style="width: 4.5rem">
-<col style="width: 26rem">
+<col style="width: 16rem">
+<col>
 <col>
 <col>
 </colgroup>
-<thead><tr><th align="left">#</th><th align="left">Test</th><th align="left">Erwartet</th><th align="left">2026-08-04</th></tr></thead>
+<thead><tr><th align="left">#</th><th align="left">Test</th><th align="left">Schritte</th><th align="left">Erwartet</th><th align="left">2026-08-04</th></tr></thead>
 <tbody>
-<tr><td>A1</td><td>Zeile anklicken</td><td>Editor öffnet als Spalte rechts, Tabelle bleibt sichtbar</td><td>⬜</td></tr>
-<tr><td>A2</td><td>Divider ziehen</td><td>Breite ändert sich, Tabellenspalten passen sich danach an</td><td>⬜</td></tr>
-<tr><td>A3</td><td>Doppelklick auf den Divider</td><td>Breite springt auf 40 %</td><td>⬜</td></tr>
-<tr><td>A4</td><td>Neu laden, Zeile anklicken</td><td>Zuvor gezogene Breite ist erhalten</td><td>⬜</td></tr>
-<tr><td>A5</td><td>X im Drawer</td><td>Schließt, Zeile bleibt markiert</td><td>⬜</td></tr>
+<tr><td>A1</td><td>Zeile anklicken</td><td>Tabelle mit Treffern laden, eine beliebige Datenpunktzeile anklicken</td><td>Editor öffnet als Spalte rechts, Tabelle bleibt sichtbar</td><td>✅</td></tr>
+<tr><td>A2</td><td>Divider ziehen</td><td>Drawer öffnen, Trennlinie zwischen Tabelle und Drawer mit gedrückter Maustaste nach links und rechts ziehen, loslassen</td><td>Breite ändert sich, Tabellenspalten passen sich danach an</td><td>✅</td></tr>
+<tr><td>A3</td><td>Doppelklick auf den Divider</td><td>Bei offenem Drawer auf die Trennlinie doppelklicken</td><td>Breite springt auf 40 %</td><td>✅</td></tr>
+<tr><td>A4</td><td>Neu laden, Zeile anklicken</td><td>Breite ziehen, Drawer schließen, Seite mit F5 neu laden, wieder eine Zeile anklicken</td><td>Zuvor gezogene Breite ist erhalten</td><td>✅</td></tr>
+<tr><td>A5</td><td>X im Drawer</td><td>Bei offenem Drawer auf das X oben rechts im Drawer klicken</td><td>Schließt, Zeile bleibt markiert</td><td>✅</td></tr>
 </tbody>
 </table>
 
 ## B · Blättern mit ↑/↓
 
-Hier saßen B-14 und B-15.
+Das Kernfeature des Umbaus: bei offenem Drawer wandert die Auswahl per Pfeiltaste durch die Liste und der Editor zieht mit. Deckt Markierung, Scrollen und das Aufklappen zugeklappter Gruppen ab — hier saßen B-14 und B-15.
 
 <table width="100%">
 <colgroup>
 <col style="width: 4.5rem">
-<col style="width: 26rem">
+<col style="width: 16rem">
+<col>
 <col>
 <col>
 </colgroup>
-<thead><tr><th align="left">#</th><th align="left">Test</th><th align="left">Erwartet</th><th align="left">2026-08-04</th></tr></thead>
+<thead><tr><th align="left">#</th><th align="left">Test</th><th align="left">Schritte</th><th align="left">Erwartet</th><th align="left">2026-08-04</th></tr></thead>
 <tbody>
-<tr><td>B1</td><td>Drawer offen, ↑/↓</td><td>Auswahl wandert, Editor zieht mit, Zeile ist sichtbar markiert</td><td>⬜</td></tr>
-<tr><td>B2</td><td>Drawer schließen, <strong>erneut</strong> öffnen, ↑/↓</td><td>Zieht weiterhin mit. B-14 griff erst ab dem zweiten Öffnen</td><td>⬜</td></tr>
-<tr><td>B3</td><td>↑/↓ bis an den Rand des sichtbaren Bereichs</td><td>Liste scrollt korrekt mit</td><td>⬜</td></tr>
-<tr><td>B4</td><td>↑/↓ auf eine zugeklappte Gruppe zu</td><td>Gruppe klappt auf, Zeile wird markiert und angescrollt</td><td>⬜</td></tr>
-<tr><td>B5</td><td>Drawer zu, ↑/↓</td><td>Nur Fokusrahmen wandert; Enter öffnet</td><td>⬜</td></tr>
+<tr><td>B1</td><td>Drawer offen, ↑/↓</td><td>Zeile in der Mitte der Liste anklicken, dann ohne weiteren Klick ↓ und ↑ drücken</td><td>Auswahl wandert, Editor zieht mit, Zeile ist sichtbar markiert</td><td>❌ B-20</td></tr>
+<tr><td>B2</td><td>Drawer schließen, <strong>erneut</strong> öffnen, ↑/↓</td><td>Drawer per X schließen, andere Zeile anklicken, ↑/↓ drücken</td><td>Zieht weiterhin mit. B-14 griff erst ab dem zweiten Öffnen</td><td>✅ (Startpunkt B-20)</td></tr>
+<tr><td>B3</td><td>↑/↓ bis an den Rand des sichtbaren Bereichs</td><td>↑ bzw. ↓ so lange drücken, bis die Auswahl den oberen bzw. unteren Rand der Liste erreicht und darüber hinaus läuft</td><td>Liste scrollt korrekt mit</td><td>❌ B-19</td></tr>
+<tr><td>B4</td><td>↑/↓ auf eine zugeklappte Gruppe zu</td><td>Gruppe per Klick auf ihre Separator-Zeile zuklappen, von außerhalb mit ↑/↓ darauf zusteuern</td><td>Gruppe klappt auf, Zeile wird markiert und angescrollt</td><td>✅</td></tr>
+<tr><td>B5</td><td>Drawer zu, ↑/↓</td><td>Ohne offenen Drawer in die Tabelle klicken, ↑/↓ drücken, dann Enter</td><td>Nur Fokusrahmen wandert; Enter öffnet</td><td>❌ B-18</td></tr>
 </tbody>
 </table>
 
 ## C · Ordner, Kanal, Gerät
 
-Diese Typen rendern als Separator-Zeile, nicht als normale Tabellenzeile. Hier saßen B-16 und B-17.
+Diese Typen rendern bei gruppierter Ansicht als Separator-Zeile, nicht als normale Tabellenzeile — Markierung, Scroll-Ziel und Stift laufen dort über eigenen Code. Hier saßen B-16 und B-17.
 
 <table width="100%">
 <colgroup>
 <col style="width: 4.5rem">
-<col style="width: 26rem">
+<col style="width: 16rem">
+<col>
 <col>
 <col>
 </colgroup>
-<thead><tr><th align="left">#</th><th align="left">Test</th><th align="left">Erwartet</th><th align="left">2026-08-04</th></tr></thead>
+<thead><tr><th align="left">#</th><th align="left">Test</th><th align="left">Schritte</th><th align="left">Erwartet</th><th align="left">2026-08-04</th></tr></thead>
 <tbody>
-<tr><td>C1</td><td>Mit ↑/↓ auf eine Ordner-, Kanal- oder Gerätezeile</td><td>Flächig blau markiert, identisch zu einem Datenpunkt — nicht nur ein Rahmen</td><td>⬜</td></tr>
-<tr><td>C2</td><td>Solche Zeile außerhalb des Sichtbereichs anfahren</td><td>Wird angescrollt</td><td>⬜</td></tr>
-<tr><td>C3</td><td>Mit der Maus über die Zeile fahren</td><td>Stift erscheint, Klick öffnet den Editor</td><td>⬜</td></tr>
-<tr><td>C4</td><td>Symbole prüfen</td><td>Geräte zeigen das Geräte-, Kanäle das Kanal-Symbol</td><td>⬜</td></tr>
-<tr><td>C5</td><td>Echter Ordner</td><td>Nicht kursiv, nicht blass, kein Tooltip „Virtueller Ordner"</td><td>⬜</td></tr>
-<tr><td>C6</td><td>Echter virtueller Ordner (Pfadsegment ohne Objekt)</td><td>Weiterhin kursiv, blass, mit Tooltip</td><td>⬜</td></tr>
+<tr><td>C1</td><td>Mit ↑/↓ auf eine Ordner-, Kanal- oder Gerätezeile</td><td>Gruppierung an, mit ↑/↓ auf eine Separator-Zeile fahren</td><td>Flächig blau markiert, identisch zu einem Datenpunkt — nicht nur ein Rahmen</td><td>✅</td></tr>
+<tr><td>C2</td><td>Solche Zeile außerhalb des Sichtbereichs anfahren</td><td>Separator-Zeile weit unterhalb des Sichtfelds wählen und mit gehaltener ↓ dorthin blättern</td><td>Wird angescrollt</td><td>❌ B-19</td></tr>
+<tr><td>C3</td><td>Mit der Maus über die Zeile fahren</td><td>Mauszeiger über eine Separator-Zeile halten, auf den erscheinenden Stift klicken</td><td>Stift erscheint, Klick öffnet den Editor</td><td>✅</td></tr>
+<tr><td>C4</td><td>Symbole prüfen</td><td>Auf einen Namensraum mit Geräten und Kanälen filtern, die Symbole links in den Separator-Zeilen vergleichen</td><td>Geräte zeigen das Geräte-, Kanäle das Kanal-Symbol</td><td>✅</td></tr>
+<tr><td>C5</td><td>Echter Ordner</td><td>Separator-Zeile eines Pfads wählen, zu dem ein echtes <code>folder</code>-Objekt existiert</td><td>Nicht kursiv, nicht blass, kein Tooltip „Virtueller Ordner"</td><td>✅</td></tr>
+<tr><td>C6</td><td>Echter virtueller Ordner (Pfadsegment ohne Objekt)</td><td>Kandidat über den Dialog „Virtuelle Ordner" suchen, dann dessen Separator-Zeile in der Tabelle ansehen</td><td>Weiterhin kursiv, blass, mit Tooltip</td><td>✅</td></tr>
 </tbody>
 </table>
 
 ## D · Dirty-Gate
 
+Ein ungespeicherter JSON-Entwurf darf nicht still verlorengehen, wenn die Auswahl wechselt. Prüft die Rückfrage samt Abbrechen-Zweig und die Abgrenzung zu den Tabs, die pro Feld speichern und deshalb nie fragen.
+
+Vor jedem ↓ den Fokus aus dem JSON-Feld holen: in die leere Fläche **unter** den Tabellenzeilen klicken. Der Tabellen-Container hat `tabIndex={0}`, nimmt so den Fokus und wählt dabei keine Zeile aus. Steht der Cursor noch im Textfeld, bewegt ↓ ihn dort — der Tastatur-Handler der Tabelle steigt bei `INPUT`/`TEXTAREA` aus und sieht Ereignisse aus dem Drawer als Geschwisterknoten ohnehin nicht. Absicht, kein Defekt. Ein Klick auf eine andere Zeile löst dieselbe Rückfrage aus, prüft dann aber den Klick- statt den Pfeiltasten-Pfad.
+
 <table width="100%">
 <colgroup>
 <col style="width: 4.5rem">
-<col style="width: 26rem">
+<col style="width: 16rem">
+<col>
 <col>
 <col>
 </colgroup>
-<thead><tr><th align="left">#</th><th align="left">Test</th><th align="left">Erwartet</th><th align="left">2026-08-04</th></tr></thead>
+<thead><tr><th align="left">#</th><th align="left">Test</th><th align="left">Schritte</th><th align="left">Erwartet</th><th align="left">2026-08-04</th></tr></thead>
 <tbody>
-<tr><td>D1</td><td>JSON ändern, dann ↓</td><td>„Änderungen verwerfen?" erscheint, Editor wechselt nicht</td><td>⬜</td></tr>
-<tr><td>D2</td><td>Im Dialog abbrechen</td><td>Markierung springt auf die ursprüngliche Zeile zurück, Entwurf steht noch</td><td>⬜</td></tr>
-<tr><td>D3</td><td>Nochmal ↓, bestätigen</td><td>Wechselt, Entwurf verworfen</td><td>⬜</td></tr>
-<tr><td>D4</td><td>Details-Tab, Rolle ändern, dann ↓</td><td>Keine Rückfrage — speichert pro Feld</td><td>⬜</td></tr>
-<tr><td>D5</td><td>JSON-Tab speichern</td><td>Toast, Drawer bleibt offen</td><td>⬜</td></tr>
-<tr><td>D6</td><td>Details-, History- oder Skripte-Tab</td><td>Speichern-Knopf ausgegraut</td><td>⬜</td></tr>
+<tr><td>D1</td><td>JSON ändern, dann ↓</td><td>Zeile öffnen, JSON-Tab, Text ändern ohne zu speichern, ↓ drücken</td><td>„Änderungen verwerfen?" erscheint, Editor wechselt nicht</td><td>✅</td></tr>
+<tr><td>D2</td><td>Im Dialog abbrechen</td><td>In der Rückfrage aus D1 auf Abbrechen klicken</td><td>Markierung springt auf die ursprüngliche Zeile zurück, Entwurf steht noch</td><td>✅</td></tr>
+<tr><td>D3</td><td>Nochmal ↓, bestätigen</td><td>Erneut ↓ drücken, in der Rückfrage bestätigen</td><td>Wechselt, Entwurf verworfen</td><td>⛔ blockiert durch B-25</td></tr>
+<tr><td>D4</td><td>Details-Tab, Rolle ändern, dann ↓</td><td>Details-Tab öffnen, Rolle über das Dropdown ändern, ↓ drücken</td><td>Keine Rückfrage — speichert pro Feld</td><td>✅</td></tr>
+<tr><td>D5</td><td>JSON-Tab speichern</td><td>JSON ändern, Speichern klicken</td><td>Toast, Drawer bleibt offen</td><td>❌ B-26 (speichert korrekt, Toast rot)</td></tr>
+<tr><td>D6</td><td>Details-, History- oder Skripte-Tab</td><td>Die drei Tabs nacheinander öffnen, Zustand des Speichern-Knopfs prüfen</td><td>Speichern-Knopf ausgegraut</td><td>✅ (Hover-Effekt trotz gesperrt: B-24)</td></tr>
 </tbody>
 </table>
 
 ## E · Escape
 
+Escape schließt den Drawer, auch wenn der Fokus noch in der Tabelle steht. Prüft zugleich, dass gestapelte Dialoge Vorrang haben und ein ungespeicherter Entwurf nicht kommentarlos verfällt.
+
 <table width="100%">
 <colgroup>
 <col style="width: 4.5rem">
-<col style="width: 26rem">
+<col style="width: 16rem">
+<col>
 <col>
 <col>
 </colgroup>
-<thead><tr><th align="left">#</th><th align="left">Test</th><th align="left">Erwartet</th><th align="left">2026-08-04</th></tr></thead>
+<thead><tr><th align="left">#</th><th align="left">Test</th><th align="left">Schritte</th><th align="left">Erwartet</th><th align="left">2026-08-04</th></tr></thead>
 <tbody>
-<tr><td>E1</td><td>Zeile anklicken, ohne in den Drawer zu klicken Escape</td><td>Drawer schließt, Auswahl bleibt erhalten</td><td>⬜</td></tr>
-<tr><td>E2</td><td>JSON geändert, dann Escape</td><td>Rückfrage statt kommentarlos verwerfen</td><td>⬜</td></tr>
-<tr><td>E3</td><td>Escape bei geschlossenem Drawer</td><td>Nur der Fokusrahmen verschwindet</td><td>⬜</td></tr>
-<tr><td>E4</td><td>History-Modal aus dem Editor öffnen, Escape</td><td>Schließt nur das Modal, Drawer bleibt</td><td>⬜</td></tr>
+<tr><td>E1</td><td>Zeile anklicken, ohne in den Drawer zu klicken Escape</td><td>Zeile anklicken, Fokus in der Tabelle lassen, Escape drücken</td><td>Drawer schließt, Auswahl bleibt erhalten</td><td>✅</td></tr>
+<tr><td>E2</td><td>JSON geändert, dann Escape</td><td>JSON-Tab ändern ohne zu speichern, Escape drücken</td><td>Rückfrage statt kommentarlos verwerfen</td><td>✅</td></tr>
+<tr><td>E3</td><td>Escape bei geschlossenem Drawer</td><td>Ohne offenen Drawer per ↑/↓ einen Fokusrahmen setzen, Escape drücken</td><td>Nur der Fokusrahmen verschwindet</td><td>✅</td></tr>
+<tr><td>E4</td><td>History-Modal aus dem Editor öffnen, Escape</td><td>Datenpunkt mit History öffnen, im Editor das History-Symbol klicken, im Modal Escape drücken</td><td>Schließt nur das Modal, Drawer bleibt</td><td>❌ B-27</td></tr>
 </tbody>
 </table>
 
 ## F · Umbenennen, Verschieben, Löschen
 
+Operationen, die die ID unter dem offenen Editor wegziehen. Der Drawer muss der neuen ID folgen bzw. sauber schließen, statt auf einer verschwundenen ID hängen zu bleiben. **Nur mit Testdatenpunkten fahren** — F1–F3 verändern die Instanz.
+
 <table width="100%">
 <colgroup>
 <col style="width: 4.5rem">
-<col style="width: 26rem">
+<col style="width: 16rem">
+<col>
 <col>
 <col>
 </colgroup>
-<thead><tr><th align="left">#</th><th align="left">Test</th><th align="left">Erwartet</th><th align="left">2026-08-04</th></tr></thead>
+<thead><tr><th align="left">#</th><th align="left">Test</th><th align="left">Schritte</th><th align="left">Erwartet</th><th align="left">2026-08-04</th></tr></thead>
 <tbody>
-<tr><td>F1</td><td>Aus dem Editor umbenennen</td><td>Drawer folgt der neuen ID, schließt nicht</td><td>⬜</td></tr>
-<tr><td>F2</td><td>Aus dem Editor verschieben</td><td>Drawer folgt der neuen ID</td><td>⬜</td></tr>
-<tr><td>F3</td><td>Aus dem Editor löschen</td><td>Drawer schließt</td><td>⬜</td></tr>
-<tr><td>F4</td><td>Datenpunkt öffnen, JSON ändern, denselben über das <strong>Tabellen-Kontextmenü</strong> löschen, dann andere Zeile anklicken</td><td>Editor öffnet normal. Vorher hing er bis zum Reload</td><td>⬜</td></tr>
+<tr><td>F1</td><td>Aus dem Editor umbenennen</td><td>Testdatenpunkt öffnen, im Editor Umbenennen aufrufen, neue ID bestätigen</td><td>Drawer folgt der neuen ID, schließt nicht</td><td>✅</td></tr>
+<tr><td>F2</td><td>Aus dem Editor verschieben</td><td>Denselben Datenpunkt öffnen, im Editor Verschieben aufrufen, neuen Pfad bestätigen</td><td>Drawer folgt der neuen ID</td><td>❌ B-28</td></tr>
+<tr><td>F3</td><td>Aus dem Editor löschen</td><td>Testdatenpunkt öffnen, im Editor Löschen aufrufen, Rückfrage bestätigen</td><td>Drawer schließt</td><td>✅ (Spaltenbreite: B-21)</td></tr>
+<tr><td>F4</td><td>Datenpunkt öffnen, JSON ändern, denselben über das <strong>Tabellen-Kontextmenü</strong> löschen, dann andere Zeile anklicken</td><td>Datenpunkt öffnen, JSON ändern; in der Tabelle Rechtsklick auf dieselbe Zeile → Löschen; danach eine andere Zeile anklicken</td><td>Editor öffnet normal. Vorher hing er bis zum Reload</td><td>✅ (Spaltenbreite: B-21; die dort beobachtete fehlende Sidebar-Rückkehr war K3-Verhalten, kein Defekt — K2 grün)</td></tr>
 </tbody>
 </table>
 
 ## G · Baum
 
+Der zweite Einstieg in den Editor neben der Tabelle. Prüft besonders Ordnerknoten ohne eigenes Objekt, für die der Editor ein Gerüst erzeugt, das erst beim Speichern real wird.
+
 <table width="100%">
 <colgroup>
 <col style="width: 4.5rem">
-<col style="width: 26rem">
+<col style="width: 16rem">
+<col>
 <col>
 <col>
 </colgroup>
-<thead><tr><th align="left">#</th><th align="left">Test</th><th align="left">Erwartet</th><th align="left">2026-08-04</th></tr></thead>
+<thead><tr><th align="left">#</th><th align="left">Test</th><th align="left">Schritte</th><th align="left">Erwartet</th><th align="left">2026-08-04</th></tr></thead>
 <tbody>
-<tr><td>G1</td><td>Ordner-Stift im Baum</td><td>Drawer zeigt das Ordner-Objekt</td><td>⬜</td></tr>
-<tr><td>G2</td><td>Stift an einem Ordner ohne eigenes Objekt</td><td>Gerüst wird gezeigt, Speichern legt das Objekt an</td><td>⬜</td></tr>
-<tr><td>G3</td><td>Baum-Kontextmenü „Objekt bearbeiten"</td><td>Öffnet den Drawer</td><td>⬜</td></tr>
+<tr><td>G1</td><td>Ordner-Stift im Baum</td><td>In der Sidebar über einen Ordnerknoten fahren, auf den Stift klicken</td><td>Drawer zeigt das Ordner-Objekt</td><td>✅</td></tr>
+<tr><td>G2</td><td>Stift an einem Ordner ohne eigenes Objekt</td><td>Knoten ohne eigenes Objekt suchen, Stift klicken, im Editor speichern</td><td>Gerüst wird gezeigt, Speichern legt das Objekt an</td><td>✅ (nur über den Baum — in der Tabelle fehlt der Stift: B-29)</td></tr>
+<tr><td>G3</td><td>Baum-Kontextmenü „Objekt bearbeiten"</td><td>Rechtsklick auf einen Baumknoten, Eintrag „Objekt bearbeiten" wählen</td><td>Öffnet den Drawer</td><td>✅</td></tr>
 </tbody>
 </table>
 
 ## H · Dual-Pane
 
+Zwei Listen plus Drawer passen nicht nebeneinander, deshalb erzwingt der zweite Pane den Dialog. Prüft, dass die Oberfläche für die Dauer einer offenen Editor-Sitzung eingefroren bleibt und erst beim Neuöffnen umschaltet.
+
+`editorSurface` löst sich aus `panel2Open || editorAsModal` auf, aber nur solange `editorOpen` false ist (`SelectionContext.tsx`, `if (editorOpen) return;`). Ein Wechsel des Rahmens bei offenem Editor würde `useEditorSelection` samt Dirty-Gate und Entwurf aushängen — ein ungespeicherter JSON-Text wäre kommentarlos weg. Deshalb friert die Oberfläche ein, statt live umzuschalten. H2 ist damit der einzige Zustand, in dem Drawer und zwei Panes gleichzeitig auf dem Schirm sind.
+
 <table width="100%">
 <colgroup>
 <col style="width: 4.5rem">
-<col style="width: 26rem">
+<col style="width: 16rem">
+<col>
 <col>
 <col>
 </colgroup>
-<thead><tr><th align="left">#</th><th align="left">Test</th><th align="left">Erwartet</th><th align="left">2026-08-04</th></tr></thead>
+<thead><tr><th align="left">#</th><th align="left">Test</th><th align="left">Schritte</th><th align="left">Erwartet</th><th align="left">2026-08-04</th></tr></thead>
 <tbody>
-<tr><td>H1</td><td>Zweiten Pane öffnen, Zeile anklicken</td><td>Dialog, kein Drawer</td><td>⬜</td></tr>
-<tr><td>H2</td><td>Einzel-Pane, Drawer öffnen, <strong>dann</strong> zweiten Pane dazuschalten</td><td>Bleibt Drawer bis zum Schließen, Entwurf überlebt</td><td>⬜</td></tr>
-<tr><td>H3</td><td>Danach schließen und neu öffnen</td><td>Jetzt Dialog</td><td>⬜</td></tr>
+<tr><td>H1</td><td>Zweiten Pane öffnen, Zeile anklicken</td><td>Zweiten Pane einschalten, danach eine Zeile anklicken</td><td>Dialog, kein Drawer</td><td>✅</td></tr>
+<tr><td>H2</td><td>Einzel-Pane, Drawer öffnen, <strong>dann</strong> zweiten Pane dazuschalten</td><td>(1) Zweiten Pane ausschalten, „Editor als Dialog" aus. (2) Zeile anklicken → Drawer. (3) JSON-Tab, Text ändern, <strong>nicht</strong> speichern. (4) Jetzt den zweiten Pane über das Split-Symbol im Header einschalten</td><td>Kein Dialog springt auf, der Drawer bleibt stehen, der geänderte JSON-Text ist unverändert da. Auf dem Schirm: aktive Liste plus Drawer — der inaktive Pane ist per <code>hidden</code> ausgeblendet und belegt keinen Platz, bleibt aber montiert, sodass Spaltenbreiten und Scrollposition überleben. Dass die Liste dabei sichtbar umspringt, ist Absicht: Pane 1 wechselt im Dual-Modus auf einen eigenen, reduzierten Spaltensatz (<code>visibleColsOverride</code>), der Tabellenkopf ändert sich also mit jedem Umschalten</td><td>✅</td></tr>
+<tr><td>H3</td><td>Danach schließen und neu öffnen</td><td>Drawer schließen, erneut eine Zeile anklicken</td><td>Jetzt Dialog</td><td>✅</td></tr>
 </tbody>
 </table>
 
 ## I · Umschalter und Freeze
 
+Dasselbe Einfrieren wie in H, hier über die Einstellung „Objekt-Editor als Dialog" statt über den zweiten Pane. Prüft nebenbei die Dialog-Oberfläche selbst (Escape, Hintergrundklick).
+
 <table width="100%">
 <colgroup>
 <col style="width: 4.5rem">
-<col style="width: 26rem">
+<col style="width: 16rem">
+<col>
 <col>
 <col>
 </colgroup>
-<thead><tr><th align="left">#</th><th align="left">Test</th><th align="left">Erwartet</th><th align="left">2026-08-04</th></tr></thead>
+<thead><tr><th align="left">#</th><th align="left">Test</th><th align="left">Schritte</th><th align="left">Erwartet</th><th align="left">2026-08-04</th></tr></thead>
 <tbody>
-<tr><td>I1</td><td>„Objekt-Editor als Dialog" ein, Zeile anklicken</td><td>Vollbild-Dialog</td><td>⬜</td></tr>
-<tr><td>I2</td><td>Escape und Klick auf den Hintergrund</td><td>Schließen; mit ungespeichertem Entwurf erst nach Rückfrage</td><td>⬜</td></tr>
-<tr><td>I3</td><td>Dialog offen, <code>Ctrl+.</code>, Umschalter kippen, speichern</td><td>Editor bleibt unverändert, Entwurf überlebt. Erst Schließen und Neuöffnen wechselt die Oberfläche — Absicht, kein Defekt</td><td>⬜</td></tr>
+<tr><td>I1</td><td>„Objekt-Editor als Dialog" ein, Zeile anklicken</td><td>Einstellungen öffnen, Umschalter „Objekt-Editor als Dialog" einschalten, speichern, Zeile anklicken</td><td>Vollbild-Dialog</td><td>✅</td></tr>
+<tr><td>I2</td><td>Escape und Klick auf den Hintergrund</td><td>Dialog öffnen, Escape drücken; erneut öffnen, auf den abgedunkelten Hintergrund klicken; beides mit ungespeichertem JSON wiederholen</td><td>Schließen; mit ungespeichertem Entwurf erst nach Rückfrage</td><td>✅</td></tr>
+<tr><td>I3</td><td>Dialog offen, <code>Ctrl+.</code>, Umschalter kippen, speichern</td><td>Dialog offen lassen, <code>Ctrl+.</code> drücken, Umschalter kippen, Speichern klicken</td><td>Editor bleibt unverändert, Entwurf überlebt. Erst Schließen und Neuöffnen wechselt die Oberfläche — Absicht, kein Defekt</td><td>✅</td></tr>
 </tbody>
 </table>
 
 ## J · Inline-Sperre
 
+Bei offenem Drawer ist er die Editieroberfläche, also sperren die sieben Inline-Zellen der Tabelle. Prüft Sperre, Wiederfreigabe und die zwei bewussten Ausnahmen (Wert-Aktoren, Batch-Leiste).
+
 <table width="100%">
 <colgroup>
 <col style="width: 4.5rem">
-<col style="width: 26rem">
+<col style="width: 16rem">
+<col>
 <col>
 <col>
 </colgroup>
-<thead><tr><th align="left">#</th><th align="left">Test</th><th align="left">Erwartet</th><th align="left">2026-08-04</th></tr></thead>
+<thead><tr><th align="left">#</th><th align="left">Test</th><th align="left">Schritte</th><th align="left">Erwartet</th><th align="left">2026-08-04</th></tr></thead>
 <tbody>
-<tr><td>J1</td><td>Drawer offen, Klick auf Rolle, Unit, Typ, Raum, Funktion, Name</td><td>Kein Dropdown, keine Stift-Symbole</td><td>⬜</td></tr>
-<tr><td>J2</td><td>Drawer zu, dieselben Zellen</td><td>Öffnen wieder normal</td><td>⬜</td></tr>
-<tr><td>J3</td><td>Drawer offen, Kontextmenü „Raum bearbeiten", danach Drawer schließen</td><td>Passiert nichts; Zelle klappt danach <strong>nicht</strong> von selbst auf</td><td>⬜</td></tr>
-<tr><td>J4</td><td>Drawer offen, Boolean-Schalter und Blitz-Knopf in der Wert-Spalte</td><td>Funktionieren weiter (Absicht)</td><td>⬜</td></tr>
-<tr><td>J5</td><td>Drawer offen, Zeilen anhaken</td><td>Batch-Leiste arbeitet normal (Absicht)</td><td>⬜</td></tr>
+<tr><td>J1</td><td>Drawer offen, Klick auf Rolle, Unit, Typ, Raum, Funktion, Name</td><td>Drawer offen lassen, in der Tabelle nacheinander auf die sechs Zellen klicken</td><td>Kein Dropdown, keine Stift-Symbole</td><td>✅</td></tr>
+<tr><td>J2</td><td>Drawer zu, dieselben Zellen</td><td>Drawer schließen, dieselben Zellen erneut anklicken</td><td>Öffnen wieder normal</td><td>✅</td></tr>
+<tr><td>J3</td><td>Drawer offen, Kontextmenü „Raum bearbeiten", danach Drawer schließen</td><td>Bei offenem Drawer Rechtsklick auf eine Zeile → „Raum bearbeiten"; danach den Drawer schließen und die Zelle beobachten</td><td>Passiert nichts; Zelle klappt danach <strong>nicht</strong> von selbst auf</td><td>❌ B-30</td></tr>
+<tr><td>J4</td><td>Drawer offen, Boolean-Schalter und Blitz-Knopf in der Wert-Spalte</td><td>Bei offenem Drawer einen Boolean-Schalter umlegen und den Blitz-Knopf einer Button-Zeile klicken</td><td>Funktionieren weiter (Absicht)</td><td>✅</td></tr>
+<tr><td>J5</td><td>Drawer offen, Zeilen anhaken</td><td>Bei offenem Drawer mehrere Zeilen anhaken, in der Batch-Leiste z. B. die Rolle setzen</td><td>Batch-Leiste arbeitet normal (Absicht)</td><td>✅</td></tr>
 </tbody>
 </table>
 
 ## K · Sidebar
 
+Der Drawer klappt die Sidebar automatisch ein, um Platz zu schaffen. Prüft, dass er nur seine eigene Automatik zurücknimmt und eine manuelle Entscheidung des Nutzers immer gewinnt — auch über einen Reload hinweg.
+
 <table width="100%">
 <colgroup>
 <col style="width: 4.5rem">
-<col style="width: 26rem">
+<col style="width: 16rem">
+<col>
 <col>
 <col>
 </colgroup>
-<thead><tr><th align="left">#</th><th align="left">Test</th><th align="left">Erwartet</th><th align="left">2026-08-04</th></tr></thead>
+<thead><tr><th align="left">#</th><th align="left">Test</th><th align="left">Schritte</th><th align="left">Erwartet</th><th align="left">2026-08-04</th></tr></thead>
 <tbody>
-<tr><td>K1</td><td>Sidebar offen, Drawer öffnen</td><td>Sidebar klappt ein</td><td>⬜</td></tr>
-<tr><td>K2</td><td>Drawer schließen</td><td>Sidebar kommt zurück</td><td>⬜</td></tr>
-<tr><td>K3</td><td>Sidebar war schon eingeklappt, Drawer öffnen und schließen</td><td>Bleibt eingeklappt</td><td>⬜</td></tr>
-<tr><td>K4</td><td>Drawer offen, Sidebar per <code>Ctrl+B</code> selbst aufklappen, Drawer schließen</td><td>Bleibt offen — manuelle Entscheidung gewinnt</td><td>⬜</td></tr>
-<tr><td>K5</td><td>App neu laden</td><td>Sidebar startet nach der zuletzt <strong>manuell</strong> gesetzten Vorliebe, nicht nach dem Auto-Einklappen</td><td>⬜</td></tr>
+<tr><td>K1</td><td>Sidebar offen, Drawer öffnen</td><td>Sidebar aufgeklappt lassen, Zeile anklicken</td><td>Sidebar klappt ein</td><td>✅</td></tr>
+<tr><td>K2</td><td>Drawer schließen</td><td>Drawer per X schließen</td><td>Sidebar kommt zurück</td><td>✅</td></tr>
+<tr><td>K3</td><td>Sidebar war schon eingeklappt, Drawer öffnen und schließen</td><td>Sidebar per <code>Ctrl+B</code> einklappen, dann Drawer öffnen und wieder schließen</td><td>Bleibt eingeklappt</td><td>✅ (Spaltenbreite: B-21 — genau der dort beschriebene Fall)</td></tr>
+<tr><td>K4</td><td>Drawer offen, Sidebar per <code>Ctrl+B</code> selbst aufklappen, Drawer schließen</td><td>Drawer öffnen (Sidebar klappt ein), <code>Ctrl+B</code> drücken, danach Drawer schließen</td><td>Bleibt offen — manuelle Entscheidung gewinnt</td><td>✅</td></tr>
+<tr><td>K5</td><td>App neu laden</td><td>Sidebar manuell auf einen Zustand setzen, Drawer öffnen und schließen, dann F5</td><td>Sidebar startet nach der zuletzt <strong>manuell</strong> gesetzten Vorliebe, nicht nach dem Auto-Einklappen</td><td>✅</td></tr>
 </tbody>
 </table>
 
 ## L · Schmales Fenster
 
+Unter 768 px ist für Tabelle und Drawer nebeneinander kein Platz. Prüft, dass der Drawer dort die volle Breite nimmt statt beides unbrauchbar schmal zu quetschen.
+
 <table width="100%">
 <colgroup>
 <col style="width: 4.5rem">
-<col style="width: 26rem">
+<col style="width: 16rem">
+<col>
 <col>
 <col>
 </colgroup>
-<thead><tr><th align="left">#</th><th align="left">Test</th><th align="left">Erwartet</th><th align="left">2026-08-04</th></tr></thead>
+<thead><tr><th align="left">#</th><th align="left">Test</th><th align="left">Schritte</th><th align="left">Erwartet</th><th align="left">2026-08-04</th></tr></thead>
 <tbody>
-<tr><td>L1</td><td>Fenster unter 768 px, Drawer öffnen</td><td>Drawer nimmt die volle Breite, Tabelle ausgeblendet</td><td>⬜</td></tr>
+<tr><td>L1</td><td>Fenster unter 768 px, Drawer öffnen</td><td>Fenster unter 768 px verschmälern (oder DevTools-Geräteansicht), Zeile anklicken</td><td>Drawer nimmt die volle Breite, Tabelle ausgeblendet</td><td>✅</td></tr>
 </tbody>
 </table>
 
 ## M · Kommandopalette
 
+Der dritte Einstieg: `Ctrl+K` → „Objekt-Editor ein/aus". Prüft besonders den Fall ohne Auswahl, aber mit Fokusrahmen — für diese Registry gibt es kein Test-Harness.
+
 <table width="100%">
 <colgroup>
 <col style="width: 4.5rem">
-<col style="width: 26rem">
+<col style="width: 16rem">
+<col>
 <col>
 <col>
 </colgroup>
-<thead><tr><th align="left">#</th><th align="left">Test</th><th align="left">Erwartet</th><th align="left">2026-08-04</th></tr></thead>
+<thead><tr><th align="left">#</th><th align="left">Test</th><th align="left">Schritte</th><th align="left">Erwartet</th><th align="left">2026-08-04</th></tr></thead>
 <tbody>
-<tr><td>M1</td><td><code>Ctrl+K</code>, „Objekt-Editor ein/aus"</td><td>Schaltet um</td><td>⬜</td></tr>
-<tr><td>M2</td><td>Ohne Markierung, aber mit Fokusrahmen auf einer Zeile</td><td>Öffnet diese Zeile. Ohne beides passiert nichts</td><td>⬜</td></tr>
+<tr><td>M1</td><td><code>Ctrl+K</code>, „Objekt-Editor ein/aus"</td><td>Zeile auswählen, <code>Ctrl+K</code>, „Objekt-Editor" tippen, Treffer mit Enter auslösen — zweimal</td><td>Schaltet um</td><td>✅</td></tr>
+<tr><td>M2</td><td>Ohne Markierung, aber mit Fokusrahmen auf einer Zeile</td><td>Auswahl per Escape aufheben, mit ↑/↓ nur den Fokusrahmen setzen, Befehl über <code>Ctrl+K</code> auslösen; danach ohne Fokusrahmen wiederholen</td><td>Öffnet diese Zeile. Ohne beides passiert nichts</td><td>✅</td></tr>
 </tbody>
 </table>
 
 ## N · Drag & Drop
 
-Nur relevant, wenn `dragDropEnabled` genutzt wird.
+Drag & Drop und die Drawer-Markierung malen beide auf dieselbe Zeile, seit `ee0b022` über getrennte CSS-Kanäle. Prüft, dass sich Auswahl-Fläche und Drop-Rahmen nicht gegenseitig auslöschen. Nur relevant, wenn `dragDropEnabled` genutzt wird.
 
 <table width="100%">
 <colgroup>
 <col style="width: 4.5rem">
-<col style="width: 26rem">
+<col style="width: 16rem">
+<col>
 <col>
 <col>
 </colgroup>
-<thead><tr><th align="left">#</th><th align="left">Test</th><th align="left">Erwartet</th><th align="left">2026-08-04</th></tr></thead>
+<thead><tr><th align="left">#</th><th align="left">Test</th><th align="left">Schritte</th><th align="left">Erwartet</th><th align="left">2026-08-04</th></tr></thead>
 <tbody>
-<tr><td>N1</td><td>Dual-Pane, Zeile auf ein <code>alias.0.*</code>-Ziel ziehen</td><td>Grüner Rahmen am Ziel, Alias-Dialog vorbefüllt</td><td>⬜</td></tr>
-<tr><td>N2</td><td>Dasselbe Ziel gleichzeitig ausgewählt</td><td>Blaue Fläche <strong>und</strong> grüner Rahmen. Seit <code>ee0b022</code> sind das zwei getrennte CSS-Kanäle; falls zu unruhig, umgestalten</td><td>⬜</td></tr>
+<tr><td>N1</td><td>Dual-Pane, Zeile auf ein <code>alias.0.*</code>-Ziel ziehen</td><td><code>dragDropEnabled</code> und zweiten Pane einschalten, Pane 2 auf <code>alias.0</code> filtern, Zeile aus Pane 1 auf eine Zielzeile ziehen</td><td>Grüner Rahmen am Ziel, Alias-Dialog vorbefüllt</td><td>✅</td></tr>
+<tr><td>N2</td><td>Dasselbe Ziel gleichzeitig ausgewählt</td><td>Die Zielzeile vorher anklicken (Auswahl bleibt), dann erneut eine Zeile darauf ziehen</td><td>Blaue Fläche <strong>und</strong> grüner Rahmen. Seit <code>ee0b022</code> sind das zwei getrennte CSS-Kanäle; falls zu unruhig, umgestalten</td><td>✅</td></tr>
 </tbody>
 </table>
 
