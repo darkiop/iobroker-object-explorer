@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef, useEffect, useImperativeHandle } from 'react';
+import React, { useState, useMemo, useRef, useCallback, useEffect, useImperativeHandle } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { X, History, Mic2, Trash2, Plus, Minus, Lock, Link2, ChevronDown, ChevronRight, Wrench, FolderOpen, Folder, Cpu, Layers, FileCode2, Copy, Pencil, Download, Upload, Tag, BarChart2, Wand2, FolderX, Database, ArchiveRestore, RotateCcw, AlignLeft, EyeOff, Maximize2, PanelRight } from 'lucide-react';
 import { useExtendObject, useAllRoles, useAllUnits, useDeleteObject, useDeleteObjectsMany, useRoomEnums, useDirectRoomMembers, useDirectFunctionMembers, useUpdateRoomMembership, useUpdateRoomMembershipBatch, useFunctionEnums, useUpdateFunctionMembership, useUpdateFunctionMembershipBatch, useAllScriptSources } from '../../hooks/useStates';
@@ -35,7 +35,7 @@ import EditableRoleCell from '../cells/EditableRoleCell';
 import EditableRoomCell from '../cells/EditableRoomCell';
 import EditableFunctionCell from '../cells/EditableFunctionCell';
 import EditableNameCell from '../cells/EditableNameCell';
-import { getObjectName, nextArrowSelection, ancestorPrefixesToExpand, getSepRowHighlight, buildDisplayItems, navigationOrder, type DisplayItem } from './StateListUtils';
+import { getObjectName, nextArrowSelection, ancestorPrefixesToExpand, getSepRowHighlight, buildDisplayItems, navigationOrder, virtualSpacers, type DisplayItem } from './StateListUtils';
 import { DEL_COL_WIDTH, VIRTUAL_OVERSCAN } from './StateListConstants';
 import { ROW_HEIGHT_PX } from '../../context/UIContext';
 import { useColumnResize, LS_WIDTHS_KEY } from '../../hooks/useColumnResize';
@@ -655,20 +655,61 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
     [objects]
   );
 
+  // Rows are not all ROW_HEIGHT_PX tall: a sep row uses tighter padding, a row with
+  // common.desc grows a second line of text. Feeding the virtualizer the estimate
+  // alone made virtualItem.start drift from the real DOM position by a few px per
+  // row, so scrollToIndex missed its target the further it had to travel (B-19).
+  // estimateSize stays as the starting guess, measureElement (wired on every <tr>
+  // below via data-index) corrects it once the row is on screen.
+  // Measured sizes are cached under this key, not under the index — without it a
+  // filter or collapse change would hand a row the height of whatever previously
+  // occupied its slot. Mirrors the React keys used in the render below. Memoised
+  // because the virtualizer treats a new getItemKey identity as "everything moved"
+  // and rebuilds the measurements for the whole list, which on a large install is
+  // tens of thousands of entries per render.
+  const getItemKey = useCallback((index: number) => {
+    const item = activeDisplayItems[index];
+    if (!item) return index;
+    return item.kind === 'sep' ? `sep_${item.prefix}` : item.id;
+  }, [activeDisplayItems]);
+
   const rowVirtualizer = useVirtualizer({
     count: activeDisplayItems.length,
     getScrollElement: () => containerRef.current,
     estimateSize: () => ROW_HEIGHT_PX[appSettings.rowHeight],
     overscan: VIRTUAL_OVERSCAN,
+    // The <thead> is sticky but still takes its space at the top of the scroll
+    // container, so row 0 does not start at scroll offset 0. Without scrollMargin
+    // every start/end is one header height short of the real position: `align:
+    // 'auto'` then compares a relative end against an absolute scrollOffset and
+    // flips to 'end' too late, and the 'end' branch aims one header height too
+    // high — the row ends up just below the bottom edge. scrollPaddingStart only
+    // ever fixed the 'start' branch, which is why scrolling up looked better than
+    // scrolling down.
+    scrollMargin: headerHeight,
     scrollPaddingStart: headerHeight,
+    getItemKey,
   });
+
+  // Row-height setting changed: every cached measurement describes the old padding,
+  // so drop them all and let the rows re-measure. Skipped on the first pass, where
+  // there is nothing cached yet.
+  const lastRowHeightRef = useRef(appSettings.rowHeight);
+  useEffect(() => {
+    if (lastRowHeightRef.current === appSettings.rowHeight) return;
+    lastRowHeightRef.current = appSettings.rowHeight;
+    rowVirtualizer.measure();
+  }, [appSettings.rowHeight, rowVirtualizer]);
 
   const virtualItems = rowVirtualizer.getVirtualItems();
   const totalVirtualSize = rowVirtualizer.getTotalSize();
-  const topSpacer = virtualItems.length > 0 ? virtualItems[0].start : 0;
-  const bottomSpacer = virtualItems.length > 0
-    ? totalVirtualSize - virtualItems[virtualItems.length - 1].end
-    : totalVirtualSize;
+  const { top: topSpacer, bottom: bottomSpacer } = virtualSpacers({
+    firstStart: virtualItems.length > 0 ? virtualItems[0].start : 0,
+    lastEnd: virtualItems.length > 0 ? virtualItems[virtualItems.length - 1].end : 0,
+    totalSize: totalVirtualSize,
+    scrollMargin: headerHeight,
+    empty: virtualItems.length === 0,
+  });
   const visibleItems = virtualItems.map((v) => activeDisplayItems[v.index]);
   const rowColSpan = visibleCols.length + 1;
 
@@ -1145,7 +1186,10 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
                 <td colSpan={rowColSpan} style={{ height: topSpacer, padding: 0, border: 0 }} />
               </tr>
             )}
-            {visibleItems.map((item) => {
+            {visibleItems.map((item, i) => {
+              // visibleItems is virtualItems mapped 1:1, so the positions line up.
+              // The virtualizer's own index (not `i`) is what data-index must carry.
+              const rowIndex = virtualItems[i].index;
               if (item.kind === 'sep') {
                 const isCollapsed = collapsedPrefixes !== null && collapsedPrefixes.has(item.prefix);
                 const hasCheckedInside = isCollapsed && [...checkedIds].some((id) => id.startsWith(item.prefix + '.') || id === item.prefix);
@@ -1169,6 +1213,7 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
                 const isSepDropTarget = dragEnabled && !!onDropAlias && !!item.prefix && item.prefix.startsWith('alias.');
                 return (
                   <tr key={`sep_${item.prefix}`}
+                    data-index={rowIndex}
                     onDragOver={isSepDropTarget ? (e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; if (dropHoverPrefix !== item.prefix) setDropHoverPrefix(item.prefix); } : undefined}
                     onDragEnter={isSepDropTarget ? (e) => { e.preventDefault(); setDropHoverPrefix(item.prefix); } : undefined}
                     onDragLeave={isSepDropTarget ? (e) => { if (!(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node)) setDropHoverPrefix((p) => p === item.prefix ? null : p); } : undefined}
@@ -1181,6 +1226,10 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
                       }
                     } : undefined}
                     ref={(el) => {
+                      // Sep rows are the ones furthest off the estimate (tighter
+                      // padding), so they matter most for B-19 — measure them first,
+                      // before the early return the animation code relies on.
+                      rowVirtualizer.measureElement(el);
                       if (!el) return;
                       if (animateGroupExpand && item.parentPrefix) {
                         if (animatingPrefixes.has(item.parentPrefix) && !animatedSepEls.current.has(el)) {
@@ -1479,6 +1528,8 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
                 <StateRow
                   key={id}
                   id={id}
+                  rowIndex={rowIndex}
+                  measureRef={rowVirtualizer.measureElement}
                   rowHeight={appSettings.rowHeight}
                   displayId={displayId}
                   state={states[id]}

@@ -6,6 +6,7 @@ import StateRow from './StateRow';
 import { TooltipProvider } from '../ui/Tooltip';
 import { ToastProvider } from '../../context/ToastContext';
 import type { SortKey } from './StateListColumns';
+import { ROW_PADDING_Y, type UiRowHeight } from '../../context/UIContext';
 
 class ResizeObserverStub {
   observe() {}
@@ -27,9 +28,26 @@ const colWidths: Record<SortKey, number> = {
   unit: 60, ack: 40, ts: 120,
 } as Record<SortKey, number>;
 
-function renderRow(overrides: { onSelect?: (id: string) => void; onDeleteClick?: (id: string) => void; editLocked?: boolean } = {}) {
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
+// Every prop the memo comparator inspects has to keep its identity across a
+// re-render, or the comparator bails on that alone and the props under test are
+// never the reason the row updates.
+const noop = () => {};
+const roles = ['value', 'switch'];
+const emptyStrings: string[] = [];
+const emptyEnums: { id: string; name: string }[] = [];
+const rowState = { val: 1, ack: true, ts: 1000, lc: 1000, q: 0, from: 'system', user: 'system', id: 'test.0.foo' };
+
+interface RowOverrides {
+  onSelect?: (id: string) => void;
+  onDeleteClick?: (id: string) => void;
+  editLocked?: boolean;
+  rowIndex?: number;
+  measureRef?: (el: HTMLTableRowElement | null) => void;
+  rowHeight?: UiRowHeight;
+}
+
+function rowTree(qc: QueryClient, overrides: RowOverrides = {}) {
+  return (
     <QueryClientProvider client={qc}>
     <ToastProvider>
     <TooltipProvider delayDuration={0}>
@@ -37,7 +55,7 @@ function renderRow(overrides: { onSelect?: (id: string) => void; onDeleteClick?:
         <tbody>
           <StateRow
             id="test.0.foo"
-            state={{ val: 1, ack: true, ts: 1000, lc: 1000, q: 0, from: 'system', user: 'system', id: 'test.0.foo' }}
+            state={rowState}
             obj={baseObj}
             roomName=""
             fnName=""
@@ -48,27 +66,30 @@ function renderRow(overrides: { onSelect?: (id: string) => void; onDeleteClick?:
             ownTargetExists={false}
             visibleCols={visibleCols}
             colWidths={colWidths}
-            roles={['value', 'switch']}
-            units={[]}
-            roomEnums={[]}
-            fnEnums={[]}
-            onSelect={overrides.onSelect ?? (() => {})}
-            onCheck={() => {}}
-            onContextMenu={() => {}}
-            onHistoryClick={() => {}}
-            onDeleteClick={overrides.onDeleteClick ?? (() => {})}
-            onEditJson={() => {}}
-            onSelectRoom={() => {}}
-            onSelectFunction={() => {}}
-            onOpenValueModal={() => {}}
+            roles={roles}
+            units={emptyStrings}
+            roomEnums={emptyEnums}
+            fnEnums={emptyEnums}
+            onSelect={overrides.onSelect ?? noop}
+            onCheck={noop}
+            onContextMenu={noop}
+            onHistoryClick={noop}
+            onDeleteClick={overrides.onDeleteClick ?? noop}
+            onEditJson={noop}
+            onSelectRoom={noop}
+            onSelectFunction={noop}
+            onOpenValueModal={noop}
             roomEditForced={false}
             fnEditForced={false}
-            onRoomEditEnd={() => {}}
-            onFnEditEnd={() => {}}
+            onRoomEditEnd={noop}
+            onFnEditEnd={noop}
             dateFormat="iso"
             language="en"
             expertMode={false}
             isFocused={false}
+            rowIndex={overrides.rowIndex}
+            measureRef={overrides.measureRef}
+            rowHeight={overrides.rowHeight}
           />
         </tbody>
       </table>
@@ -76,6 +97,17 @@ function renderRow(overrides: { onSelect?: (id: string) => void; onDeleteClick?:
     </ToastProvider>
     </QueryClientProvider>
   );
+}
+
+function renderRow(overrides: RowOverrides = {}) {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const result = render(rowTree(qc, overrides));
+  return {
+    ...result,
+    // Re-renders the same tree with new props, so the memo comparator is what
+    // decides whether the change reaches the DOM.
+    rerenderRow: (next: RowOverrides) => result.rerender(rowTree(qc, next)),
+  };
 }
 
 describe('StateRow', () => {
@@ -123,5 +155,43 @@ describe('StateRow', () => {
     await user.click(screen.getByText('value'));
 
     expect(screen.queryByPlaceholderText('Filter…')).toBeNull();
+  });
+
+  // B-19: the virtualizer ran on estimateSize alone and never learned a row's real
+  // height, so scrollToIndex drifted further off the more rows it had to skip. These
+  // three cover the wiring it needs — jsdom measures every element as 0×0, so the
+  // scroll arithmetic itself is out of reach here and stays a manual test (B3/C2).
+  describe('virtualizer measurement', () => {
+    it('hands its own <tr> to the measurer and tags it with its index', () => {
+      const measureRef = vi.fn();
+      const { container } = renderRow({ rowIndex: 7, measureRef });
+
+      const tr = container.querySelector('tr');
+      expect(tr?.getAttribute('data-index')).toBe('7');
+      expect(measureRef).toHaveBeenCalledWith(tr);
+    });
+
+    it('updates data-index when the row shifts position and nothing else changes', () => {
+      // The measurer maps a node back to an index through this attribute, so a memo
+      // comparator that skipped rowIndex would report this row's height for whatever
+      // row moved into the old slot — e.g. after a group above it collapsed.
+      const measureRef = vi.fn();
+      const { container, rerenderRow } = renderRow({ rowIndex: 7, measureRef });
+
+      rerenderRow({ rowIndex: 3, measureRef });
+
+      expect(container.querySelector('tr')?.getAttribute('data-index')).toBe('3');
+    });
+
+    it('applies a changed row height instead of keeping the mounted padding', () => {
+      // Same comparator gap, other direction: rowHeight drives --row-py, which is
+      // what the measurer then reads back off the DOM.
+      const { container, rerenderRow } = renderRow({ rowHeight: 'comfortable' });
+
+      rerenderRow({ rowHeight: 'compact' });
+
+      const tr = container.querySelector('tr') as HTMLTableRowElement;
+      expect(tr.style.getPropertyValue('--row-py')).toBe(ROW_PADDING_Y.compact);
+    });
   });
 });

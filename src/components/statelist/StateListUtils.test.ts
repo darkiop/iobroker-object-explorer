@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { getThresholdStatus, getObjectName, resolveI18n, collectGroupDeleteIds, nextArrowSelection, ancestorPrefixesToExpand, getSepRowHighlight, navigationOrder } from './StateListUtils'
+import { getThresholdStatus, getObjectName, resolveI18n, collectGroupDeleteIds, nextArrowSelection, ancestorPrefixesToExpand, getSepRowHighlight, navigationOrder, virtualSpacers } from './StateListUtils'
 import type { IoBrokerObject } from '../../types/iobroker'
 
 function obj(name: IoBrokerObject['common']['name']): IoBrokerObject {
@@ -305,3 +305,48 @@ describe('navigationOrder', () => {
     expect(navigationOrder(ids, true, allSepPrefixes)).toContain('test.0.beta.x');
   });
 });
+
+// B-19, second half: the fix that made the virtualizer measure real row heights
+// still scrolled short, because the <thead> sits in the scroll flow and every
+// start/end was one header height below the real position. scrollMargin moves the
+// coordinates into the container's space; these spacers have to move them back,
+// since they live inside the <tbody> where the header is already accounted for.
+describe('virtualSpacers', () => {
+  it('subtracts the header from the top spacer and gives it back at the bottom', () => {
+    // Header 40, rows 44 each, 100 rows -> list height 4400. Rendering rows 10..14
+    // means starts 40+440=480 and ends 40+660=700 in container coordinates.
+    expect(virtualSpacers({ firstStart: 480, lastEnd: 700, totalSize: 4400, scrollMargin: 40 }))
+      .toEqual({ top: 440, bottom: 3740 })
+  })
+
+  it('adds up to the total size, so the tbody is exactly as tall as the list', () => {
+    const firstStart = 480
+    const lastEnd = 700
+    const totalSize = 4400
+    const { top, bottom } = virtualSpacers({ firstStart, lastEnd, totalSize, scrollMargin: 40 })
+    // rendered rows + both spacers must fill the list exactly, or the scrollbar lies
+    expect(top + (lastEnd - firstStart) + bottom).toBe(totalSize)
+  })
+
+  it('collapses to a bare top spacer at the very first row', () => {
+    expect(virtualSpacers({ firstStart: 40, lastEnd: 260, totalSize: 4400, scrollMargin: 40 }))
+      .toEqual({ top: 0, bottom: 4180 })
+  })
+
+  it('behaves like the pre-scrollMargin version when there is no header', () => {
+    expect(virtualSpacers({ firstStart: 440, lastEnd: 660, totalSize: 4400, scrollMargin: 0 }))
+      .toEqual({ top: 440, bottom: 3740 })
+  })
+
+  it('puts the whole list below the rows when nothing is rendered', () => {
+    expect(virtualSpacers({ firstStart: 0, lastEnd: 0, totalSize: 4400, scrollMargin: 40, empty: true }))
+      .toEqual({ top: 0, bottom: 4400 })
+  })
+
+  it('never returns a negative height while the header height is still being measured', () => {
+    // headerHeight arrives one frame late (rAF in the ResizeObserver), so for one
+    // render the coordinates and the margin disagree.
+    expect(virtualSpacers({ firstStart: 0, lastEnd: 100, totalSize: 100, scrollMargin: 40 }))
+      .toEqual({ top: 0, bottom: 40 })
+  })
+})

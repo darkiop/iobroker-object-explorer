@@ -273,3 +273,34 @@ export function getSepRowHighlight(
   if (focusedId === prefix) return 'focused';
   return null;
 }
+
+/**
+ * Heights of the two filler rows that stand in for the rows the virtualizer did
+ * not render, above and below the visible window.
+ *
+ * `scrollMargin` is the height of everything that sits between the top of the
+ * scroll container and the first row — here the `<thead>`, which is sticky but
+ * still occupies its space in the flow. Telling the virtualizer about it makes
+ * every `start`/`end` a real scroll-container coordinate, which is what
+ * `scrollToIndex` needs (without it, scrolling to a row landed one header height
+ * short and the row stayed under the bottom edge — B-19).
+ *
+ * The spacers then have to convert back: they live *inside* the `<tbody>`, below
+ * the header, so the header's height must not be counted a second time.
+ * `getTotalSize()` already excludes it, hence the asymmetry between the two.
+ */
+export function virtualSpacers(input: {
+  firstStart: number;
+  lastEnd: number;
+  totalSize: number;
+  scrollMargin: number;
+  /** No rows rendered — the whole list collapses into the bottom spacer. */
+  empty?: boolean;
+}): { top: number; bottom: number } {
+  const { firstStart, lastEnd, totalSize, scrollMargin, empty } = input;
+  if (empty) return { top: 0, bottom: totalSize };
+  return {
+    top: Math.max(0, firstStart - scrollMargin),
+    bottom: Math.max(0, totalSize - lastEnd + scrollMargin),
+  };
+}

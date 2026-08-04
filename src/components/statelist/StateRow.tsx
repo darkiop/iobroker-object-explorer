@@ -1,4 +1,4 @@
-import React, { useState, useRef, useTransition, useLayoutEffect, useEffect } from 'react';
+import React, { useState, useRef, useCallback, useTransition, useLayoutEffect, useEffect } from 'react';
 import { Trash2, History, Mic2, Link2, Wrench, Lock, FileCode2, Cpu, Layers as LayersIcon, Folder, Pencil } from 'lucide-react';
 import { Tooltip } from '../ui/Tooltip';
 import type { IoBrokerState, IoBrokerObject } from '../../types/iobroker';
@@ -76,6 +76,15 @@ export interface StateRowProps {
   dragEnabled?: boolean;
   onDropAlias?: (sourceId: string, targetPath: string) => void;
   rowHeight?: UiRowHeight;
+  /**
+   * Position of this row in the virtualizer's item list, written to `data-index`.
+   * That attribute is how `measureRef` maps the measured DOM node back to an index,
+   * so it has to be part of the memo comparator below — a row can keep every other
+   * prop and still shift index when a group above it collapses.
+   */
+  rowIndex?: number;
+  /** `rowVirtualizer.measureElement` — reports the row's real height (see rowIndex). */
+  measureRef?: (el: HTMLTableRowElement | null) => void;
 }
 
 function aliasIdsEqual(a?: string[], b?: string[]): boolean {
@@ -94,11 +103,19 @@ const StateRow = React.memo(function StateRow({
   onSelect, onEditClick, onCheck, onContextMenu, onHistoryClick, onScriptsClick, onCustomClick, onAliasClick, onSmartNameClick, onNavigateTo, onDeleteClick, onEditJson,
   onSelectRoom, onSelectFunction, onOpenValueModal,
   roomEditForced, fnEditForced, onRoomEditEnd, onFnEditEnd,
-  dateFormat, language, expertMode, isFocused, showDesc = true, showObjectTypeIcons = true, hideAliasSubRows = false, showUnitInValue = false, scriptSources, depth = 0, displayId, animateEnter, animateExit, dragEnabled = false, onDropAlias, rowHeight = 'comfortable',
+  dateFormat, language, expertMode, isFocused, showDesc = true, showObjectTypeIcons = true, hideAliasSubRows = false, showUnitInValue = false, scriptSources, depth = 0, displayId, animateEnter, animateExit, dragEnabled = false, onDropAlias, rowHeight = 'comfortable', rowIndex, measureRef,
 }: StateRowProps) {
   const isEn = language === 'en';
-  const trRef = useRef<HTMLTableRowElement>(null);
+  const trRef = useRef<HTMLTableRowElement | null>(null);
   const [dropHover, setDropHover] = useState(false);
+
+  // One callback ref feeding two consumers: the local ref the animation effects poke
+  // at, and the virtualizer's measurer. Memoised on `measureRef` (a stable instance
+  // method) so a re-render doesn't detach and re-observe the node on every pass.
+  const setTrRef = useCallback((el: HTMLTableRowElement | null) => {
+    trRef.current = el;
+    measureRef?.(el);
+  }, [measureRef]);
 
   // A row under the alias.0.* namespace can receive a dragged source datapoint to
   // create a new alias at its parent path. Source must be a non-alias datapoint.
@@ -191,7 +208,8 @@ const StateRow = React.memo(function StateRow({
   return (
     <Tooltip content={rowTooltipContent} side="right" align="start">
     <tr
-      ref={trRef}
+      ref={setTrRef}
+      data-index={rowIndex}
       style={{ '--row-py': ROW_PADDING_Y[rowHeight] } as React.CSSProperties}
       draggable={dragEnabled || undefined}
       onDragStart={dragEnabled ? (e) => {
@@ -583,7 +601,15 @@ const StateRow = React.memo(function StateRow({
     prev.animateExit === next.animateExit &&
     prev.hideAliasSubRows === next.hideAliasSubRows &&
     prev.dragEnabled === next.dragEnabled &&
-    prev.onDropAlias === next.onDropAlias
+    prev.onDropAlias === next.onDropAlias &&
+    // Virtualizer plumbing: a stale data-index would make the measurer report this
+    // row's height for whatever row now sits at the old index.
+    prev.rowIndex === next.rowIndex &&
+    prev.measureRef === next.measureRef &&
+    // Drives --row-py, so skipping it left already-rendered rows at the old padding
+    // after a row-height change in the settings — and the virtualizer would then
+    // measure a height the user did not ask for.
+    prev.rowHeight === next.rowHeight
   );
 });
 

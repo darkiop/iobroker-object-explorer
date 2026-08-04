@@ -34,6 +34,9 @@ vi.mock('../../hooks/useStates', () => ({
 // an empty window and renders no rows at all. This stub windows nothing and
 // hands out every item — these tests are about what a row offers and how the
 // keyboard moves between them, not about virtualization.
+// Shared so a test can assert every rendered <tr> registers itself (B-19).
+const measureSpy = vi.hoisted(() => vi.fn());
+
 vi.mock('@tanstack/react-virtual', () => ({
   useVirtualizer: ({ count, estimateSize }: { count: number; estimateSize: () => number }) => ({
     getVirtualItems: () => Array.from({ length: count }, (_, index) => ({
@@ -46,6 +49,11 @@ vi.mock('@tanstack/react-virtual', () => ({
     })),
     getTotalSize: () => count * estimateSize(),
     scrollToIndex: () => {},
+    // Real rows report their height through this; jsdom measures every element as
+    // 0×0, so measuring for real here would collapse the whole list. The stub keeps
+    // the estimate-only geometry above and just records who called it.
+    measureElement: measureSpy,
+    measure: () => {},
   }),
 }));
 
@@ -89,6 +97,7 @@ beforeAll(() => {
 afterEach(() => {
   cleanup();
   localStorage.clear();
+  measureSpy.mockClear();
 });
 
 // ── Fixtures ───────────────────────────────────────────────────────────────
@@ -240,5 +249,35 @@ describe('StateList — group separator row', () => {
     const { container: root } = renderList();
     fireEvent.click(pencilButton(root)!);
     expect(probe()).toBe('test|open');
+  });
+});
+
+// B-19: the virtualizer ran on estimateSize alone, so its idea of where a row sits
+// drifted from the DOM — separator rows are shorter than the estimate, rows with a
+// description taller. Both branches of the render now report their real height, which
+// they can only do if they carry data-index and hand their node to measureElement.
+// The measuring itself is untestable here (jsdom sizes everything 0×0) and stays with
+// the manual tests B3 and C2.
+describe('StateList — virtualizer measurement', () => {
+  function indexedRows(root: HTMLElement): HTMLElement[] {
+    return [...root.querySelectorAll<HTMLElement>('tbody tr[data-index]')];
+  }
+
+  it('registers the separator row', () => {
+    // Groups start collapsed, so `test` is the only row drawn.
+    const { container: root } = renderList();
+    const rows = indexedRows(root);
+
+    expect(rows.map((r) => r.getAttribute('data-index'))).toEqual(['0']);
+    expect(rows[0].className).toContain('group/sep');
+    expect(measureSpy).toHaveBeenCalledWith(rows[0]);
+  });
+
+  it('registers every state row, each under its own index', () => {
+    const { container: root } = renderList({ groupByPathOverride: false });
+    const rows = indexedRows(root);
+
+    expect(rows.map((r) => r.getAttribute('data-index'))).toEqual(['0', '1', '2']);
+    for (const row of rows) expect(measureSpy).toHaveBeenCalledWith(row);
   });
 });
