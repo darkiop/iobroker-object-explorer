@@ -50,7 +50,7 @@ export default function ConfirmDialog({ title, message, description, confirmLabe
           </button>
         </div>
         <div className="px-5 py-4">
-          <p className="text-sm text-gray-500 dark:text-gray-400 mb-1">{effectiveDescription}</p>
+          {effectiveDescription && <p className="text-sm text-gray-500 dark:text-gray-400 mb-1">{effectiveDescription}</p>}
           <p className="text-sm font-mono text-gray-800 dark:text-gray-200 break-all whitespace-pre-line">{message}</p>
           {extra && <div className="mt-3">{extra}</div>}
         </div>

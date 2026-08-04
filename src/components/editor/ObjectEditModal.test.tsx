@@ -130,12 +130,11 @@ describe('ObjectEditModal', () => {
     await openAndMakeDirty(user);
     await user.keyboard('{Escape}');
     const discardTitle = await screen.findByText(/Discard changes\?/);
-    // ConfirmDialog's default confirm label ("Delete") is generic, not
-    // discard-specific — same as ObjectDrawer's identical usage. The editor's
-    // own footer also has a "Delete" button (for the datapoint itself), so
-    // this must be scoped to the confirm dialog.
+    // The prompt overrides ConfirmDialog's delete-flavoured default label with
+    // "Discard"; scoped to the confirm dialog anyway, since the editor's own
+    // footer sits behind it with buttons of its own.
     const confirmDialog = discardTitle.closest('[role="dialog"]') as HTMLElement;
-    await user.click(within(confirmDialog).getByRole('button', { name: 'Delete' }));
+    await user.click(within(confirmDialog).getByRole('button', { name: 'Discard' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 });

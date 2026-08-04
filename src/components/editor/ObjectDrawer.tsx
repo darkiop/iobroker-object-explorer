@@ -98,7 +98,11 @@ export default function ObjectDrawer({ objects, language, dateFormat, onOpenHist
       {pending !== null && (
         <ConfirmDialog
           title={isEn ? 'Discard changes?' : 'Änderungen verwerfen?'}
+          // This confirm is not a delete: both the label and the description
+          // default to delete wording, so both have to be overridden here.
+          description=""
           message={isEn ? 'Unsaved changes will be lost.' : 'Nicht gespeicherte Änderungen gehen verloren.'}
+          confirmLabel={isEn ? 'Discard' : 'Verwerfen'}
           onConfirm={confirmPending}
           onCancel={cancelPending}
           language={language}

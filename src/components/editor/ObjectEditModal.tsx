@@ -67,7 +67,10 @@ export default function ObjectEditModal({ objects, language, dateFormat, onOpenH
         // on DOM append order.
         <ConfirmDialog
           title={isEn ? 'Discard changes?' : 'Änderungen verwerfen?'}
+          // Not a delete — same label/description override as ObjectDrawer.
+          description=""
           message={isEn ? 'Unsaved changes will be lost.' : 'Nicht gespeicherte Änderungen gehen verloren.'}
+          confirmLabel={isEn ? 'Discard' : 'Verwerfen'}
           onConfirm={confirmPending}
           onCancel={cancelPending}
           language={language}
