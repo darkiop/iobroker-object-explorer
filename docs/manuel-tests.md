@@ -40,7 +40,9 @@ Der Drawer als Layout-Spalte: öffnen, schließen, Breite ziehen. Prüft, dass e
 
 ## B · Blättern mit ↑/↓
 
-Das Kernfeature des Umbaus: bei offenem Drawer wandert die Auswahl per Pfeiltaste durch die Liste und der Editor zieht mit. Deckt Markierung, Scrollen und das Aufklappen zugeklappter Gruppen ab — hier saßen B-14, B-15 und B-20.
+Das Kernfeature des Umbaus: bei offenem Drawer wandert die Auswahl per Pfeiltaste durch die Liste und der Editor zieht mit. Deckt Markierung, Scrollen und das Aufklappen zugeklappter Gruppen ab — hier saßen B-14, B-15, B-19 und B-20.
+
+B3 und B3b prüfen zusammen das Höhenmodell des Virtualizers. Seit dem Fix von B-19 misst er jede gezeichnete Zeile statt mit einer festen Schätzung zu rechnen; B3b hängt daran, weil derselbe Fix nebenbei dafür sorgt, dass eine geänderte Zeilenhöhe bereits gezeichnete Zeilen überhaupt erreicht.
 
 Bei gruppierter Ansicht ist die **gezeichnete** Reihenfolge nicht die Sortierreihenfolge: jede Untergruppe eines Präfixes wird vor dessen eigenen Blättern gezeichnet. ↑/↓ müssen der gezeichneten folgen — das war B-20, und B1b prüft genau diese Stelle.
 
@@ -57,7 +59,8 @@ Bei gruppierter Ansicht ist die **gezeichnete** Reihenfolge nicht die Sortierrei
 <tr><td>B1</td><td>Drawer offen, ↑/↓</td><td>Zeile in der Mitte der Liste anklicken, dann ohne weiteren Klick ↓ und ↑ drücken</td><td>Auswahl wandert <strong>ab der angeklickten Zeile</strong>, Editor zieht mit, Zeile ist sichtbar markiert</td><td>✅ (nachgeprüft nach dem Fix von B-20)</td></tr>
 <tr><td>B1b</td><td>↑/↓ über eine Ordnergrenze hinweg</td><td>Gruppe wählen, die sowohl Untergruppen als auch eigene Datenpunkte hat, und alles aufklappen — z. B. <code>proxmox.0.node_pve01.*</code> (Untergruppen <code>loadavg</code>, <code>memory</code>, <code>swap</code>, dazu sieben eigene Blätter). Erste eigene Zeile unterhalb der Untergruppen anklicken (<code>cpu</code>), dann ↓ halten</td><td>Läuft die Zeilen in der <strong>gezeichneten</strong> Reihenfolge ab (<code>cpu → cpu_max → iowait → reboot → shutdown → status → uptime</code>) und endet unten. Kein Sprung nach oben in <code>loadavg</code>/<code>memory</code>. ↑ von <code>cpu</code> geht auf <code>swap.used_lev</code>, die Zeile direkt darüber</td><td>✅</td></tr>
 <tr><td>B2</td><td>Drawer schließen, <strong>erneut</strong> öffnen, ↑/↓</td><td>Drawer per X schließen, andere Zeile anklicken, ↑/↓ drücken</td><td>Zieht weiterhin mit. B-14 griff erst ab dem zweiten Öffnen</td><td>✅</td></tr>
-<tr><td>B3</td><td>↑/↓ bis an den Rand des sichtbaren Bereichs</td><td>↑ bzw. ↓ so lange drücken, bis die Auswahl den oberen bzw. unteren Rand der Liste erreicht und darüber hinaus läuft</td><td>Liste scrollt korrekt mit</td><td>❌ B-19</td></tr>
+<tr><td>B3</td><td>↑/↓ bis an den Rand des sichtbaren Bereichs</td><td>↑ bzw. ↓ so lange drücken, bis die Auswahl den oberen bzw. unteren Rand der Liste erreicht und darüber hinaus läuft. Danach dasselbe mit einer anderen Zeilenhöhe aus den Einstellungen, ohne Reload</td><td>Liste scrollt korrekt mit, die markierte Zeile bleibt im Sichtfeld — auch über mehrere Gruppen hinweg</td><td>✅ (nachgeprüft nach dem Fix von B-19; erster Fixversuch war noch ❌, siehe dort)</td></tr>
+<tr><td>B3b</td><td>Zeilenhöhe umstellen, ohne neu zu laden</td><td>Liste mit sichtbaren Zeilen laden, <code>Ctrl+.</code> → Anzeige → Zeilenhöhe auf einen anderen Wert stellen, speichern</td><td>Die bereits sichtbaren Zeilen ändern ihre Höhe sofort, nicht erst nach Scrollen oder Reload. Danach trifft ↑/↓ über den Sichtbereich hinaus weiterhin (B3) — die alten Messwerte dürfen nicht kleben bleiben</td><td>✅ (neu mit dem Fix von B-19)</td></tr>
 <tr><td>B4</td><td>↑/↓ auf eine zugeklappte Gruppe zu</td><td>Gruppe per Klick auf ihre Separator-Zeile zuklappen, von außerhalb mit ↑/↓ darauf zusteuern</td><td>Gruppe klappt auf, Zeile wird markiert und angescrollt</td><td>✅</td></tr>
 <tr><td>B5</td><td>Drawer zu, ↑/↓</td><td>Ohne offenen Drawer in die Tabelle klicken, ↑/↓ drücken, dann Enter</td><td>Nur Fokusrahmen wandert; Enter öffnet</td><td>✅ (nachgeprüft nach dem Fix von B-18)</td></tr>
 </tbody>
@@ -65,7 +68,7 @@ Bei gruppierter Ansicht ist die **gezeichnete** Reihenfolge nicht die Sortierrei
 
 ## C · Ordner, Kanal, Gerät
 
-Diese Typen rendern bei gruppierter Ansicht als Separator-Zeile, nicht als normale Tabellenzeile — Markierung, Scroll-Ziel und Stift laufen dort über eigenen Code. Hier saßen B-16, B-17 und B-29.
+Diese Typen rendern bei gruppierter Ansicht als Separator-Zeile, nicht als normale Tabellenzeile — Markierung, Scroll-Ziel und Stift laufen dort über eigenen Code. Hier saßen B-16, B-17 und B-29, und über C2 auch B-19.
 
 C5–C7 unterscheiden echten Ordner (eigenes Objekt) von virtuellem (reines Pfadsegment). Die Darstellung darf beide auseinanderhalten, der **Stift** dagegen erscheint an beiden: der Editor baut für ein Segment ohne Objekt ein Ordner-Gerüst, Speichern legt es an. Beide Kandidaten liefert der Dialog „Virtuelle Ordner".
 
@@ -80,7 +83,7 @@ C5–C7 unterscheiden echten Ordner (eigenes Objekt) von virtuellem (reines Pfad
 <thead><tr><th align="left">#</th><th align="left">Test</th><th align="left">Schritte</th><th align="left">Erwartet</th><th align="left">2026-08-04</th></tr></thead>
 <tbody>
 <tr><td>C1</td><td>Mit ↑/↓ auf eine Ordner-, Kanal- oder Gerätezeile</td><td>Gruppierung an, mit ↑/↓ auf eine Separator-Zeile fahren</td><td>Flächig blau markiert, identisch zu einem Datenpunkt — nicht nur ein Rahmen</td><td>✅</td></tr>
-<tr><td>C2</td><td>Solche Zeile außerhalb des Sichtbereichs anfahren</td><td>Separator-Zeile weit unterhalb des Sichtfelds wählen und mit gehaltener ↓ dorthin blättern</td><td>Wird angescrollt</td><td>❌ B-19</td></tr>
+<tr><td>C2</td><td>Solche Zeile außerhalb des Sichtbereichs anfahren</td><td>Separator-Zeile weit unterhalb des Sichtfelds wählen und mit gehaltener ↓ dorthin blättern</td><td>Wird angescrollt und ist danach vollständig sichtbar. Sep-Zeilen weichen am weitesten von der geschätzten Zeilenhöhe ab, sind für B-19 also der härteste Fall</td><td>✅ (nachgeprüft nach dem Fix von B-19)</td></tr>
 <tr><td>C3</td><td>Mit der Maus über die Zeile fahren</td><td>Mauszeiger über eine Separator-Zeile halten, auf den erscheinenden Stift klicken</td><td>Stift erscheint, Klick öffnet den Editor</td><td>✅</td></tr>
 <tr><td>C4</td><td>Symbole prüfen</td><td>Auf einen Namensraum mit Geräten und Kanälen filtern, die Symbole links in den Separator-Zeilen vergleichen</td><td>Geräte zeigen das Geräte-, Kanäle das Kanal-Symbol</td><td>✅</td></tr>
 <tr><td>C5</td><td>Echter Ordner</td><td>Separator-Zeile eines Pfads wählen, zu dem ein echtes <code>folder</code>-Objekt existiert</td><td>Nicht kursiv, nicht blass, kein Tooltip „Virtueller Ordner"</td><td>✅</td></tr>
@@ -121,6 +124,8 @@ Vor jedem ↓ den Fokus aus dem JSON-Feld holen: in die leere Fläche **unter** 
 
 Escape schließt den Drawer, auch wenn der Fokus noch in der Tabelle steht. Prüft zugleich, dass gestapelte Dialoge Vorrang haben und ein ungespeicherter Entwurf nicht kommentarlos verfällt.
 
+E4 scheiterte nicht am Escape, sondern schon am Öffnen: der „Vollbild"-Knopf im History-Tab rief erst `onClose()` und dann `onOpenHistory()`, riss den Drawer also weg, während das Modal ihn verdeckte — das war B-27. Seit dem Fix ruft er nur noch `onOpenHistory`. Ein Regressionstest in `ObjectDrawer.test.tsx` hält den Öffnen-Teil fest (Drawer steht nach dem Klick noch); was er nicht erreicht, ist der Escape-Teil danach und die Dialog-Oberfläche, wo die Stapelreihenfolge über die Montagereihenfolge der beiden `ui/Modal`-Portale entsteht. Beim Durchgang deshalb beides abgehen: Escape **und** X, einmal mit Drawer und einmal mit „Editor als Dialog".
+
 <table width="100%">
 <colgroup>
 <col style="width: 4.5rem">
@@ -134,7 +139,7 @@ Escape schließt den Drawer, auch wenn der Fokus noch in der Tabelle steht. Prü
 <tr><td>E1</td><td>Zeile anklicken, ohne in den Drawer zu klicken Escape</td><td>Zeile anklicken, Fokus in der Tabelle lassen, Escape drücken</td><td>Drawer schließt, Auswahl bleibt erhalten</td><td>✅</td></tr>
 <tr><td>E2</td><td>JSON geändert, dann Escape</td><td>JSON-Tab ändern ohne zu speichern, Escape drücken</td><td>Rückfrage statt kommentarlos verwerfen</td><td>✅</td></tr>
 <tr><td>E3</td><td>Escape bei geschlossenem Drawer</td><td>Ohne offenen Drawer per ↑/↓ einen Fokusrahmen setzen, Escape drücken</td><td>Nur der Fokusrahmen verschwindet</td><td>✅</td></tr>
-<tr><td>E4</td><td>History-Modal aus dem Editor öffnen, Escape</td><td>Datenpunkt mit History öffnen, im Editor das History-Symbol klicken, im Modal Escape drücken</td><td>Schließt nur das Modal, Drawer bleibt</td><td>❌ B-27</td></tr>
+<tr><td>E4</td><td>History-Modal aus dem Editor öffnen, Escape</td><td>Datenpunkt mit History öffnen, im Editor das History-Symbol klicken, im Modal Escape drücken</td><td>Schließt nur das Modal, Drawer bleibt</td><td>⬜ (Fix zu B-27 eingespielt, Browser-Durchgang steht aus)</td></tr>
 </tbody>
 </table>
 
@@ -325,10 +330,11 @@ Drag & Drop und die Drawer-Markierung malen beide auf dieselbe Zeile, seit `ee0b
 
 ## Ohne automatische Abdeckung
 
-Diese beiden haben keinen Test hinter sich und verdienen besondere Aufmerksamkeit:
+Diese haben keinen Test hinter sich und verdienen besondere Aufmerksamkeit:
 
 - **M2** — für die Kommandoregistry von `StateList` existiert kein Test-Harness
 - **E1**, Teil „Auswahl bleibt erhalten" — der Guard sitzt in `App.tsx`, wofür es keine Testdatei gibt
+- **B3**, **B3b**, **C2** — jsdom misst jedes Element mit 0×0, ein echter Scrolltest ist dort nicht möglich. Die Tests zum Fix von B-19 prüfen nur die Verdrahtung (jede Zeile trägt ihr `data-index` und meldet sich beim Messer an) und die Platzhalter-Arithmetik (`virtualSpacers`), nicht das Ergebnis an der Fensterkante. Genau diese Lücke hat B-19 durch die Suite gelassen — und den ersten Fixversuch gleich mit, der bei grüner Suite immer noch danebenlag
 
 ## Bekannte Absichten, die wie Defekte aussehen
 
