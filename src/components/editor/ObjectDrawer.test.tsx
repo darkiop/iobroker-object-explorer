@@ -16,37 +16,51 @@ vi.mock('../../utils/coloredId', () => ({
   ColoredId: ({ id }: { id: string }) => <span>{id}</span>,
 }));
 
+// The real chart fetches and draws; the History tab test below only cares about
+// the button the tab hands it as `statsAction`, so render that and nothing else.
+vi.mock('../history/HistoryChart', () => ({
+  default: ({ statsAction }: { statsAction?: React.ReactNode }) => <div>{statsAction}</div>,
+}));
+
 // Selection-following, the folder skeleton and the delete-elsewhere gate are
 // covered by useEditorSelection.test.tsx against the hook directly. These two
 // tests are frame-only concerns: rendering and the Escape handler.
 const objects: Record<string, IoBrokerObject> = {
   'test.0.a': { _id: 'test.0.a', type: 'state', common: { name: 'Alpha', type: 'number', read: true, write: true }, native: {} } as IoBrokerObject,
+  // `hasHistory()` gates the History tab on exactly this flag.
+  'test.0.h': {
+    _id: 'test.0.h',
+    type: 'state',
+    common: { name: 'Hist', type: 'number', read: true, write: true, custom: { 'sql.0': { enabled: true } } },
+    native: {},
+  } as IoBrokerObject,
 };
 
-function Harness() {
+function Harness({ onOpenHistory = () => {} }: { onOpenHistory?: (id: string) => void }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const { setSelectedId, setEditorOpen } = useSelectionContext();
   return (
     <div ref={containerRef}>
       <button onClick={() => { setSelectedId('test.0.a'); setEditorOpen(true); }}>open-a</button>
+      <button onClick={() => { setSelectedId('test.0.h'); setEditorOpen(true); }}>open-h</button>
       <ObjectDrawer
         objects={objects}
         language="en"
         dateFormat="de"
-        onOpenHistory={() => {}}
+        onOpenHistory={onOpenHistory}
         containerRef={containerRef}
       />
     </div>
   );
 }
 
-function renderHarness() {
+function renderHarness(onOpenHistory?: (id: string) => void) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
       <UIContextProvider>
         <ToastProvider>
-          <SelectionContextProvider><Harness /></SelectionContextProvider>
+          <SelectionContextProvider><Harness onOpenHistory={onOpenHistory} /></SelectionContextProvider>
         </ToastProvider>
       </UIContextProvider>
     </QueryClientProvider>,
@@ -102,6 +116,22 @@ describe('ObjectDrawer', () => {
     opener.focus();
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('region', { name: 'Object editor' })).toBeNull());
+  });
+
+  // B-27: the History tab's "Fullscreen" button used to run `onClose()` before
+  // `onOpenHistory()`, so opening the modal tore the drawer down underneath it
+  // — invisible until the modal was closed again and nothing was left behind.
+  it('opening the history modal from the History tab leaves the drawer standing', async () => {
+    const user = userEvent.setup();
+    const onOpenHistory = vi.fn();
+    renderHarness(onOpenHistory);
+    await user.click(screen.getByText('open-h'));
+    await screen.findByRole('region', { name: 'Object editor' });
+    await user.click(await screen.findByRole('button', { name: 'History' }));
+    await user.click(await screen.findByRole('button', { name: /Fullscreen/ }));
+
+    expect(onOpenHistory).toHaveBeenCalledWith('test.0.h');
+    expect(screen.getByRole('region', { name: 'Object editor' })).toBeTruthy();
   });
 
   it('Escape does not discard an unsaved draft — it asks first', async () => {

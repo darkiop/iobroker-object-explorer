@@ -395,7 +395,6 @@ export default function ObjectEditor({
                   language={language}
                   dateFormat={dateFormat}
                   onOpenHistory={onOpenHistory}
-                  onClose={onClose}
                 />
               </Suspense>
             )}
