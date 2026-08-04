@@ -8,11 +8,13 @@ Abnahmeliste für den Umbau des Objekt-Editors auf Branch `feat/object-drawer`. 
 
 Bei ❌ bitte einen Eintrag in [bugs.md](bugs.md) anlegen und hier die ID vermerken.
 
+Die Statusspalte trägt das Datum des Durchgangs. Ein weiterer Durchgang bekommt eine **neue** Spalte rechts daneben, die alte bleibt stehen — so ist ablesbar, was ein Fix repariert und was er nebenbei zerlegt hat.
+
 ---
 
 ## A · Drawer, Grundlagen
 
-| # | Test | Erwartet | Status |
+| # | Test | Erwartet | 2026-08-04 |
 |---|---|---|---|
 | A1 | Zeile anklicken | Editor öffnet als Spalte rechts, Tabelle bleibt sichtbar | ⬜ |
 | A2 | Divider ziehen | Breite ändert sich, Tabellenspalten passen sich danach an | ⬜ |
@@ -24,7 +26,7 @@ Bei ❌ bitte einen Eintrag in [bugs.md](bugs.md) anlegen und hier die ID vermer
 
 Hier saßen B-14 und B-15.
 
-| # | Test | Erwartet | Status |
+| # | Test | Erwartet | 2026-08-04 |
 |---|---|---|---|
 | B1 | Drawer offen, ↑/↓ | Auswahl wandert, Editor zieht mit, Zeile ist sichtbar markiert | ⬜ |
 | B2 | Drawer schließen, **erneut** öffnen, ↑/↓ | Zieht weiterhin mit. B-14 griff erst ab dem zweiten Öffnen | ⬜ |
@@ -36,7 +38,7 @@ Hier saßen B-14 und B-15.
 
 Diese Typen rendern als Separator-Zeile, nicht als normale Tabellenzeile. Hier saßen B-16 und B-17.
 
-| # | Test | Erwartet | Status |
+| # | Test | Erwartet | 2026-08-04 |
 |---|---|---|---|
 | C1 | Mit ↑/↓ auf eine Ordner-, Kanal- oder Gerätezeile | Flächig blau markiert, identisch zu einem Datenpunkt — nicht nur ein Rahmen | ⬜ |
 | C2 | Solche Zeile außerhalb des Sichtbereichs anfahren | Wird angescrollt | ⬜ |
@@ -47,7 +49,7 @@ Diese Typen rendern als Separator-Zeile, nicht als normale Tabellenzeile. Hier s
 
 ## D · Dirty-Gate
 
-| # | Test | Erwartet | Status |
+| # | Test | Erwartet | 2026-08-04 |
 |---|---|---|---|
 | D1 | JSON ändern, dann ↓ | „Änderungen verwerfen?" erscheint, Editor wechselt nicht | ⬜ |
 | D2 | Im Dialog abbrechen | Markierung springt auf die ursprüngliche Zeile zurück, Entwurf steht noch | ⬜ |
@@ -58,7 +60,7 @@ Diese Typen rendern als Separator-Zeile, nicht als normale Tabellenzeile. Hier s
 
 ## E · Escape
 
-| # | Test | Erwartet | Status |
+| # | Test | Erwartet | 2026-08-04 |
 |---|---|---|---|
 | E1 | Zeile anklicken, ohne in den Drawer zu klicken Escape | Drawer schließt, Auswahl bleibt erhalten | ⬜ |
 | E2 | JSON geändert, dann Escape | Rückfrage statt kommentarlos verwerfen | ⬜ |
@@ -67,7 +69,7 @@ Diese Typen rendern als Separator-Zeile, nicht als normale Tabellenzeile. Hier s
 
 ## F · Umbenennen, Verschieben, Löschen
 
-| # | Test | Erwartet | Status |
+| # | Test | Erwartet | 2026-08-04 |
 |---|---|---|---|
 | F1 | Aus dem Editor umbenennen | Drawer folgt der neuen ID, schließt nicht | ⬜ |
 | F2 | Aus dem Editor verschieben | Drawer folgt der neuen ID | ⬜ |
@@ -76,7 +78,7 @@ Diese Typen rendern als Separator-Zeile, nicht als normale Tabellenzeile. Hier s
 
 ## G · Baum
 
-| # | Test | Erwartet | Status |
+| # | Test | Erwartet | 2026-08-04 |
 |---|---|---|---|
 | G1 | Ordner-Stift im Baum | Drawer zeigt das Ordner-Objekt | ⬜ |
 | G2 | Stift an einem Ordner ohne eigenes Objekt | Gerüst wird gezeigt, Speichern legt das Objekt an | ⬜ |
@@ -84,7 +86,7 @@ Diese Typen rendern als Separator-Zeile, nicht als normale Tabellenzeile. Hier s
 
 ## H · Dual-Pane
 
-| # | Test | Erwartet | Status |
+| # | Test | Erwartet | 2026-08-04 |
 |---|---|---|---|
 | H1 | Zweiten Pane öffnen, Zeile anklicken | Dialog, kein Drawer | ⬜ |
 | H2 | Einzel-Pane, Drawer öffnen, **dann** zweiten Pane dazuschalten | Bleibt Drawer bis zum Schließen, Entwurf überlebt | ⬜ |
@@ -92,7 +94,7 @@ Diese Typen rendern als Separator-Zeile, nicht als normale Tabellenzeile. Hier s
 
 ## I · Umschalter und Freeze
 
-| # | Test | Erwartet | Status |
+| # | Test | Erwartet | 2026-08-04 |
 |---|---|---|---|
 | I1 | „Objekt-Editor als Dialog" ein, Zeile anklicken | Vollbild-Dialog | ⬜ |
 | I2 | Escape und Klick auf den Hintergrund | Schließen; mit ungespeichertem Entwurf erst nach Rückfrage | ⬜ |
@@ -100,7 +102,7 @@ Diese Typen rendern als Separator-Zeile, nicht als normale Tabellenzeile. Hier s
 
 ## J · Inline-Sperre
 
-| # | Test | Erwartet | Status |
+| # | Test | Erwartet | 2026-08-04 |
 |---|---|---|---|
 | J1 | Drawer offen, Klick auf Rolle, Unit, Typ, Raum, Funktion, Name | Kein Dropdown, keine Stift-Symbole | ⬜ |
 | J2 | Drawer zu, dieselben Zellen | Öffnen wieder normal | ⬜ |
@@ -110,7 +112,7 @@ Diese Typen rendern als Separator-Zeile, nicht als normale Tabellenzeile. Hier s
 
 ## K · Sidebar
 
-| # | Test | Erwartet | Status |
+| # | Test | Erwartet | 2026-08-04 |
 |---|---|---|---|
 | K1 | Sidebar offen, Drawer öffnen | Sidebar klappt ein | ⬜ |
 | K2 | Drawer schließen | Sidebar kommt zurück | ⬜ |
@@ -120,13 +122,13 @@ Diese Typen rendern als Separator-Zeile, nicht als normale Tabellenzeile. Hier s
 
 ## L · Schmales Fenster
 
-| # | Test | Erwartet | Status |
+| # | Test | Erwartet | 2026-08-04 |
 |---|---|---|---|
 | L1 | Fenster unter 768 px, Drawer öffnen | Drawer nimmt die volle Breite, Tabelle ausgeblendet | ⬜ |
 
 ## M · Kommandopalette
 
-| # | Test | Erwartet | Status |
+| # | Test | Erwartet | 2026-08-04 |
 |---|---|---|---|
 | M1 | `Ctrl+K`, „Objekt-Editor ein/aus" | Schaltet um | ⬜ |
 | M2 | Ohne Markierung, aber mit Fokusrahmen auf einer Zeile | Öffnet diese Zeile. Ohne beides passiert nichts | ⬜ |
@@ -135,7 +137,7 @@ Diese Typen rendern als Separator-Zeile, nicht als normale Tabellenzeile. Hier s
 
 Nur relevant, wenn `dragDropEnabled` genutzt wird.
 
-| # | Test | Erwartet | Status |
+| # | Test | Erwartet | 2026-08-04 |
 |---|---|---|---|
 | N1 | Dual-Pane, Zeile auf ein `alias.0.*`-Ziel ziehen | Grüner Rahmen am Ziel, Alias-Dialog vorbefüllt | ⬜ |
 | N2 | Dasselbe Ziel gleichzeitig ausgewählt | Blaue Fläche **und** grüner Rahmen. Seit `ee0b022` sind das zwei getrennte CSS-Kanäle; falls zu unruhig, umgestalten | ⬜ |
