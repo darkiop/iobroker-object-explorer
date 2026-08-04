@@ -40,7 +40,9 @@ Der Drawer als Layout-Spalte: öffnen, schließen, Breite ziehen. Prüft, dass e
 
 ## B · Blättern mit ↑/↓
 
-Das Kernfeature des Umbaus: bei offenem Drawer wandert die Auswahl per Pfeiltaste durch die Liste und der Editor zieht mit. Deckt Markierung, Scrollen und das Aufklappen zugeklappter Gruppen ab — hier saßen B-14 und B-15.
+Das Kernfeature des Umbaus: bei offenem Drawer wandert die Auswahl per Pfeiltaste durch die Liste und der Editor zieht mit. Deckt Markierung, Scrollen und das Aufklappen zugeklappter Gruppen ab — hier saßen B-14, B-15 und B-20.
+
+Bei gruppierter Ansicht ist die **gezeichnete** Reihenfolge nicht die Sortierreihenfolge: jede Untergruppe eines Präfixes wird vor dessen eigenen Blättern gezeichnet. ↑/↓ müssen der gezeichneten folgen — das war B-20, und B1b prüft genau diese Stelle.
 
 <table width="100%">
 <colgroup>
@@ -52,17 +54,20 @@ Das Kernfeature des Umbaus: bei offenem Drawer wandert die Auswahl per Pfeiltast
 </colgroup>
 <thead><tr><th align="left">#</th><th align="left">Test</th><th align="left">Schritte</th><th align="left">Erwartet</th><th align="left">2026-08-04</th></tr></thead>
 <tbody>
-<tr><td>B1</td><td>Drawer offen, ↑/↓</td><td>Zeile in der Mitte der Liste anklicken, dann ohne weiteren Klick ↓ und ↑ drücken</td><td>Auswahl wandert, Editor zieht mit, Zeile ist sichtbar markiert</td><td>❌ B-20</td></tr>
-<tr><td>B2</td><td>Drawer schließen, <strong>erneut</strong> öffnen, ↑/↓</td><td>Drawer per X schließen, andere Zeile anklicken, ↑/↓ drücken</td><td>Zieht weiterhin mit. B-14 griff erst ab dem zweiten Öffnen</td><td>✅ (Startpunkt B-20)</td></tr>
+<tr><td>B1</td><td>Drawer offen, ↑/↓</td><td>Zeile in der Mitte der Liste anklicken, dann ohne weiteren Klick ↓ und ↑ drücken</td><td>Auswahl wandert <strong>ab der angeklickten Zeile</strong>, Editor zieht mit, Zeile ist sichtbar markiert</td><td>✅ (nachgeprüft nach dem Fix von B-20)</td></tr>
+<tr><td>B1b</td><td>↑/↓ über eine Ordnergrenze hinweg</td><td>Gruppe wählen, die sowohl Untergruppen als auch eigene Datenpunkte hat, und alles aufklappen — z. B. <code>proxmox.0.node_pve01.*</code> (Untergruppen <code>loadavg</code>, <code>memory</code>, <code>swap</code>, dazu sieben eigene Blätter). Erste eigene Zeile unterhalb der Untergruppen anklicken (<code>cpu</code>), dann ↓ halten</td><td>Läuft die Zeilen in der <strong>gezeichneten</strong> Reihenfolge ab (<code>cpu → cpu_max → iowait → reboot → shutdown → status → uptime</code>) und endet unten. Kein Sprung nach oben in <code>loadavg</code>/<code>memory</code>. ↑ von <code>cpu</code> geht auf <code>swap.used_lev</code>, die Zeile direkt darüber</td><td>✅</td></tr>
+<tr><td>B2</td><td>Drawer schließen, <strong>erneut</strong> öffnen, ↑/↓</td><td>Drawer per X schließen, andere Zeile anklicken, ↑/↓ drücken</td><td>Zieht weiterhin mit. B-14 griff erst ab dem zweiten Öffnen</td><td>✅</td></tr>
 <tr><td>B3</td><td>↑/↓ bis an den Rand des sichtbaren Bereichs</td><td>↑ bzw. ↓ so lange drücken, bis die Auswahl den oberen bzw. unteren Rand der Liste erreicht und darüber hinaus läuft</td><td>Liste scrollt korrekt mit</td><td>❌ B-19</td></tr>
 <tr><td>B4</td><td>↑/↓ auf eine zugeklappte Gruppe zu</td><td>Gruppe per Klick auf ihre Separator-Zeile zuklappen, von außerhalb mit ↑/↓ darauf zusteuern</td><td>Gruppe klappt auf, Zeile wird markiert und angescrollt</td><td>✅</td></tr>
-<tr><td>B5</td><td>Drawer zu, ↑/↓</td><td>Ohne offenen Drawer in die Tabelle klicken, ↑/↓ drücken, dann Enter</td><td>Nur Fokusrahmen wandert; Enter öffnet</td><td>❌ B-18</td></tr>
+<tr><td>B5</td><td>Drawer zu, ↑/↓</td><td>Ohne offenen Drawer in die Tabelle klicken, ↑/↓ drücken, dann Enter</td><td>Nur Fokusrahmen wandert; Enter öffnet</td><td>✅ (nachgeprüft nach dem Fix von B-18)</td></tr>
 </tbody>
 </table>
 
 ## C · Ordner, Kanal, Gerät
 
-Diese Typen rendern bei gruppierter Ansicht als Separator-Zeile, nicht als normale Tabellenzeile — Markierung, Scroll-Ziel und Stift laufen dort über eigenen Code. Hier saßen B-16 und B-17.
+Diese Typen rendern bei gruppierter Ansicht als Separator-Zeile, nicht als normale Tabellenzeile — Markierung, Scroll-Ziel und Stift laufen dort über eigenen Code. Hier saßen B-16, B-17 und B-29.
+
+C5–C7 unterscheiden echten Ordner (eigenes Objekt) von virtuellem (reines Pfadsegment). Die Darstellung darf beide auseinanderhalten, der **Stift** dagegen erscheint an beiden: der Editor baut für ein Segment ohne Objekt ein Ordner-Gerüst, Speichern legt es an. Beide Kandidaten liefert der Dialog „Virtuelle Ordner".
 
 <table width="100%">
 <colgroup>
@@ -80,12 +85,15 @@ Diese Typen rendern bei gruppierter Ansicht als Separator-Zeile, nicht als norma
 <tr><td>C4</td><td>Symbole prüfen</td><td>Auf einen Namensraum mit Geräten und Kanälen filtern, die Symbole links in den Separator-Zeilen vergleichen</td><td>Geräte zeigen das Geräte-, Kanäle das Kanal-Symbol</td><td>✅</td></tr>
 <tr><td>C5</td><td>Echter Ordner</td><td>Separator-Zeile eines Pfads wählen, zu dem ein echtes <code>folder</code>-Objekt existiert</td><td>Nicht kursiv, nicht blass, kein Tooltip „Virtueller Ordner"</td><td>✅</td></tr>
 <tr><td>C6</td><td>Echter virtueller Ordner (Pfadsegment ohne Objekt)</td><td>Kandidat über den Dialog „Virtuelle Ordner" suchen, dann dessen Separator-Zeile in der Tabelle ansehen</td><td>Weiterhin kursiv, blass, mit Tooltip</td><td>✅</td></tr>
+<tr><td>C7</td><td>Stift am virtuellen Ordner <strong>in der Tabelle</strong></td><td>Über die Separator-Zeile aus C6 fahren, auf den Stift klicken, im Editor speichern. Danach die Zeile erneut ansehen</td><td>Stift erscheint wie an einem echten Ordner (nicht nur das „+"), Klick öffnet den Editor mit dem Ordner-Gerüst, Speichern legt das Objekt an — derselbe Ablauf wie G2, nur über die Tabelle. Nach dem Speichern ist die Zeile nicht mehr kursiv/blass, der Ordner ist jetzt echt</td><td>✅ (nachgeprüft nach dem Fix von B-29)</td></tr>
 </tbody>
 </table>
 
 ## D · Dirty-Gate
 
 Ein ungespeicherter JSON-Entwurf darf nicht still verlorengehen, wenn die Auswahl wechselt. Prüft die Rückfrage samt Abbrechen-Zweig und die Abgrenzung zu den Tabs, die pro Feld speichern und deshalb nie fragen.
+
+D5 und D5b prüfen die Rückmeldung nach dem Speichern. Seit dem Vollfix von B-26 hat `showToast` keinen Vorgabewert mehr — jeder Aufruf muss seinen Typ nennen, der Compiler erzwingt das. D5b geht deshalb bewusst über den Editor hinaus und probt die Fehlerpfade in Tabelle, Zwischenablage und Batch-Leiste.
 
 Vor jedem ↓ den Fokus aus dem JSON-Feld holen: in die leere Fläche **unter** den Tabellenzeilen klicken. Der Tabellen-Container hat `tabIndex={0}`, nimmt so den Fokus und wählt dabei keine Zeile aus. Steht der Cursor noch im Textfeld, bewegt ↓ ihn dort — der Tastatur-Handler der Tabelle steigt bei `INPUT`/`TEXTAREA` aus und sieht Ereignisse aus dem Drawer als Geschwisterknoten ohnehin nicht. Absicht, kein Defekt. Ein Klick auf eine andere Zeile löst dieselbe Rückfrage aus, prüft dann aber den Klick- statt den Pfeiltasten-Pfad.
 
@@ -103,7 +111,8 @@ Vor jedem ↓ den Fokus aus dem JSON-Feld holen: in die leere Fläche **unter** 
 <tr><td>D2</td><td>Im Dialog abbrechen</td><td>In der Rückfrage aus D1 auf Abbrechen klicken</td><td>Markierung springt auf die ursprüngliche Zeile zurück, Entwurf steht noch</td><td>✅</td></tr>
 <tr><td>D3</td><td>Nochmal ↓, bestätigen</td><td>Erneut ↓ drücken, in der Rückfrage bestätigen</td><td>Wechselt, Entwurf verworfen</td><td>⛔ blockiert durch B-25</td></tr>
 <tr><td>D4</td><td>Details-Tab, Rolle ändern, dann ↓</td><td>Details-Tab öffnen, Rolle über das Dropdown ändern, ↓ drücken</td><td>Keine Rückfrage — speichert pro Feld</td><td>✅</td></tr>
-<tr><td>D5</td><td>JSON-Tab speichern</td><td>JSON ändern, Speichern klicken</td><td>Toast, Drawer bleibt offen</td><td>❌ B-26 (speichert korrekt, Toast rot)</td></tr>
+<tr><td>D5</td><td>JSON-Tab speichern</td><td>JSON ändern, Speichern klicken; dasselbe auf dem Alias-, Custom- und SmartName-Tab (vier getrennte Speicherpfade)</td><td><strong>Grüner</strong> Erfolgs-Toast, Drawer bleibt offen. Gegenprobe mit ungültigem JSON: weiterhin roter Fehler-Toast</td><td>✅ (nachgeprüft nach dem Fix von B-26)</td></tr>
+<tr><td>D5b</td><td>Fehler-Toasts außerhalb des Editors</td><td>DevTools → Netzwerk auf „Offline" stellen, dann nacheinander: in der Tabelle eine Rolle oder Einheit inline ändern · eine ID über das Kontextmenü kopieren (Zwischenablage blockieren, falls der Browser sie erlaubt) · mehrere Zeilen anhaken und über die Batch-Leiste eine Rolle setzen. Danach wieder online</td><td>Jeweils <strong>roter</strong> Fehler-Toast mit AlertCircle. Prüft die 14 Aufrufstellen, die der Vollfix von B-26 angefasst hat — sie lagen vorher nur zufällig richtig, weil der Vorgabewert <code>'error'</code> war</td><td>⬜</td></tr>
 <tr><td>D6</td><td>Details-, History- oder Skripte-Tab</td><td>Die drei Tabs nacheinander öffnen, Zustand des Speichern-Knopfs prüfen</td><td>Speichern-Knopf ausgegraut</td><td>✅ (Hover-Effekt trotz gesperrt: B-24)</td></tr>
 </tbody>
 </table>
@@ -165,7 +174,7 @@ Der zweite Einstieg in den Editor neben der Tabelle. Prüft besonders Ordnerknot
 <thead><tr><th align="left">#</th><th align="left">Test</th><th align="left">Schritte</th><th align="left">Erwartet</th><th align="left">2026-08-04</th></tr></thead>
 <tbody>
 <tr><td>G1</td><td>Ordner-Stift im Baum</td><td>In der Sidebar über einen Ordnerknoten fahren, auf den Stift klicken</td><td>Drawer zeigt das Ordner-Objekt</td><td>✅</td></tr>
-<tr><td>G2</td><td>Stift an einem Ordner ohne eigenes Objekt</td><td>Knoten ohne eigenes Objekt suchen, Stift klicken, im Editor speichern</td><td>Gerüst wird gezeigt, Speichern legt das Objekt an</td><td>✅ (nur über den Baum — in der Tabelle fehlt der Stift: B-29)</td></tr>
+<tr><td>G2</td><td>Stift an einem Ordner ohne eigenes Objekt</td><td>Knoten ohne eigenes Objekt suchen, Stift klicken, im Editor speichern</td><td>Gerüst wird gezeigt, Speichern legt das Objekt an</td><td>✅ (derselbe Weg über die Tabelle: C7, seit dem Fix von B-29)</td></tr>
 <tr><td>G3</td><td>Baum-Kontextmenü „Objekt bearbeiten"</td><td>Rechtsklick auf einen Baumknoten, Eintrag „Objekt bearbeiten" wählen</td><td>Öffnet den Drawer</td><td>✅</td></tr>
 </tbody>
 </table>
