@@ -117,6 +117,30 @@ describe('useEditorSelection', () => {
     await waitFor(() => expect(screen.getByTestId('editorOpen').textContent).toBe('false'));
   });
 
+  // Browser case D3 in manuel-tests.md: the ↓ key moves the selection while the
+  // JSON draft is dirty, the prompt comes up, the user confirms. The keystroke
+  // itself lives in StateList, but everything after it is this hook.
+  it('confirming a switch prompt moves to the new id and drops the draft', async () => {
+    const user = userEvent.setup();
+    renderHarness();
+    await user.click(screen.getByText('open-a'));
+    await waitFor(() => expect(screen.getByTestId('shownId').textContent).toBe('test.0.a'));
+    await user.click(screen.getByText('make-dirty'));
+
+    await user.click(screen.getByText('select-b'));
+    expect(screen.getByTestId('pendingKind').textContent).toBe('switch');
+    expect(screen.getByTestId('shownId').textContent).toBe('test.0.a');
+
+    await user.click(screen.getByText('confirm-pending'));
+    await waitFor(() => expect(screen.getByTestId('shownId').textContent).toBe('test.0.b'));
+    expect(screen.getByTestId('objId').textContent).toBe('test.0.b');
+    expect(screen.getByTestId('pendingKind').textContent).toBe('');
+    // The discarded draft must not haunt the next gesture: closing now goes
+    // straight through instead of prompting for a draft that is gone.
+    await user.click(screen.getByText('close'));
+    expect(screen.getByTestId('editorOpen').textContent).toBe('false');
+  });
+
   it('close() while dirty prompts instead of closing', async () => {
     const user = userEvent.setup();
     renderHarness();

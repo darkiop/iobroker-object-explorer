@@ -2,9 +2,10 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, waitFor, cleanup, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import ObjectDrawer from './ObjectDrawer';
 import { registerTableContainer, __resetTableFocus } from '../../hooks/tableFocus';
+import { useModalStack, __resetModalStack } from '../../hooks/useModalStack';
 import { SelectionContextProvider, useSelectionContext } from '../../context/SelectionContext';
 import { ToastProvider } from '../../context/ToastContext';
 import { UIContextProvider } from '../../context/UIContext';
@@ -37,9 +38,18 @@ const objects: Record<string, IoBrokerObject> = {
   } as IoBrokerObject,
 };
 
+// Stands in for a dialog opened on top of the drawer (HistoryModal from the
+// History tab). Only its presence on the modal stack matters here — that is
+// what the drawer's Escape handler reads via hasOpenModal().
+function StackedModal() {
+  useModalStack();
+  return <div data-testid="stacked-modal" />;
+}
+
 function Harness({ onOpenHistory = () => {} }: { onOpenHistory?: (id: string) => void }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const tableRef = useRef<HTMLDivElement>(null);
+  const [modalOpen, setModalOpen] = useState(false);
   const { setSelectedId, setEditorOpen } = useSelectionContext();
   // Stands in for StateList's scroll container: the element that owns the ↑/↓
   // handler and that the drawer hands focus back to (B-25).
@@ -49,6 +59,8 @@ function Harness({ onOpenHistory = () => {} }: { onOpenHistory?: (id: string) =>
       <div ref={tableRef} tabIndex={0} data-testid="table" />
       <button onClick={() => { setSelectedId('test.0.a'); setEditorOpen(true); }}>open-a</button>
       <button onClick={() => { setSelectedId('test.0.h'); setEditorOpen(true); }}>open-h</button>
+      <button onClick={() => setModalOpen(true)}>open-modal</button>
+      {modalOpen && <StackedModal />}
       <ObjectDrawer
         objects={objects}
         language="en"
@@ -78,6 +90,7 @@ function renderHarness(onOpenHistory?: (id: string) => void) {
 afterEach(() => {
   cleanup();
   __resetTableFocus();
+  __resetModalStack();
 });
 
 describe('ObjectDrawer', () => {
@@ -138,6 +151,22 @@ describe('ObjectDrawer', () => {
     await user.click(await screen.findByRole('button', { name: /Fullscreen/ }));
 
     expect(onOpenHistory).toHaveBeenCalledWith('test.0.h');
+    expect(screen.getByRole('region', { name: 'Object editor' })).toBeTruthy();
+  });
+
+  // The other half of E4 in manuel-tests.md: with that modal up, Escape belongs
+  // to the modal alone. The drawer's document-level listener sees the key too
+  // and has to stand down (hasOpenModal), or one Escape would close both.
+  it('stands down from Escape while a modal is on the stack', async () => {
+    const user = userEvent.setup();
+    renderHarness();
+    await user.click(screen.getByText('open-a'));
+    await screen.findByRole('region', { name: 'Object editor' });
+    await user.click(screen.getByText('open-modal'));
+    await screen.findByTestId('stacked-modal');
+
+    await user.keyboard('{Escape}');
+
     expect(screen.getByRole('region', { name: 'Object editor' })).toBeTruthy();
   });
 
