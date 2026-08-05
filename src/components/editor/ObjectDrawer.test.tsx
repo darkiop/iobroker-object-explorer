@@ -190,6 +190,16 @@ describe('ObjectDrawer', () => {
     expect(document.activeElement).toBe(screen.getByTestId('table'));
   });
 
+  it('renders exactly one close button — the body header owns it', async () => {
+    const user = userEvent.setup();
+    renderHarness();
+    await user.click(screen.getByText('open-a'));
+    await screen.findByRole('region', { name: 'Object editor' });
+    // The drawer frame used to stack its own X above the body's, so the
+    // header showed two identical buttons doing the same thing (B-35).
+    await waitFor(() => expect(screen.getAllByRole('button', { name: 'Close editor' })).toHaveLength(1));
+  });
+
   it('Escape does not discard an unsaved draft — it asks first', async () => {
     const user = userEvent.setup();
     renderHarness();

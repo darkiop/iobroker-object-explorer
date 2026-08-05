@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState, lazy, Suspense } from 'react';
-import { X } from 'lucide-react';
 import { useSelectionContext } from '../../context/SelectionContext';
 import { useAppSettingsContext } from '../../context/UIContext';
 import { hasOpenModal } from '../../hooks/useModalStack';
@@ -150,15 +149,10 @@ export default function ObjectDrawer({ objects, language, dateFormat, onOpenHist
         className="flex flex-col min-w-0 overflow-hidden border-l border-gray-200 dark:border-gray-700 max-md:!w-full"
         style={{ width: `${width}%` }}
       >
-        <div className="flex justify-end px-2 pt-2 shrink-0">
-          <button
-            onClick={closeAndFocusTable}
-            aria-label={isEn ? 'Close editor' : 'Editor schließen'}
-            className="p-1 rounded text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700"
-          >
-            <X size={15} />
-          </button>
-        </div>
+        {/* No close button here: the body's own header already carries one
+            (ObjectEditor), and stacking a second X directly above it was pure
+            duplication (B-35). `closeAndFocusTable` still reaches it as
+            `onClose` below. */}
         <div className="flex-1 min-h-0">
           <Suspense fallback={null}>
             <ObjectEditor

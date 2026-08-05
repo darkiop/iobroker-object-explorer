@@ -337,7 +337,14 @@ export default function ObjectEditor({
                   <Wrench size={15} />
                 </button>
               )}
-              <button onClick={onClose} className="p-1 rounded text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700">
+              {/* The only close affordance in the editor since B-35 removed the
+                  drawer's duplicate — it carries the label the other one had. */}
+              <button
+                onClick={onClose}
+                aria-label={isEn ? 'Close editor' : 'Editor schließen'}
+                title={isEn ? 'Close editor' : 'Editor schließen'}
+                className="p-1 rounded text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700"
+              >
                 <X size={15} />
               </button>
             </div>
