@@ -3,6 +3,7 @@ import { X } from 'lucide-react';
 import { useSelectionContext } from '../../context/SelectionContext';
 import { useAppSettingsContext } from '../../context/UIContext';
 import { hasOpenModal } from '../../hooks/useModalStack';
+import { focusTableContainer } from '../../hooks/tableFocus';
 import ConfirmDialog from '../modals/ConfirmDialog';
 import { useEditorSelection } from './useEditorSelection';
 import type { IoBrokerObject } from '../../types/iobroker';
@@ -25,6 +26,18 @@ export default function ObjectDrawer({ objects, language, dateFormat, onOpenHist
   const { editorOpen, editInitialTab } = useSelectionContext();
   const { appSettings, handleSetDrawerWidth } = useAppSettingsContext();
   const { shownId, obj, pending, confirmPending, cancelPending, setDirty, relocate, close } = useEditorSelection(objects);
+  const regionRef = useRef<HTMLDivElement>(null);
+
+  // Closing leaves focus wherever it was — on the X button that just
+  // unmounted, or nowhere at all — so ↑/↓ afterwards went to `document.body`
+  // and did nothing. Hand it to the table, which is where the user continues
+  // (B-25). Runs before the dirty gate's ConfirmDialog mounts, so the dialog's
+  // focus trap still takes over and restores to the table on teardown instead
+  // of to a dead node.
+  const closeAndFocusTable = useCallback(() => {
+    close();
+    focusTableContainer();
+  }, [close]);
 
   // Escape must close the drawer through the dirty gate no matter where focus
   // currently sits. Opening the drawer (a row click) never moves focus into
@@ -38,16 +51,32 @@ export default function ObjectDrawer({ objects, language, dateFormat, onOpenHist
   // opened from the History tab) keeps owning Escape — the drawer must
   // defer to it exactly like App's handler does, without becoming a modal
   // itself (no useModalStack entry, no focus trap).
+  //
+  // Two-stage while focus sits in one of the drawer's own text fields (B-25):
+  // a field swallows ↑/↓ (and the table handler bails on INPUT/TEXTAREA
+  // anyway, see B-14), so whoever clicked into the JSON, Custom or Alias tab
+  // had no keyboard way back to the list. The first Escape only hands focus to
+  // the table and leaves the drawer standing; the second one — focus is on the
+  // table by then — closes as before, dirty gate included. Fields that revert
+  // their own draft on Escape (DetailsTab) still do, they do not stop
+  // propagation; losing focus after a revert is the same gesture continued.
   useEffect(() => {
     if (!editorOpen) return;
     function onKeyDown(e: KeyboardEvent) {
       if (e.key !== 'Escape') return;
       if (hasOpenModal()) return;
-      close();
+      const active = document.activeElement as HTMLElement | null;
+      const inOwnField = active !== null
+        && regionRef.current?.contains(active) === true
+        && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.isContentEditable);
+      // Only step out of the field when there is a table to step into —
+      // otherwise Escape would do nothing at all.
+      if (inOwnField && focusTableContainer()) return;
+      closeAndFocusTable();
     }
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
-  }, [editorOpen, close]);
+  }, [editorOpen, closeAndFocusTable]);
 
   // The drawer deliberately does NOT take focus when it opens. `StateList`
   // handles ↑/↓ through an onKeyDown on its own container, which only sees
@@ -114,6 +143,7 @@ export default function ObjectDrawer({ objects, language, dateFormat, onOpenHist
         onDoubleClick={() => handleSetDrawerWidth(40)}
       />
       <div
+        ref={regionRef}
         role="region"
         aria-label={isEn ? 'Object editor' : 'Objekt-Editor'}
         tabIndex={-1}
@@ -122,7 +152,7 @@ export default function ObjectDrawer({ objects, language, dateFormat, onOpenHist
       >
         <div className="flex justify-end px-2 pt-2 shrink-0">
           <button
-            onClick={close}
+            onClick={closeAndFocusTable}
             aria-label={isEn ? 'Close editor' : 'Editor schließen'}
             className="p-1 rounded text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700"
           >
@@ -138,7 +168,7 @@ export default function ObjectDrawer({ objects, language, dateFormat, onOpenHist
               language={language}
               dateFormat={dateFormat}
               initialTab={editInitialTab}
-              onClose={close}
+              onClose={closeAndFocusTable}
               onOpenHistory={() => onOpenHistory(shownId)}
               onRelocated={relocate}
               onDirtyChange={setDirty}

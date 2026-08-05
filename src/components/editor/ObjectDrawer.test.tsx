@@ -2,8 +2,9 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, waitFor, cleanup, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import ObjectDrawer from './ObjectDrawer';
+import { registerTableContainer, __resetTableFocus } from '../../hooks/tableFocus';
 import { SelectionContextProvider, useSelectionContext } from '../../context/SelectionContext';
 import { ToastProvider } from '../../context/ToastContext';
 import { UIContextProvider } from '../../context/UIContext';
@@ -38,9 +39,14 @@ const objects: Record<string, IoBrokerObject> = {
 
 function Harness({ onOpenHistory = () => {} }: { onOpenHistory?: (id: string) => void }) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const tableRef = useRef<HTMLDivElement>(null);
   const { setSelectedId, setEditorOpen } = useSelectionContext();
+  // Stands in for StateList's scroll container: the element that owns the ↑/↓
+  // handler and that the drawer hands focus back to (B-25).
+  useEffect(() => (tableRef.current ? registerTableContainer(tableRef.current) : undefined), []);
   return (
     <div ref={containerRef}>
+      <div ref={tableRef} tabIndex={0} data-testid="table" />
       <button onClick={() => { setSelectedId('test.0.a'); setEditorOpen(true); }}>open-a</button>
       <button onClick={() => { setSelectedId('test.0.h'); setEditorOpen(true); }}>open-h</button>
       <ObjectDrawer
@@ -71,6 +77,7 @@ function renderHarness(onOpenHistory?: (id: string) => void) {
 // never registers — without this, each test's render() stacks on the previous one.
 afterEach(() => {
   cleanup();
+  __resetTableFocus();
 });
 
 describe('ObjectDrawer', () => {
@@ -132,6 +139,55 @@ describe('ObjectDrawer', () => {
 
     expect(onOpenHistory).toHaveBeenCalledWith('test.0.h');
     expect(screen.getByRole('region', { name: 'Object editor' })).toBeTruthy();
+  });
+
+  // B-25: clicking into one of the drawer's text fields used to be a keyboard
+  // dead end — the ↑/↓ handler sits on StateList's container, which never sees
+  // events from the drawer subtree, and Escape closed the drawer instead of
+  // handing focus back. Escape is two-stage now: out of the field first, out
+  // of the drawer second.
+  it('Escape in a drawer text field returns focus to the table and leaves the drawer open', async () => {
+    const user = userEvent.setup();
+    renderHarness();
+    await user.click(screen.getByText('open-a'));
+    await screen.findByRole('region', { name: 'Object editor' });
+    await user.click(await screen.findByRole('button', { name: 'JSON' }));
+    const textarea = await screen.findByRole('textbox');
+    textarea.focus();
+
+    await user.keyboard('{Escape}');
+
+    expect(document.activeElement).toBe(screen.getByTestId('table'));
+    expect(screen.getByRole('region', { name: 'Object editor' })).toBeTruthy();
+  });
+
+  it('a second Escape — focus back on the table — closes the drawer', async () => {
+    const user = userEvent.setup();
+    renderHarness();
+    await user.click(screen.getByText('open-a'));
+    await screen.findByRole('region', { name: 'Object editor' });
+    await user.click(await screen.findByRole('button', { name: 'JSON' }));
+    (await screen.findByRole('textbox')).focus();
+
+    await user.keyboard('{Escape}');
+    await user.keyboard('{Escape}');
+
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Object editor' })).toBeNull());
+  });
+
+  it('closing the drawer hands focus to the table, not to document.body', async () => {
+    const user = userEvent.setup();
+    renderHarness();
+    await user.click(screen.getByText('open-a'));
+    await screen.findByRole('region', { name: 'Object editor' });
+
+    // The X sits inside the drawer, so without an explicit hand-off focus
+    // would land on <body> when it unmounts and every arrow key after it
+    // would go nowhere.
+    await user.click(screen.getByRole('button', { name: 'Close editor' }));
+
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Object editor' })).toBeNull());
+    expect(document.activeElement).toBe(screen.getByTestId('table'));
   });
 
   it('Escape does not discard an unsaved draft — it asks first', async () => {

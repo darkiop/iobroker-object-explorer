@@ -98,7 +98,7 @@ Ein ungespeicherter JSON-Entwurf darf nicht still verlorengehen, wenn die Auswah
 
 D5 und D5b prüfen die Rückmeldung nach dem Speichern. Seit dem Vollfix von B-26 hat `showToast` keinen Vorgabewert mehr — jeder Aufruf muss seinen Typ nennen, der Compiler erzwingt das. D5b geht deshalb bewusst über den Editor hinaus und probt die Fehlerpfade in Tabelle, Zwischenablage und Batch-Leiste.
 
-Vor jedem ↓ den Fokus aus dem JSON-Feld holen: in die leere Fläche **unter** den Tabellenzeilen klicken. Der Tabellen-Container hat `tabIndex={0}`, nimmt so den Fokus und wählt dabei keine Zeile aus. Steht der Cursor noch im Textfeld, bewegt ↓ ihn dort — der Tastatur-Handler der Tabelle steigt bei `INPUT`/`TEXTAREA` aus und sieht Ereignisse aus dem Drawer als Geschwisterknoten ohnehin nicht. Absicht, kein Defekt. Ein Klick auf eine andere Zeile löst dieselbe Rückfrage aus, prüft dann aber den Klick- statt den Pfeiltasten-Pfad.
+Vor jedem ↓ den Fokus aus dem JSON-Feld holen — seit dem Fix von B-25 reicht dafür **einmal Escape**: steht der Cursor in einem Textfeld des Drawers, gibt Escape nur den Fokus an die Tabelle ab und lässt den Drawer offen (erst das zweite Escape schließt ihn, siehe E5). Steht der Cursor noch im Textfeld, bewegt ↓ ihn dort — der Tastatur-Handler der Tabelle steigt bei `INPUT`/`TEXTAREA` aus und sieht Ereignisse aus dem Drawer als Geschwisterknoten ohnehin nicht. Absicht, kein Defekt. Ein Klick in die leere Fläche **unter** den Tabellenzeilen tut es weiterhin auch (der Container hat `tabIndex={0}` und wählt dabei keine Zeile aus). Ein Klick auf eine andere Zeile löst dieselbe Rückfrage aus, prüft dann aber den Klick- statt den Pfeiltasten-Pfad.
 
 <table width="100%">
 <colgroup>
@@ -112,7 +112,7 @@ Vor jedem ↓ den Fokus aus dem JSON-Feld holen: in die leere Fläche **unter** 
 <tbody>
 <tr><td>D1</td><td>JSON ändern, dann ↓</td><td>Zeile öffnen, JSON-Tab, Text ändern ohne zu speichern, ↓ drücken</td><td>„Änderungen verwerfen?" erscheint, Editor wechselt nicht</td><td>✅</td></tr>
 <tr><td>D2</td><td>Im Dialog abbrechen</td><td>In der Rückfrage aus D1 auf Abbrechen klicken</td><td>Markierung springt auf die ursprüngliche Zeile zurück, Entwurf steht noch</td><td>✅</td></tr>
-<tr><td>D3</td><td>Nochmal ↓, bestätigen</td><td>Erneut ↓ drücken, in der Rückfrage bestätigen</td><td>Wechselt, Entwurf verworfen</td><td>⛔ blockiert durch B-25</td></tr>
+<tr><td>D3</td><td>Nochmal ↓, bestätigen</td><td>Fokus per Escape aus dem JSON-Feld holen, erneut ↓ drücken, in der Rückfrage bestätigen</td><td>Wechselt, Entwurf verworfen</td><td>⬜ (war blockiert durch B-25, Fix eingespielt)</td></tr>
 <tr><td>D4</td><td>Details-Tab, Rolle ändern, dann ↓</td><td>Details-Tab öffnen, Rolle über das Dropdown ändern, ↓ drücken</td><td>Keine Rückfrage — speichert pro Feld</td><td>✅</td></tr>
 <tr><td>D5</td><td>JSON-Tab speichern</td><td>JSON ändern, Speichern klicken; dasselbe auf dem Alias-, Custom- und SmartName-Tab (vier getrennte Speicherpfade)</td><td><strong>Grüner</strong> Erfolgs-Toast, Drawer bleibt offen. Gegenprobe mit ungültigem JSON: weiterhin roter Fehler-Toast</td><td>✅ (nachgeprüft nach dem Fix von B-26)</td></tr>
 <tr><td>D5b</td><td>Fehler-Toasts außerhalb des Editors</td><td>DevTools → Netzwerk auf „Offline" stellen, dann nacheinander: in der Tabelle eine Rolle oder Einheit inline ändern · eine ID über das Kontextmenü kopieren (Zwischenablage blockieren, falls der Browser sie erlaubt) · mehrere Zeilen anhaken und über die Batch-Leiste eine Rolle setzen. Danach wieder online</td><td>Jeweils <strong>roter</strong> Fehler-Toast mit AlertCircle. Prüft die 14 Aufrufstellen, die der Vollfix von B-26 angefasst hat — sie lagen vorher nur zufällig richtig, weil der Vorgabewert <code>'error'</code> war</td><td>⬜</td></tr>
@@ -123,6 +123,8 @@ Vor jedem ↓ den Fokus aus dem JSON-Feld holen: in die leere Fläche **unter** 
 ## E · Escape
 
 Escape schließt den Drawer, auch wenn der Fokus noch in der Tabelle steht. Prüft zugleich, dass gestapelte Dialoge Vorrang haben und ein ungespeicherter Entwurf nicht kommentarlos verfällt.
+
+Seit dem Fix von B-25 ist Escape zweistufig, aber nur aus einem Textfeld des Drawers heraus: dort gibt es zuerst den Fokus an die Tabelle ab (E5), von überall sonst schließt es weiterhin beim ersten Druck (E1). E6 prüft die Kehrseite — wohin der Fokus nach dem Schließen geht.
 
 E4 scheiterte nicht am Escape, sondern schon am Öffnen: der „Vollbild"-Knopf im History-Tab rief erst `onClose()` und dann `onOpenHistory()`, riss den Drawer also weg, während das Modal ihn verdeckte — das war B-27. Seit dem Fix ruft er nur noch `onOpenHistory`. Ein Regressionstest in `ObjectDrawer.test.tsx` hält den Öffnen-Teil fest (Drawer steht nach dem Klick noch); was er nicht erreicht, ist der Escape-Teil danach und die Dialog-Oberfläche, wo die Stapelreihenfolge über die Montagereihenfolge der beiden `ui/Modal`-Portale entsteht. Beim Durchgang deshalb beides abgehen: Escape **und** X, einmal mit Drawer und einmal mit „Editor als Dialog".
 
@@ -137,9 +139,11 @@ E4 scheiterte nicht am Escape, sondern schon am Öffnen: der „Vollbild"-Knopf 
 <thead><tr><th align="left">#</th><th align="left">Test</th><th align="left">Schritte</th><th align="left">Erwartet</th><th align="left">2026-08-04</th></tr></thead>
 <tbody>
 <tr><td>E1</td><td>Zeile anklicken, ohne in den Drawer zu klicken Escape</td><td>Zeile anklicken, Fokus in der Tabelle lassen, Escape drücken</td><td>Drawer schließt, Auswahl bleibt erhalten</td><td>✅</td></tr>
-<tr><td>E2</td><td>JSON geändert, dann Escape</td><td>JSON-Tab ändern ohne zu speichern, Escape drücken</td><td>Rückfrage statt kommentarlos verwerfen</td><td>✅</td></tr>
+<tr><td>E2</td><td>JSON geändert, dann Escape</td><td>JSON-Tab ändern ohne zu speichern, Fokus aus dem Textfeld nehmen (Escape oder Klick in die Tabelle), Escape drücken</td><td>Rückfrage statt kommentarlos verwerfen</td><td>✅ (seit B-25 zweistufig: aus dem Textfeld heraus kostet dieselbe Prüfung zwei Escapes)</td></tr>
 <tr><td>E3</td><td>Escape bei geschlossenem Drawer</td><td>Ohne offenen Drawer per ↑/↓ einen Fokusrahmen setzen, Escape drücken</td><td>Nur der Fokusrahmen verschwindet</td><td>✅</td></tr>
 <tr><td>E4</td><td>History-Modal aus dem Editor öffnen, Escape</td><td>Datenpunkt mit History öffnen, im Editor das History-Symbol klicken, im Modal Escape drücken</td><td>Schließt nur das Modal, Drawer bleibt</td><td>⬜ (Fix zu B-27 eingespielt, Browser-Durchgang steht aus)</td></tr>
+<tr><td>E5</td><td>Escape aus einem Textfeld des Drawers</td><td>Zeile öffnen, in ein Textfeld klicken (JSON-, Custom- oder Alias-Tab), Escape drücken. Danach ohne Mausklick ↑/↓ drücken, dann ein zweites Mal Escape</td><td>Erstes Escape lässt den Drawer offen und gibt den Fokus an die Tabelle: ↑/↓ blättert sofort wieder. Zweites Escape schließt den Drawer wie E1 — mit ungespeichertem Entwurf mit Rückfrage. Prüft den Fix von B-25 (unbedingt auch mit unverändertem Entwurf, damit keine Rückfrage dazwischenkommt)</td><td>⬜</td></tr>
+<tr><td>E6</td><td>Fokus nach dem Schließen</td><td>Zeile öffnen, den Drawer über das X in der Kopfzeile schließen, dann ohne Mausklick ↑/↓ drücken</td><td>↑/↓ blättert weiter — der Fokus landet auf der Tabelle statt auf <code>&lt;body&gt;</code>. Gegenprobe mit Zweifenster-Modus (Drawer bleibt bei laufendem Editor stehen): der Fokus geht an die zuletzt bediente Liste</td><td>⬜</td></tr>
 </tbody>
 </table>
 

@@ -21,6 +21,7 @@ import { useToast } from '../../context/ToastContext';
 import { usePanelContext } from '../../context/PanelContext';
 import { useCommands, type Command } from '../../context/CommandContext';
 import { useRegisterCommands } from '../../hooks/useRegisterCommands';
+import { registerTableContainer, noteTableFocus } from '../../hooks/tableFocus';
 import { useFilterContext } from '../../context/FilterContext';
 import { useSelectionContext } from '../../context/SelectionContext';
 import { useAppSettingsContext } from '../../context/UIContext';
@@ -80,7 +81,12 @@ import { DEFAULT_COLS, BUILTIN_DEFAULT_WIDTHS, BUILTIN_MIN_WIDTHS, BUILTIN_MAX_W
 function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allObjectIds, exportIds, onNavigateTo, onOpenInOtherPanel, forceHideToolbarLabels, visibleColsOverride, onVisibleColsChange, groupByPathOverride, onToggleGroupByPathOverride, historyIds, smartIds, onVisibleIdsChange, dragEnabled = false, onDropAlias }: StateListProps, ref: React.ForwardedRef<StateListHandle>) {
   const { panelId, colFilters, handleColFilterChange: onColFilterChange, pattern, treeFilter, handleClearTreeFilter: onClearTreeFilter, sidebarToggleSeq, fulltextEnabled, handleTreeScope, resetAllFilters } = usePanelContext();
   const { setFocusedPanel } = useCommands();
-  const markFocused = React.useCallback(() => setFocusedPanel(panelId), [setFocusedPanel, panelId]);
+  // Also feeds the table-focus registry, so the drawer knows which list to
+  // hand focus back to in dual-pane mode — see tableFocus.ts (B-25).
+  const markFocused = React.useCallback(() => {
+    setFocusedPanel(panelId);
+    noteTableFocus(containerRef.current);
+  }, [setFocusedPanel, panelId]);
   const { treeSearch } = useFilterContext();
   const { selectedId, setSelectedId: onSelect, setHistoryModalId: _setHistoryModalId, setEnumManagerOpen, setAliasReplaceInitialStr, setEditInitialTab, setAutoAliasDeviceId, setAutoAliasSourceIds, editorOpen, editorSurface, setEditorOpen } = useSelectionContext();
   // The drawer is the editing surface once it's open — a stray click on a row's
@@ -279,6 +285,15 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
       if (ro) ro.disconnect();
       else window.removeEventListener('resize', measure);
     };
+  }, []);
+
+  // The drawer sits in a sibling subtree and has no ref to this container, but
+  // has to give focus back to it when the user leaves one of its text fields
+  // (B-25). Registering here keeps that a lookup instead of a prop chain.
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+    return registerTableContainer(container);
   }, []);
 
   useEffect(() => {
