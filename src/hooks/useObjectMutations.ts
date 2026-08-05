@@ -254,9 +254,18 @@ export function useDeleteSubtree() {
   });
 }
 
+/**
+ * Marks the rename/move mutation, which is the one operation that makes an id
+ * disappear *while the editor is meant to follow it*. `useEditorSelection`
+ * watches this key to tell that apart from a delete-from-elsewhere — see the
+ * vanish effect there (B-28).
+ */
+export const RELOCATE_MUTATION_KEY = ['relocate-datapoint'] as const;
+
 export function useRenameDatapoint() {
   const queryClient = useQueryClient();
   return useMutation({
+    mutationKey: RELOCATE_MUTATION_KEY,
     mutationFn: ({ oldId, newId, obj, currentVal }: {
       oldId: string;
       newId: string;

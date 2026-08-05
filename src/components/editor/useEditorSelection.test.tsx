@@ -1,11 +1,24 @@
-import { describe, it, expect, afterEach } from 'vitest';
-import { render, screen, waitFor, cleanup } from '@testing-library/react';
+import { describe, it, expect, afterEach, vi } from 'vitest';
+import { render, screen, waitFor, cleanup, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
+import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { useEditorSelection } from './useEditorSelection';
+import { useRenameDatapoint } from '../../hooks/useStates';
+import { queryKeys } from '../../hooks/queryKeys';
 import { SelectionContextProvider, useSelectionContext } from '../../context/SelectionContext';
 import { UIContextProvider } from '../../context/UIContext';
 import type { IoBrokerObject } from '../../types/iobroker';
+
+// The rename case below drives the real mutation, so only the HTTP call itself
+// is stubbed — the cache patch in its onSuccess is the part under test.
+vi.mock('../../api/iobroker', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../api/iobroker')>();
+  return { ...actual, renameDatapoint: vi.fn(async () => {}) };
+});
+
+const { renameDatapoint } = await import('../../api/iobroker');
+const mockRenameDatapoint = renameDatapoint as ReturnType<typeof vi.fn>;
 
 const initialObjects: Record<string, IoBrokerObject> = {
   'test.0.a': { _id: 'test.0.a', type: 'state', common: { name: 'Alpha', type: 'number', read: true, write: true }, native: {} } as IoBrokerObject,
@@ -41,9 +54,14 @@ function Harness() {
 
 function renderHarness() {
   // SelectionContextProvider reads UIContext (to resolve editorSurface), so
-  // it must be mounted inside UIContextProvider — same as App.tsx.
+  // it must be mounted inside UIContextProvider — same as App.tsx. The query
+  // client is there for the hook's `useIsMutating` (the relocate guard), not
+  // for this harness's own data.
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   return render(
-    <UIContextProvider><SelectionContextProvider><Harness /></SelectionContextProvider></UIContextProvider>,
+    <QueryClientProvider client={qc}>
+      <UIContextProvider><SelectionContextProvider><Harness /></SelectionContextProvider></UIContextProvider>
+    </QueryClientProvider>,
   );
 }
 
@@ -181,5 +199,91 @@ describe('useEditorSelection', () => {
     await user.click(screen.getByText('close'));
     expect(screen.getByTestId('editorOpen').textContent).toBe('true');
     expect(screen.getByTestId('pendingKind').textContent).toBe('close');
+  });
+});
+
+// Browser case F1 in manuel-tests.md, driven through the real pieces: the
+// mutation patches the object map in its own onSuccess, the modal's per-call
+// onSuccess then relocates. Both land in the same chain but not necessarily in
+// the same React commit, and the render in between is the one that used to see
+// "the shown id is gone from the map" and close the editor.
+function RenameHarness() {
+  const { editorOpen, setSelectedId, setEditorOpen } = useSelectionContext();
+  const { data: objects } = useQuery({
+    queryKey: queryKeys.objects.all,
+    queryFn: async () => initialObjects,
+    staleTime: Infinity,
+  });
+  const { shownId, relocate } = useEditorSelection(objects ?? {});
+  const rename = useRenameDatapoint();
+  return (
+    <div>
+      <button onClick={() => { setSelectedId('test.0.a'); setEditorOpen(true); }}>open-a</button>
+      <button
+        onClick={() => rename.mutate(
+          { oldId: 'test.0.a', newId: 'test.0.renamed', obj: initialObjects['test.0.a'] },
+          // Exactly what RenameDatapointModal does on success.
+          { onSuccess: () => relocate('test.0.renamed') },
+        )}
+      >
+        rename-a
+      </button>
+      <div data-testid="editorOpen">{String(editorOpen)}</div>
+      <div data-testid="shownId">{shownId ?? ''}</div>
+    </div>
+  );
+}
+
+describe('useEditorSelection — rename through the real mutation', () => {
+  it('keeps the editor open and follows the new id', async () => {
+    const user = userEvent.setup();
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <UIContextProvider><SelectionContextProvider><RenameHarness /></SelectionContextProvider></UIContextProvider>
+      </QueryClientProvider>,
+    );
+    await waitFor(() => expect(screen.getByText('rename-a')).toBeTruthy());
+    await user.click(screen.getByText('open-a'));
+    await waitFor(() => expect(screen.getByTestId('shownId').textContent).toBe('test.0.a'));
+
+    await user.click(screen.getByText('rename-a'));
+
+    await waitFor(() => expect(screen.getByTestId('shownId').textContent).toBe('test.0.renamed'));
+    expect(screen.getByTestId('editorOpen').textContent).toBe('true');
+  });
+
+  // The failing half of F1. `renameDatapoint` is PUT-new + DELETE-old, and the
+  // adapter pushes an objectChange for the deleted old id over the socket —
+  // which can reach the object map *before* the fetch promise resolves, i.e.
+  // before `relocate` has moved the editor off the old id. The editor then sees
+  // its own shown id vanish and takes it for a delete-from-elsewhere.
+  it('stays open when the old id is dropped from the map before the rename resolves', async () => {
+    const user = userEvent.setup();
+    let resolveRename!: () => void;
+    mockRenameDatapoint.mockReturnValue(new Promise<void>((r) => { resolveRename = r; }));
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <UIContextProvider><SelectionContextProvider><RenameHarness /></SelectionContextProvider></UIContextProvider>
+      </QueryClientProvider>,
+    );
+    await user.click(screen.getByText('open-a'));
+    await waitFor(() => expect(screen.getByTestId('shownId').textContent).toBe('test.0.a'));
+
+    await user.click(screen.getByText('rename-a'));
+    // The realtime push, arriving while the mutation is still in flight. The
+    // tick is load-bearing: React Query notifies its observers through the
+    // notify manager, so without it the render that sees the id missing never
+    // happens and the case silently passes.
+    await act(async () => {
+      qc.setQueryData(queryKeys.objects.all, { 'test.0.b': initialObjects['test.0.b'] });
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(screen.getByTestId('editorOpen').textContent).toBe('true');
+
+    await act(async () => { resolveRename(); });
+    await waitFor(() => expect(screen.getByTestId('shownId').textContent).toBe('test.0.renamed'));
+    expect(screen.getByTestId('editorOpen').textContent).toBe('true');
   });
 });

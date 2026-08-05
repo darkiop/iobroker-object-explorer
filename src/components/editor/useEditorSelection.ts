@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useIsMutating } from '@tanstack/react-query';
 import { useSelectionContext } from '../../context/SelectionContext';
+import { RELOCATE_MUTATION_KEY } from '../../hooks/useObjectMutations';
 import type { IoBrokerObject } from '../../types/iobroker';
 
 /**
@@ -65,7 +67,22 @@ export function useEditorSelection(objects: Record<string, IoBrokerObject>): Edi
   if (liveObj) resolvedForRef.current = shownId;
   const resolvedOnce = resolvedForRef.current === shownId;
 
+  // A rename or move is the one case where the shown id legitimately vanishes
+  // from the map without the object being gone: `renameDatapoint` is PUT-new +
+  // DELETE-old, and the deletion reaches the map (the adapter's objectChange
+  // push, or the mutation's own cache patch) before the mutation resolves and
+  // `relocate()` moves the editor onto the new id. The effect below would read
+  // that render as a delete-from-elsewhere and close the editor; the relocate
+  // arriving a moment later then re-points `shownId` at an editor that is
+  // already shut (B-28, browser cases F1/F2). Standing down for the duration of
+  // the mutation is enough: `relocate()` runs inside its success handler, i.e.
+  // while it still counts as pending, so by the time this unblocks the editor
+  // sits on the new id. A rename that fails leaves the old id in place and has
+  // nothing to close over either.
+  const relocating = useIsMutating({ mutationKey: RELOCATE_MUTATION_KEY }) > 0;
+
   useEffect(() => {
+    if (relocating) return;
     if (!editorOpen || shownId === null || liveObj || !resolvedOnce) return;
     // The object behind the shown draft is gone — deleted from somewhere
     // other than this editor's own Delete button (a row menu, a subtree or
@@ -88,7 +105,7 @@ export function useEditorSelection(objects: Record<string, IoBrokerObject>): Edi
     } else {
       setEditorOpen(false);
     }
-  }, [editorOpen, shownId, liveObj, resolvedOnce, selectedId, setEditorOpen]);
+  }, [relocating, editorOpen, shownId, liveObj, resolvedOnce, selectedId, setEditorOpen]);
 
   // The only close gate either surface has. A caller that already handled its
   // own confirmation (e.g. a delete that makes the draft moot) must clear the
