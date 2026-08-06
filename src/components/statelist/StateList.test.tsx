@@ -340,7 +340,9 @@ describe('StateList — column refit follows the container width', () => {
       // Same width as at mount — an observer callback alone must not refit,
       // or every unrelated resize notification would rewrite the widths.
       ro.fire(container);
-      await new Promise((r) => setTimeout(r, 200));
+      // Comfortably past REFIT_DEBOUNCE_MS (120 ms) even on a loaded machine —
+      // a run alongside the production build tripped the tighter margin.
+      await new Promise((r) => setTimeout(r, 500));
       expect(localStorage.getItem(LS_WIDTHS)).toBeNull();
 
       // The drawer closing: the container really did get wider.
@@ -366,7 +368,9 @@ describe('StateList — column refit follows the container width', () => {
       // the fit itself that makes that happen.
       width.set(1194);
       ro.fire(container);
-      await new Promise((r) => setTimeout(r, 200));
+      // Comfortably past REFIT_DEBOUNCE_MS (120 ms) even on a loaded machine —
+      // a run alongside the production build tripped the tighter margin.
+      await new Promise((r) => setTimeout(r, 500));
 
       expect(localStorage.getItem(LS_WIDTHS)).toBeNull();
     } finally {
@@ -397,6 +401,38 @@ describe('StateListToolbar — lit means "deviates from the default"', () => {
     expect(toggleByTitle(/alias source\/target lines/).className).not.toContain(LIT);
     expect(toggleByTitle(/flat view|grouped view/).className).not.toContain(LIT);
     expect(toggleByTitle(/full paths|Shorten paths/).className).not.toContain(LIT);
+  });
+
+  // B-39: this was the only toggle in the row that changed its icon with its
+  // state, and swapped to a third glyph on hover — so after a click the control
+  // no longer looked like the one that had just been used.
+  it('keeps one glyph on the grouping toggle across a state change', () => {
+    renderList();
+    const iconOf = (b: HTMLElement) => b.querySelector('svg')?.getAttribute('class') ?? '';
+    const before = iconOf(toggleByTitle(/flat view|grouped view/));
+    expect(before).toContain('lucide-folder-open');
+
+    fireEvent.click(toggleByTitle(/flat view|grouped view/));
+
+    const after = toggleByTitle(/flat view|grouped view/);
+    expect(iconOf(after)).toBe(before);
+    // The hover swap rendered a second, hidden icon next to the visible one.
+    expect(after.querySelectorAll('svg').length).toBe(1);
+  });
+
+  // Same pass as B-39: the shorten-paths button used to be rendered only while
+  // grouping was on, so the row grew and shrank and everything to its right
+  // moved. It stays, disabled, when it has nothing to act on.
+  it('keeps the shorten-paths toggle in place, disabled, in the flat view', () => {
+    renderList();
+    const shorten = () => toggleByTitle(/full paths|Shorten paths|grouped view only|Only applies/);
+    expect((shorten() as HTMLButtonElement).disabled).toBe(false);
+
+    fireEvent.click(toggleByTitle(/flat view|grouped view/));
+
+    const after = shorten() as HTMLButtonElement;
+    expect(after).toBeTruthy();
+    expect(after.disabled).toBe(true);
   });
 
   it('lights a toggle once it is moved off its default', () => {

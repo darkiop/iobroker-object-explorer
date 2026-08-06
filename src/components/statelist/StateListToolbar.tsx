@@ -1,5 +1,5 @@
 import React from 'react';
-import { X, History, Maximize2, Trash2, Plus, Link2, Download, Wand2, Upload, Tag, BarChart2, RotateCcw, EyeOff, Indent, FolderOpen, List, AlignLeft, FolderX, Database, ArchiveRestore, MoreHorizontal } from 'lucide-react';
+import { X, History, Maximize2, Trash2, Plus, Link2, Download, Wand2, Upload, Tag, BarChart2, RotateCcw, EyeOff, Indent, FolderOpen, AlignLeft, FolderX, Database, ArchiveRestore, MoreHorizontal } from 'lucide-react';
 import { isGlobPattern } from '../../api/iobroker';
 import { getDefaultAppSettings } from '../../context/UIContext';
 import ColPicker from '../ui/ColPicker';
@@ -384,22 +384,31 @@ export default function StateListToolbar({
           title={groupByPath ? (isEn ? 'Switch to flat view' : 'Flache Ansicht') : (isEn ? 'Switch to grouped view' : 'Gruppierte Ansicht')}
           className={toggleClass(groupByPath !== SETTING_DEFAULTS.groupByPath)}
         >
-          <span className="group/gbp">
-            {groupByPath
-              ? <><FolderOpen size={17} className="group-hover/gbp:hidden" /><List size={17} className="hidden group-hover/gbp:block" /></>
-              : <><List size={17} className="group-hover/gbp:hidden" /><FolderOpen size={17} className="hidden group-hover/gbp:block" /></>
-            }
-          </span>
+          {/* One fixed glyph, like every other toggle in this row (B-39). It
+              used to render FolderOpen while grouping was on, List while it was
+              off, and swap to the other on hover — three appearances for one
+              control, so the button the user had just clicked no longer looked
+              like the one they clicked. FolderOpen stays because it names the
+              *feature* (grouping, same icon as the tree), not the current
+              state; `title` says which way the next click goes and the
+              highlight says where the setting stands. */}
+          <FolderOpen size={17} />
         </button>
-        {groupByPath && (
-          <button
-            onClick={onToggleShortenGroupPaths}
-            title={shortenGroupPaths ? (isEn ? 'Show full paths' : 'Vollständige Pfade anzeigen') : (isEn ? 'Shorten paths' : 'Pfade kürzen')}
-            className={toggleClass(shortenGroupPaths !== SETTING_DEFAULTS.shortenGroupPaths)}
-          >
-            <Indent size={17} />
-          </button>
-        )}
+        {/* Shown in both views, inert in the flat one: there are no group paths
+            to shorten without groups. Rendering it conditionally made the row
+            gain and lose a button on every grouping toggle, which moved every
+            control to its right — the same "the toolbar rearranges under you"
+            complaint as the icon swap next door (B-39). */}
+        <button
+          onClick={onToggleShortenGroupPaths}
+          disabled={!groupByPath}
+          title={!groupByPath
+            ? (isEn ? 'Only applies to the grouped view' : 'Nur in der gruppierten Ansicht wirksam')
+            : shortenGroupPaths ? (isEn ? 'Show full paths' : 'Vollständige Pfade anzeigen') : (isEn ? 'Shorten paths' : 'Pfade kürzen')}
+          className={`${toggleClass(groupByPath && shortenGroupPaths !== SETTING_DEFAULTS.shortenGroupPaths)} disabled:opacity-40`}
+        >
+          <Indent size={17} />
+        </button>
         <button
           onClick={onFitToContainer}
           title={isEn ? 'Stretch columns to 100%' : 'Spalten auf 100% strecken'}
