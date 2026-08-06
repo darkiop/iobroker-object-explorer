@@ -58,9 +58,10 @@ vi.mock('../tabs/DetailsTab', () => ({
   default: () => <div data-testid="details-tab-content">Details</div>,
 }))
 vi.mock('../tabs/JsonTab', () => ({
-  default: ({ draft, onDraftChange }: { draft: string; onDraftChange: (v: string) => void }) => (
+  default: ({ draft, onDraftChange, stale, onReload }: { draft: string; onDraftChange: (v: string) => void; stale?: boolean; onReload?: () => void }) => (
     <div data-testid="json-tab-content">
       <textarea data-testid="json-textarea" value={draft} onChange={(e) => onDraftChange(e.target.value)} />
+      {stale && <button data-testid="json-stale" onClick={onReload}>stale</button>}
     </div>
   ),
 }))
@@ -258,5 +259,75 @@ describe('ObjectEditor — drawer contract', () => {
     renderEditor({ onRelocateArmed })
     fireEvent.click(screen.getByRole('button', { name: /Move/ }))
     expect(onRelocateArmed).toHaveBeenLastCalledWith(true)
+  })
+})
+
+// B-23: the JSON draft was seeded once at mount and never re-seeded, so a
+// Details-tab edit — which saves per field and refreshes `obj` — left the JSON
+// tab showing the pre-edit snapshot, reporting itself dirty without anyone
+// typing there, and, on Save, PUTting the stale object back over the edit.
+describe('ObjectEditor — the JSON draft follows the object', () => {
+  const NEW_NAME = 'Renamed by the Details tab'
+
+  function objWithName(name: string): IoBrokerObject {
+    return makeObj(STATE_ID, {
+      common: { name, type: 'number', role: 'value', read: true, write: true },
+    })
+  }
+
+  it('re-seeds an untouched draft when the object changes underneath', () => {
+    const { rerender } = render(
+      <ObjectEditor id={STATE_ID} obj={objWithName('Temperature')} onClose={vi.fn()} language="en" initialTab="json" />,
+    )
+    expect((screen.getByTestId('json-textarea') as HTMLTextAreaElement).value).toContain('Temperature')
+
+    rerender(
+      <ObjectEditor id={STATE_ID} obj={objWithName(NEW_NAME)} onClose={vi.fn()} language="en" initialTab="json" />,
+    )
+
+    expect((screen.getByTestId('json-textarea') as HTMLTextAreaElement).value).toContain(NEW_NAME)
+    expect(screen.queryByTestId('json-stale')).toBeNull()
+  })
+
+  it('reports no unsaved changes after such a re-seed', () => {
+    const onDirtyChange = vi.fn()
+    const { rerender } = render(
+      <ObjectEditor id={STATE_ID} obj={objWithName('Temperature')} onClose={vi.fn()} language="en" initialTab="json" onDirtyChange={onDirtyChange} />,
+    )
+    rerender(
+      <ObjectEditor id={STATE_ID} obj={objWithName(NEW_NAME)} onClose={vi.fn()} language="en" initialTab="json" onDirtyChange={onDirtyChange} />,
+    )
+    // Without the re-seed the editor called this with `true` — a draft nobody
+    // typed in, which then armed the host's discard prompt.
+    expect(onDirtyChange).toHaveBeenLastCalledWith(false)
+  })
+
+  it('keeps a typed draft and flags the conflict instead of silently dropping either side', () => {
+    const { rerender } = render(
+      <ObjectEditor id={STATE_ID} obj={objWithName('Temperature')} onClose={vi.fn()} language="en" initialTab="json" />,
+    )
+    fireEvent.change(screen.getByTestId('json-textarea'), { target: { value: '{"typed":true}' } })
+
+    rerender(
+      <ObjectEditor id={STATE_ID} obj={objWithName(NEW_NAME)} onClose={vi.fn()} language="en" initialTab="json" />,
+    )
+
+    expect((screen.getByTestId('json-textarea') as HTMLTextAreaElement).value).toBe('{"typed":true}')
+    expect(screen.getByTestId('json-stale')).toBeDefined()
+  })
+
+  it('discard-and-reload drops the typed draft and clears the flag', () => {
+    const { rerender } = render(
+      <ObjectEditor id={STATE_ID} obj={objWithName('Temperature')} onClose={vi.fn()} language="en" initialTab="json" />,
+    )
+    fireEvent.change(screen.getByTestId('json-textarea'), { target: { value: '{"typed":true}' } })
+    rerender(
+      <ObjectEditor id={STATE_ID} obj={objWithName(NEW_NAME)} onClose={vi.fn()} language="en" initialTab="json" />,
+    )
+
+    fireEvent.click(screen.getByTestId('json-stale'))
+
+    expect((screen.getByTestId('json-textarea') as HTMLTextAreaElement).value).toContain(NEW_NAME)
+    expect(screen.queryByTestId('json-stale')).toBeNull()
   })
 })

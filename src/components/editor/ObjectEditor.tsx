@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, lazy, Suspense } from 'react';
+import { useState, useEffect, useMemo, useRef, lazy, Suspense } from 'react';
 import { X, Save, Wrench, Trash2, Copy, PenLine, FolderInput, Lock } from 'lucide-react';
 import { usePutObject, useExtendObject, useStateDetail, useSetState, useAllRoles, useAllUnits, useDeleteObject, useAllObjects, useRoomEnums, useFunctionEnums, useUpdateRoomMembership, useUpdateFunctionMembership, useCustomSupportedInstances, useObjectFresh, useScriptUsages } from '../../hooks/useStates';
 import { hasHistory } from '../../api/iobroker';
@@ -60,8 +60,12 @@ export default function ObjectEditor({
     return `http://${host}:${appSettings.adminPort}`;
   })();
   const [tab, setTab] = useState<Tab>(initialTab ?? 'details');
-  const [draft, setDraft] = useState(() => JSON.stringify(obj, null, 2));
+  const serializedObj = useMemo(() => JSON.stringify(obj, null, 2), [obj]);
+  const [draft, setDraft] = useState(serializedObj);
   const [jsonError, setJsonError] = useState<string | null>(null);
+  /** The object moved on while the JSON draft carried unsaved edits — saving
+   *  now would push the stale snapshot over the newer object (B-23). */
+  const [jsonStale, setJsonStale] = useState(false);
   const [expertMode, setExpertMode] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [showCopy, setShowCopy] = useState(false);
@@ -136,8 +140,33 @@ export default function ObjectEditor({
     setFnEnumId(nextFn);
   }, [id, obj.enums]);
 
+  // The JSON draft is seeded once at mount, and the editor is keyed by the
+  // *shown id* — so it survives the object changing underneath it. Details-tab
+  // edits save per field, which is exactly that case: `obj` came back from the
+  // query cache while the textarea still held the pre-edit snapshot. Three
+  // things followed from that (B-23): the JSON tab showed stale content, it
+  // reported itself dirty although nobody had typed there (arming the discard
+  // gate and blocking selection-following), and Save PUT the old snapshot back,
+  // silently undoing the Details edit.
+  //
+  // Re-seeding only while the draft is untouched is what keeps this safe: the
+  // ref holds the serialization the draft was seeded from, so "untouched" is
+  // `draft === lastSeeded`. Keying the whole editor on a revision instead would
+  // remount it and throw away every other tab's draft on each keystroke.
+  const seededFromRef = useRef(serializedObj);
+  useEffect(() => {
+    if (seededFromRef.current === serializedObj) return;
+    const untouched = draft === seededFromRef.current;
+    seededFromRef.current = serializedObj;
+    if (untouched) setDraft(serializedObj);
+    // Typed-in edits are never discarded silently. The draft stays, and the
+    // banner in the JSON tab says the object moved on — the user decides
+    // whether to keep typing or reload.
+    else setJsonStale(true);
+  }, [serializedObj, draft]);
+
   const isDirty = useMemo(() => {
-    if (tab === 'json') return draft !== JSON.stringify(obj, null, 2);
+    if (tab === 'json') return draft !== serializedObj;
     if (tab === 'alias') {
       const orig = obj.common.alias;
       if (aliasSeparateIds) {
@@ -159,7 +188,7 @@ export default function ObjectEditor({
       return JSON.stringify(orig) !== JSON.stringify(next);
     }
     return false;
-  }, [tab, draft, obj, aliasSeparateIds, aliasId, aliasReadId, aliasWriteId, aliasRead, aliasWrite, customDraft, smartNameDraft]);
+  }, [tab, draft, serializedObj, obj, aliasSeparateIds, aliasId, aliasReadId, aliasWriteId, aliasRead, aliasWrite, customDraft, smartNameDraft]);
   useEffect(() => { onDirtyChange?.(isDirty); }, [isDirty, onDirtyChange]);
 
   // Arm the host's relocation guard for as long as a rename or move dialog is
@@ -190,7 +219,9 @@ export default function ObjectEditor({
     }
     setJsonError(null);
     putObject.mutate({ id, obj: parsed }, {
-      onSuccess: () => showToast(isEn ? 'Saved' : 'Gespeichert', 'success'),
+      // What was saved is now what the object says, so the conflict the banner
+      // warned about is resolved either way — the user chose to overwrite.
+      onSuccess: () => { setJsonStale(false); showToast(isEn ? 'Saved' : 'Gespeichert', 'success'); },
       onError: (err) => setJsonError((isEn ? 'Save failed: ' : 'Speichern fehlgeschlagen: ') + String(err)),
     });
   }
@@ -425,6 +456,9 @@ export default function ObjectEditor({
                 draft={draft}
                 jsonError={jsonError}
                 onDraftChange={(v) => { setDraft(v); setJsonError(null); }}
+                stale={jsonStale}
+                onReload={() => { setDraft(serializedObj); setJsonStale(false); setJsonError(null); }}
+                language={language}
               />
             )}
 

@@ -109,11 +109,37 @@ interface JsonTabProps {
   draft: string;
   jsonError: string | null;
   onDraftChange: (v: string) => void;
+  /** The object changed elsewhere (a Details-tab field, another client) while
+   *  this draft carried unsaved edits, so the draft no longer describes the
+   *  object it was seeded from — saving it would overwrite that change (B-23). */
+  stale?: boolean;
+  /** Drops the local edits and re-seeds the draft from the current object. */
+  onReload?: () => void;
+  language?: 'en' | 'de';
 }
 
-export default function JsonTab({ draft, jsonError, onDraftChange }: JsonTabProps) {
+export default function JsonTab({ draft, jsonError, onDraftChange, stale = false, onReload, language = 'en' }: JsonTabProps) {
+  const isEn = language === 'en';
   return (
     <>
+      {stale && (
+        <div className="px-5 py-2 flex items-center gap-2 text-xs text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/20 border-b border-amber-200 dark:border-amber-700/40 shrink-0">
+          <AlertTriangle size={13} className="shrink-0" />
+          <span className="flex-1">
+            {isEn
+              ? 'The object changed while you were editing. Saving overwrites that change.'
+              : 'Das Objekt hat sich während der Bearbeitung geändert. Speichern überschreibt diese Änderung.'}
+          </span>
+          {onReload && (
+            <button
+              onClick={onReload}
+              className="px-2 py-0.5 rounded border border-amber-300 dark:border-amber-700/60 hover:bg-amber-100 dark:hover:bg-amber-900/40 transition-colors"
+            >
+              {isEn ? 'Discard and reload' : 'Verwerfen und neu laden'}
+            </button>
+          )}
+        </div>
+      )}
       <JsonEditor value={draft} onChange={onDraftChange} />
       {jsonError && (
         <div className="px-5 py-2 flex items-center gap-2 text-xs text-red-500 bg-red-50 dark:bg-red-900/20 shrink-0">
