@@ -1682,8 +1682,12 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
       onCloseSepCtxMenu={() => setSepCtxMenu(null)}
       onCtxSetFilter={(id) => setDraftAndPropagate({ ...colFiltersDraft, id })}
       onCtxOptimize={(id) => { setOptimizeOpen(true); setOptimizePath(id); setCtxMenu(null); }}
-      onCtxEditRoom={(id) => setRoomEditId(id)}
-      onCtxEditFunction={(id) => setFnEditId(id)}
+      editLocked={editLocked}
+      // Refuse the request rather than park it: while the drawer is open the
+      // cell cannot act on it, and a parked one used to spring open as soon as
+      // the drawer closed (B-30). The menu entries render disabled to match.
+      onCtxEditRoom={(id) => { if (!editLocked) setRoomEditId(id); }}
+      onCtxEditFunction={(id) => { if (!editLocked) setFnEditId(id); }}
       onCtxEditObject={(id) => { onSelect(id); setEditInitialTab('details'); setEditorOpen(true); }}
       onCtxCopySource={(id) => setCopySourceId(id)}
       onCtxRename={(id) => setRenameId(id)}

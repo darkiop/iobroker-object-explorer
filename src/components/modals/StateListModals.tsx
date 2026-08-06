@@ -99,6 +99,12 @@ export interface StateListModalsProps {
   onCloseCtxMenu: () => void;
   onCloseSepCtxMenu: () => void;
 
+  /** True while the drawer owns editing, i.e. while the row's own inline cells
+   *  are locked. The two enum entries below open exactly those cells, so they
+   *  render disabled instead of queueing an edit that can only surface once the
+   *  drawer closes (B-30). */
+  editLocked?: boolean;
+
   // Context menu callbacks
   onCtxSetFilter: (id: string) => void;
   onCtxOptimize: (id: string) => void;
@@ -151,6 +157,7 @@ export default function StateListModals({
   onCloseAliasSource, onAliasSourceCreated,
   onCloseCopySource, onCloseRename, onRenamed, onCloseMove, onMoved,
   onCloseStats, onCloseCtxMenu, onCloseSepCtxMenu,
+  editLocked = false,
   onCtxSetFilter, onCtxOptimize, onCtxEditRoom, onCtxEditFunction,
   onCtxEditObject, onCtxCopySource, onCtxRename, onCtxMove,
   onCtxCreateAlias, onCtxAliasReplace, onCtxExportJson, onCtxDelete, onCtxShowHistory,
@@ -332,8 +339,14 @@ export default function StateListModals({
         }
         items.push({ icon: <Search size={13} />, label: isEn ? 'Set as filter' : 'Als Filter setzen', onClick: () => onCtxSetFilter(ctxId) });
         items.push({ icon: <BarChart2 size={13} />, label: isEn ? 'Set as filter & Optimize…' : 'Als Filter setzen & Optimieren…', onClick: () => onCtxOptimize(ctxId) });
-        items.push({ icon: <Plus size={13} />, label: isEn ? 'Edit room' : 'Raum bearbeiten', onClick: () => onCtxEditRoom(ctxId) });
-        items.push({ icon: <Zap size={13} />, label: isEn ? 'Edit function' : 'Funktion bearbeiten', onClick: () => onCtxEditFunction(ctxId) });
+        // Both open the row's inline dropdown, which the drawer locks — offering
+        // them anyway queued an edit that popped open the moment the drawer
+        // closed (B-30). The batch bar still reaches room and function.
+        const lockedHint = editLocked
+          ? (isEn ? 'Not available while the object editor is open' : 'Nicht verfügbar, solange der Objekt-Editor offen ist')
+          : undefined;
+        items.push({ icon: <Plus size={13} />, label: isEn ? 'Edit room' : 'Raum bearbeiten', onClick: () => onCtxEditRoom(ctxId), disabled: editLocked, title: lockedHint });
+        items.push({ icon: <Zap size={13} />, label: isEn ? 'Edit function' : 'Funktion bearbeiten', onClick: () => onCtxEditFunction(ctxId), disabled: editLocked, title: lockedHint });
         items.push({ icon: <FileEdit size={13} />, label: isEn ? 'Edit object' : 'Objekt bearbeiten', onClick: () => onCtxEditObject(ctxId) });
         if (onOpenInOtherPanel) {
           items.push({ icon: <Columns2 size={13} />, label: isEn ? 'Open in other panel' : 'Im anderen Panel öffnen', onClick: () => { onOpenInOtherPanel(ctxId); onCloseCtxMenu(); } });

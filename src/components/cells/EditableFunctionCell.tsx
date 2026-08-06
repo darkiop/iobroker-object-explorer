@@ -27,7 +27,16 @@ const EditableFunctionCell = React.memo(function EditableFunctionCell({ id, curr
   useEffect(() => {
     // Skip while locked: the context menu's "Edit function" action forces this
     // open independently of the click gate below, so it needs its own check.
-    if (forceEdit && !editing && !locked) {
+    if (forceEdit && locked) {
+      // Drop the request instead of holding it: `locked` flipping back to
+      // false re-runs this effect with `forceEdit` unchanged, which opened the
+      // dropdown by itself once the drawer closed (B-30). Only `onEditEnd`
+      // clears the request upstream, and a dropdown that never opened never
+      // reports its own close.
+      onEditEnd?.();
+      return;
+    }
+    if (forceEdit && !editing) {
       if (cellRef.current) setCellRect(cellRef.current.getBoundingClientRect());
       setEditing(true);
     }
