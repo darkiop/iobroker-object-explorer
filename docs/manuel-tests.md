@@ -271,7 +271,7 @@ Der Drawer klappt die Sidebar automatisch ein, um Platz zu schaffen. Prüft, das
 <tbody>
 <tr><td>K1</td><td>Sidebar offen, Drawer öffnen</td><td>Sidebar aufgeklappt lassen, Zeile anklicken</td><td>Sidebar klappt ein</td><td>✅</td></tr>
 <tr><td>K2</td><td>Drawer schließen</td><td>Drawer per X schließen</td><td>Sidebar kommt zurück</td><td>✅</td></tr>
-<tr><td>K3</td><td>Sidebar war schon eingeklappt, Drawer öffnen und schließen</td><td>Sidebar per <code>Ctrl+B</code> einklappen, dann Drawer öffnen und wieder schließen</td><td>Bleibt eingeklappt, und die Spalten passen sich beim Öffnen <em>und</em> Schließen an</td><td>⬜ (Fix zu B-21 eingespielt, Browser-Durchgang steht aus — genau der dort beschriebene Fall)</td></tr>
+<tr><td>K3</td><td>Sidebar war schon eingeklappt, Drawer öffnen und schließen</td><td>Sidebar per <code>Ctrl+B</code> einklappen, dann Drawer öffnen und wieder schließen</td><td>Bleibt eingeklappt, und die Spalten passen sich beim Öffnen <em>und</em> Schließen an</td><td>✅ (nachgeprüft nach dem Fix von B-21 — genau der dort beschriebene Fall, vorher blieb die Spaltenbreite stehen)</td></tr>
 <tr><td>K4</td><td>Drawer offen, Sidebar per <code>Ctrl+B</code> selbst aufklappen, Drawer schließen</td><td>Drawer öffnen (Sidebar klappt ein), <code>Ctrl+B</code> drücken, danach Drawer schließen</td><td>Bleibt offen — manuelle Entscheidung gewinnt</td><td>✅</td></tr>
 <tr><td>K5</td><td>App neu laden</td><td>Sidebar manuell auf einen Zustand setzen, Drawer öffnen und schließen, dann F5</td><td>Sidebar startet nach der zuletzt <strong>manuell</strong> gesetzten Vorliebe, nicht nach dem Auto-Einklappen</td><td>✅</td></tr>
 </tbody>
