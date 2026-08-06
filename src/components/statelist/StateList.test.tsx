@@ -375,3 +375,34 @@ describe('StateList — column refit follows the container width', () => {
     }
   });
 });
+
+// B-33: the toolbar's view toggles disagreed about what "lit" meant. Three of
+// the four styled themselves so that their own default state was highlighted,
+// which read as "something is switched on here" on a fresh install. The rule is
+// now one: lit means the setting deviates from its default.
+describe('StateListToolbar — lit means "deviates from the default"', () => {
+  const LIT = 'bg-blue-500/15';
+
+  function toggleByTitle(re: RegExp): HTMLButtonElement {
+    const match = screen.getAllByRole('button').find((b) => re.test(b.getAttribute('title') ?? ''));
+    if (!match) throw new Error(`no toolbar button matching ${re}`);
+    return match as HTMLButtonElement;
+  }
+
+  it('leaves every view toggle unlit while the settings are untouched', () => {
+    renderList();
+    // showDesc, groupByPath and shortenGroupPaths all default to true and used
+    // to light up in exactly that state.
+    expect(toggleByTitle(/description in Name column/).className).not.toContain(LIT);
+    expect(toggleByTitle(/alias source\/target lines/).className).not.toContain(LIT);
+    expect(toggleByTitle(/flat view|grouped view/).className).not.toContain(LIT);
+    expect(toggleByTitle(/full paths|Shorten paths/).className).not.toContain(LIT);
+  });
+
+  it('lights a toggle once it is moved off its default', () => {
+    renderList();
+    const desc = toggleByTitle(/description in Name column/);
+    fireEvent.click(desc);
+    expect(toggleByTitle(/description in Name column/).className).toContain(LIT);
+  });
+});

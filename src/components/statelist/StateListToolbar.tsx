@@ -1,10 +1,31 @@
 import React from 'react';
 import { X, History, Maximize2, Trash2, Plus, Link2, Download, Wand2, Upload, Tag, BarChart2, RotateCcw, EyeOff, Indent, FolderOpen, List, AlignLeft, FolderX, Database, ArchiveRestore, MoreHorizontal } from 'lucide-react';
 import { isGlobPattern } from '../../api/iobroker';
+import { getDefaultAppSettings } from '../../context/UIContext';
 import ColPicker from '../ui/ColPicker';
 import type { SortKey } from './StateListColumns';
 import type { IoBrokerObject } from '../../types/iobroker';
 import type { ExtraSeries } from '../history/HistoryChart';
+
+/**
+ * One rule for the four view toggles below (B-33): **lit means "this deviates
+ * from the default"**, so an untouched toolbar is entirely unlit and every blue
+ * button marks something the user changed. Before, three of the four lit up in
+ * their own default state — `showDesc` (default `true`) styled itself on
+ * `showDesc`, `groupByPath` and `shortenGroupPaths` (both default `true`) on
+ * their negation, and only `hideAliasSubRows` (default `false`) happened to
+ * look right. Comparing against the default rather than against a hardcoded
+ * value is what keeps this true if a default is ever flipped.
+ */
+const SETTING_DEFAULTS = getDefaultAppSettings();
+
+function toggleClass(deviates: boolean): string {
+  return `p-2 rounded-lg transition-colors ${
+    deviates
+      ? 'text-blue-600 bg-blue-500/15 hover:bg-blue-500/25 dark:text-blue-400 dark:hover:bg-blue-500/20'
+      : 'text-gray-400 hover:text-blue-600 hover:bg-blue-500/10 dark:text-gray-500 dark:hover:text-blue-400 dark:hover:bg-blue-500/10'
+  }`;
+}
 
 interface StateListToolbarProps {
   isEn: boolean;
@@ -345,11 +366,7 @@ export default function StateListToolbar({
           title={showDesc
             ? (isEn ? 'Hide description in Name column' : 'Beschreibung in der Name-Spalte ausblenden')
             : (isEn ? 'Show description in Name column' : 'Beschreibung in der Name-Spalte anzeigen')}
-          className={`p-2 rounded-lg transition-colors ${
-            showDesc
-              ? 'text-blue-600 bg-blue-500/15 hover:bg-blue-500/25 dark:text-blue-400 dark:hover:bg-blue-500/20'
-              : 'text-gray-400 hover:text-blue-600 hover:bg-blue-500/10 dark:text-gray-500 dark:hover:text-blue-400 dark:hover:bg-blue-500/10'
-          }`}
+          className={toggleClass(showDesc !== SETTING_DEFAULTS.showDesc)}
         >
           <AlignLeft size={17} />
         </button>
@@ -358,22 +375,14 @@ export default function StateListToolbar({
           title={hideAliasSubRows
             ? (isEn ? 'Show alias source/target lines' : 'Alias-Quell-/Zielzeilen anzeigen')
             : (isEn ? 'Hide alias source/target lines' : 'Alias-Quell-/Zielzeilen ausblenden')}
-          className={`p-2 rounded-lg transition-colors ${
-            hideAliasSubRows
-              ? 'text-blue-600 bg-blue-500/15 hover:bg-blue-500/25 dark:text-blue-400 dark:hover:bg-blue-500/20'
-              : 'text-gray-400 hover:text-blue-600 hover:bg-blue-500/10 dark:text-gray-500 dark:hover:text-blue-400 dark:hover:bg-blue-500/10'
-          }`}
+          className={toggleClass(hideAliasSubRows !== SETTING_DEFAULTS.hideAliasSubRows)}
         >
           <EyeOff size={17} />
         </button>
         <button
           onClick={onToggleGroupByPath}
           title={groupByPath ? (isEn ? 'Switch to flat view' : 'Flache Ansicht') : (isEn ? 'Switch to grouped view' : 'Gruppierte Ansicht')}
-          className={`p-2 rounded-lg transition-colors ${
-            !groupByPath
-              ? 'text-blue-600 bg-blue-500/15 hover:bg-blue-500/25 dark:text-blue-400 dark:hover:bg-blue-500/20'
-              : 'text-gray-400 hover:text-blue-600 hover:bg-blue-500/10 dark:text-gray-500 dark:hover:text-blue-400 dark:hover:bg-blue-500/10'
-          }`}
+          className={toggleClass(groupByPath !== SETTING_DEFAULTS.groupByPath)}
         >
           <span className="group/gbp">
             {groupByPath
@@ -386,11 +395,7 @@ export default function StateListToolbar({
           <button
             onClick={onToggleShortenGroupPaths}
             title={shortenGroupPaths ? (isEn ? 'Show full paths' : 'Vollständige Pfade anzeigen') : (isEn ? 'Shorten paths' : 'Pfade kürzen')}
-            className={`p-2 rounded-lg transition-colors ${
-              !shortenGroupPaths
-                ? 'text-blue-600 bg-blue-500/15 hover:bg-blue-500/25 dark:text-blue-400 dark:hover:bg-blue-500/20'
-                : 'text-gray-400 hover:text-blue-600 hover:bg-blue-500/10 dark:text-gray-500 dark:hover:text-blue-400 dark:hover:bg-blue-500/10'
-            }`}
+            className={toggleClass(shortenGroupPaths !== SETTING_DEFAULTS.shortenGroupPaths)}
           >
             <Indent size={17} />
           </button>
