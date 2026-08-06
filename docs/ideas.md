@@ -32,6 +32,7 @@ Getting to an action at all. The app has 25 dialogs and a token search syntax, a
 <tr><td><a href="#d--keyboard-navigation-gaps">D</a></td><td>Keyboard navigation gaps</td><td>Space toggles a row checkbox, <code>/</code> focuses the search box</td><td>↑/↓/Enter/Escape in <a href="../src/components/statelist/StateList.tsx#L771">StateList.tsx:771</a>; <code>Ctrl+B</code> / <code>Ctrl+K</code> / <code>Ctrl+.</code> / <code>Ctrl+F</code> / <code>?</code> in <code>Layout.tsx</code>. Both remaining shortcuts still missing</td><td>🔧</td></tr>
 <tr><td><a href="#g--advertise-the-search-syntax">G</a></td><td>Advertise the search syntax</td><td>Make the <code>room:</code> / <code>function:</code> / <code>type:</code> / <code>role:</code> / <code>id:</code> / <code>name:</code> / <code>desc:</code> tokens visible without typing into the box first</td><td><code>src/components/SearchBar.tsx</code> supports them with autocomplete; the palette surfaces them, the search box itself still advertises nothing</td><td>⬜</td></tr>
 <tr><td><a href="#m--search-in-the-settings-modal">M</a></td><td>Search in the Settings modal</td><td>A filter box in the Settings header that finds a setting by its label across all six tabs, so a known option does not have to be hunted tab by tab</td><td>43 fields in <code>AppSettings</code> spread over the six tabs of <code>settingsTab</code> (<a href="../src/components/modals/SettingsModal.tsx#L84">SettingsModal.tsx:84</a>) in a 1385-line component; labels are 89 inline <code>isEn ? …</code> ternaries, so no list of them exists to search. Matcher reusable from <code>src/utils/commandMatch.ts</code></td><td>⬜</td></tr>
+<tr><td><a href="#r--one-cursor-instead-of-selection-plus-focus-ring">R</a></td><td>One cursor instead of selection plus focus ring</td><td>↑/↓ move the selection whether or not the editor is open, instead of moving a bare focus ring while the old selection stays lit somewhere else</td><td>Reported from test <strong>E6</strong> in <a href="manuel-tests.md">manuel-tests.md</a>: after closing the drawer the arrows visibly move a ring, not the highlight. Split lives in <code>nextArrowSelection()</code> (<code>src/components/statelist/StateListUtils.ts</code>, <code>select: false</code> while the editor is closed) and <code>focusedId</code> in <code>StateList.tsx</code></td><td>⬜</td></tr>
 </tbody>
 </table>
 
@@ -365,6 +366,22 @@ Open points:
 - **One-way or both ways.** The symmetric button in `ObjectEditModal` ("collapse into the drawer") is the obvious counterpart, but it is only legal when `panel2Open` is false — dual-pane always forces the dialog. So the expand direction is unconditional and the collapse direction is conditional, which is an asymmetry worth deciding on rather than discovering.
 - **Whether it persists.** One-shot for this object (the setting stays untouched, the next object opens in the drawer again) versus writing `editorAsModal`. One-shot matches the ask; persisting would make a per-object action silently change a global preference.
 - **Where the affordance sits.** Next to the `X` is the natural place, and it is also the only place — but two icon buttons in a bare header start to want a real toolbar row, which the drawer does not have yet. Related to [H](#h--line-numbers-in-the-json-editor), which also wants a header row it has to invent first.
+
+---
+
+### R · One cursor instead of selection plus focus ring
+
+The table draws two positions. With the editor open, ↑/↓ move the **selection** — the blue row — and the editor follows. With it closed, they move only a **focus ring**, and the previously selected row keeps its blue fill wherever it happens to be; Enter turns the ring into a selection and opens the editor. That split is deliberate: `nextArrowSelection()` returns `select: false` while the editor is closed, and B-20 rejected an effect that would drag `focusedId` along with every `selectedId` change, because selections also arrive from the tree, the palette and the context menu, where no table cursor should move.
+
+Reported from E6: after closing the drawer the arrows keep working, but what moves is the ring, and the expectation was the highlight. The complaint is not that the ring exists — it is that **two markers are visible at once and they disagree**, one saying "this is where you are", the other "this is what you picked".
+
+Directions, cheapest first:
+
+- **Make the two agree visually.** Keep the model, drop the divergence: while the editor is closed, either the ring subsumes the old selection (the previously selected row loses its fill once the ring moves off it) or the ring is drawn as a faint version of the selection so the pair reads as one cursor and its trail. No behaviour change, so no risk to the tree/palette entry points.
+- **Move the selection always, keep the editor's opening separate.** ↑/↓ set `selectedId`, `editorOpen` stays what it was. This is what E6 expected. The cost is that "selected" stops meaning "the editor is showing this" — every consumer of `selectedId` (the drawer's follow logic, the sidebar auto-collapse, the commands that act on the selection) has to be checked, and B-18's Enter branch loses its purpose.
+- **One state instead of two.** Collapse `focusedId` into `selectedId` and let a separate flag carry "the editor is open". Cleanest model, largest diff, and it has to answer B-20's objection: an id selected from the tree would then become the arrow anchor, which is arguably right but changes where ↓ goes after a tree click.
+
+Whichever wins, B5 and E5/E6 in [manuel-tests.md](manuel-tests.md) describe today's behaviour and would have to be rewritten with it — they are the only written record of the split.
 
 ---
 
