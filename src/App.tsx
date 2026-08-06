@@ -146,7 +146,7 @@ function AppContent() {
     quickOpen, setQuickOpen, roomsOpen, setRoomsOpen, functionsOpen, setFunctionsOpen,
     typesOpen, setTypesOpen,
     basePattern, roomFilter, functionFilter, typeFilter, hasAnyFilter,
-    handleSearch, sidebarToggleSeq,
+    handleSearch,
     resetAllFilters, handleRoomToggle, handleFunctionToggle, handleTypeToggle,
     handleTreeScope, handleLoadSavedFilter, handleDeleteSavedFilter,
     handleSaveCurrentFilter, handleNavigateTo,
@@ -214,12 +214,10 @@ function AppContent() {
     savePanel2State({ _v: PANEL2_STATE_VERSION, pattern: p2Pattern, colFilters: p2ColFilters, treeFilter: p2TreeFilter, fulltextEnabled: p2FulltextEnabled, visibleCols: p2VisibleCols, groupByPath: p2GroupByPath, p1Width });
   }, [p2Pattern, p2ColFilters, p2TreeFilter, p2FulltextEnabled, p2VisibleCols, p2GroupByPath, p1Width]);
 
-  // Close panel 2 → reset active panel + refit columns
+  // Close panel 2 → reset active panel. The columns refit themselves: each
+  // StateList watches its own container width (B-21).
   useEffect(() => {
-    if (!appSettings.panel2Open) {
-      setActivePanelIdx(0);
-      requestAnimationFrame(() => requestAnimationFrame(() => stateListRef.current?.fitToContainer()));
-    }
+    if (!appSettings.panel2Open) setActivePanelIdx(0);
   }, [appSettings.panel2Open]);
 
   // ── Panel divider drag resize ────────────────────────────────────────────
@@ -241,14 +239,11 @@ function AppContent() {
     document.addEventListener('mouseup', onMouseUp);
   }, []);
 
-  // Refit both panel columns whenever panel width changes (drag, double-click, any future trigger)
-  useEffect(() => {
-    if (!appSettings.panel2Open && !editorOpen) return;
-    requestAnimationFrame(() => {
-      stateListRef.current?.fitToContainer();
-      p2StateListRef.current?.fitToContainer();
-    });
-  }, [p1Width, appSettings.panel2Open, editorOpen, appSettings.drawerWidth]);
+  // No width-driven refit here any more. This effect fired on p1Width /
+  // drawerWidth / editorOpen but bailed out when neither the second pane nor
+  // the editor was open — which is exactly the state right after closing the
+  // drawer, so the columns kept their old widths and the freed space stayed
+  // empty (B-21). Each StateList now refits off its own container width.
 
   // ── Connectivity ─────────────────────────────────────────────────────────
   const lpConnectedRef = useRef(false);
@@ -483,7 +478,6 @@ function AppContent() {
     handleSearch: setP2Pattern,
     treeFilter: p2TreeFilter,
     handleClearTreeFilter: p2HandleClearTreeFilter,
-    sidebarToggleSeq,  // shared — sidebar width change affects both panels
     fulltextEnabled: p2FulltextEnabled,
     handleTreeScope: p2HandleTreeScope,
     resetAllFilters: p2ResetAllFilters,

@@ -44,11 +44,10 @@ export default function Layout({ sidebar, children, apiConnected = true, realtim
     setConfirmScriptRefresh, openSettings, setShortcutsOpen, setPaletteOpen,
     persistSettings,
   } = useUIContext();
-  const { handleSidebarToggle, hasAnyFilter, resetAllFilters, canGoBack, goBack, canGoForward, goForward } = useFilterContext();
+  const { hasAnyFilter, resetAllFilters, canGoBack, goBack, canGoForward, goForward } = useFilterContext();
   const { canInstall, install } = useInstallPrompt();
   const language = appSettings.language;
   const adminPort = appSettings.adminPort;
-  const onSidebarToggle = handleSidebarToggle;
   const onOpenSettings = openSettings;
   const onShowShortcuts = () => setShortcutsOpen(true);
   const onCancelScriptRefresh = () => setConfirmScriptRefresh(false);
@@ -84,12 +83,11 @@ export default function Layout({ sidebar, children, apiConnected = true, realtim
       setIsMobile(mobile);
       if (mobile) {
         setCollapsed(true);
-        if (onSidebarToggle) setTimeout(onSidebarToggle, 0);
       }
     };
     window.addEventListener('resize', handler);
     return () => window.removeEventListener('resize', handler);
-  }, [onSidebarToggle]);
+  }, []);
 
   function toggleFullscreen() {
     if (!document.fullscreenElement) {
@@ -139,14 +137,12 @@ export default function Layout({ sidebar, children, apiConnected = true, realtim
       if (!collapsedRef.current) {
         autoCollapsedRef.current = true;
         setCollapsed(true);
-        if (onSidebarToggle) setTimeout(onSidebarToggle, 210);
       }
     } else if (autoCollapsedRef.current) {
       autoCollapsedRef.current = false;
       setCollapsed(false);
-      if (onSidebarToggle) setTimeout(onSidebarToggle, 210);
     }
-  }, [wantCollapsed, onSidebarToggle]);
+  }, [wantCollapsed]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -156,14 +152,13 @@ export default function Layout({ sidebar, children, apiConnected = true, realtim
         setCollapsed((c) => {
           const next = !c;
           localStorage.setItem(LS_SIDEBAR_COLLAPSED, String(next));
-          if (onSidebarToggle) setTimeout(onSidebarToggle, 210);
-          return next;
+            return next;
         });
       }
     };
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [onSidebarToggle]);
+  }, []);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -233,7 +228,7 @@ export default function Layout({ sidebar, children, apiConnected = true, realtim
       <header className="relative flex items-center justify-between px-4 py-3 bg-gray-100 border-b border-gray-200 dark:bg-gray-800 dark:border-gray-700 shrink-0">
         <div className="flex items-center gap-3">
           <button
-            onClick={() => { autoCollapsedRef.current = false; setCollapsed((c) => { const next = !c; localStorage.setItem(LS_SIDEBAR_COLLAPSED, String(next)); return next; }); if (onSidebarToggle) setTimeout(onSidebarToggle, 210); }}
+            onClick={() => { autoCollapsedRef.current = false; setCollapsed((c) => { const next = !c; localStorage.setItem(LS_SIDEBAR_COLLAPSED, String(next)); return next; }); }}
             className={`p-1.5 rounded-lg transition-colors ${collapsed ? 'text-blue-600 bg-blue-500/15 hover:bg-blue-500/25 dark:text-blue-400 dark:bg-blue-500/20 dark:hover:bg-blue-500/30' : 'text-gray-500 hover:text-gray-700 hover:bg-gray-200 dark:text-gray-400 dark:hover:text-gray-200 dark:hover:bg-gray-700'}`}
             title={collapsed ? (language === 'en' ? `Expand sidebar (${isMac ? '⌘B' : 'Ctrl+B'})` : `Sidebar ausklappen (${isMac ? '⌘B' : 'Ctrl+B'})`) : (language === 'en' ? `Collapse sidebar (${isMac ? '⌘B' : 'Ctrl+B'})` : `Sidebar einklappen (${isMac ? '⌘B' : 'Ctrl+B'})`)}
             aria-label={collapsed ? (language === 'en' ? 'Expand sidebar' : 'Sidebar ausklappen') : (language === 'en' ? 'Collapse sidebar' : 'Sidebar einklappen')}
@@ -444,7 +439,7 @@ export default function Layout({ sidebar, children, apiConnected = true, realtim
         {isMobile && !collapsed && (
           <div
             className="fixed inset-0 z-30 bg-black/40"
-            onClick={() => { setCollapsed(true); if (onSidebarToggle) setTimeout(onSidebarToggle, 210); }}
+            onClick={() => setCollapsed(true)}
           />
         )}
 

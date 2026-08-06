@@ -31,7 +31,7 @@ Der Drawer als Layout-Spalte: öffnen, schließen, Breite ziehen. Prüft, dass e
 <thead><tr><th align="left">#</th><th align="left">Test</th><th align="left">Schritte</th><th align="left">Erwartet</th><th align="left">2026-08-04</th></tr></thead>
 <tbody>
 <tr><td>A1</td><td>Zeile anklicken</td><td>Tabelle mit Treffern laden, eine beliebige Datenpunktzeile anklicken</td><td>Editor öffnet als Spalte rechts, Tabelle bleibt sichtbar</td><td>✅</td></tr>
-<tr><td>A2</td><td>Divider ziehen</td><td>Drawer öffnen, Trennlinie zwischen Tabelle und Drawer mit gedrückter Maustaste nach links und rechts ziehen, loslassen</td><td>Breite ändert sich, Tabellenspalten passen sich danach an</td><td>✅</td></tr>
+<tr><td>A2</td><td>Divider ziehen</td><td>Drawer öffnen, Trennlinie zwischen Tabelle und Drawer mit gedrückter Maustaste nach links und rechts ziehen, loslassen</td><td>Breite ändert sich, Tabellenspalten passen sich danach an — auch beim Loslassen mitten im Zug (seit B-21 hängt der Refit an der Containerbreite, nicht an einem Umschaltsignal)</td><td>✅</td></tr>
 <tr><td>A3</td><td>Doppelklick auf den Divider</td><td>Bei offenem Drawer auf die Trennlinie doppelklicken</td><td>Breite springt auf 40 %</td><td>✅</td></tr>
 <tr><td>A4</td><td>Neu laden, Zeile anklicken</td><td>Breite ziehen, Drawer schließen, Seite mit F5 neu laden, wieder eine Zeile anklicken</td><td>Zuvor gezogene Breite ist erhalten</td><td>✅</td></tr>
 <tr><td>A5</td><td>X im Drawer</td><td>Bei offenem Drawer auf das X oben rechts im Drawer klicken</td><td>Schließt, Zeile bleibt markiert</td><td>✅</td></tr>
@@ -166,7 +166,7 @@ F1 und F2 sind derselbe Fehler (B-28), nicht zwei: Umbenennen ist PUT-neu + DELE
 <tbody>
 <tr><td>F1</td><td>Aus dem Editor umbenennen</td><td>Testdatenpunkt öffnen, im Editor Umbenennen aufrufen, neue ID bestätigen</td><td>Drawer folgt der neuen ID, schließt nicht</td><td>✅ (nachgeprüft nach dem zweiten Fix zu B-28; der erste, über <code>useIsMutating</code>, fiel hier noch durch)</td></tr>
 <tr><td>F2</td><td>Aus dem Editor verschieben</td><td>Denselben Datenpunkt öffnen, im Editor Verschieben aufrufen, neuen Pfad bestätigen</td><td>Drawer folgt der neuen ID</td><td>✅ (nachgeprüft nach dem zweiten Fix zu B-28, zusammen mit F1 — beide hingen am selben Wettlauf)</td></tr>
-<tr><td>F3</td><td>Aus dem Editor löschen</td><td>Testdatenpunkt öffnen, im Editor Löschen aufrufen, Rückfrage bestätigen</td><td>Drawer schließt</td><td>✅ (Spaltenbreite: B-21)</td></tr>
+<tr><td>F3</td><td>Aus dem Editor löschen</td><td>Testdatenpunkt öffnen, im Editor Löschen aufrufen, Rückfrage bestätigen</td><td>Drawer schließt <strong>und</strong> die Spalten holen sich den frei gewordenen Platz</td><td>⬜ (Fix zu B-21 eingespielt, Browser-Durchgang steht aus)</td></tr>
 <tr><td>F4</td><td>Datenpunkt öffnen, JSON ändern, denselben über das <strong>Tabellen-Kontextmenü</strong> löschen, dann andere Zeile anklicken</td><td>Datenpunkt öffnen, JSON ändern; in der Tabelle Rechtsklick auf dieselbe Zeile → Löschen; danach eine andere Zeile anklicken</td><td>Editor öffnet normal. Vorher hing er bis zum Reload</td><td>✅ (Spaltenbreite: B-21; die dort beobachtete fehlende Sidebar-Rückkehr war K3-Verhalten, kein Defekt — K2 grün)</td></tr>
 </tbody>
 </table>
@@ -271,7 +271,7 @@ Der Drawer klappt die Sidebar automatisch ein, um Platz zu schaffen. Prüft, das
 <tbody>
 <tr><td>K1</td><td>Sidebar offen, Drawer öffnen</td><td>Sidebar aufgeklappt lassen, Zeile anklicken</td><td>Sidebar klappt ein</td><td>✅</td></tr>
 <tr><td>K2</td><td>Drawer schließen</td><td>Drawer per X schließen</td><td>Sidebar kommt zurück</td><td>✅</td></tr>
-<tr><td>K3</td><td>Sidebar war schon eingeklappt, Drawer öffnen und schließen</td><td>Sidebar per <code>Ctrl+B</code> einklappen, dann Drawer öffnen und wieder schließen</td><td>Bleibt eingeklappt</td><td>✅ (Spaltenbreite: B-21 — genau der dort beschriebene Fall)</td></tr>
+<tr><td>K3</td><td>Sidebar war schon eingeklappt, Drawer öffnen und schließen</td><td>Sidebar per <code>Ctrl+B</code> einklappen, dann Drawer öffnen und wieder schließen</td><td>Bleibt eingeklappt, und die Spalten passen sich beim Öffnen <em>und</em> Schließen an</td><td>⬜ (Fix zu B-21 eingespielt, Browser-Durchgang steht aus — genau der dort beschriebene Fall)</td></tr>
 <tr><td>K4</td><td>Drawer offen, Sidebar per <code>Ctrl+B</code> selbst aufklappen, Drawer schließen</td><td>Drawer öffnen (Sidebar klappt ein), <code>Ctrl+B</code> drücken, danach Drawer schließen</td><td>Bleibt offen — manuelle Entscheidung gewinnt</td><td>✅</td></tr>
 <tr><td>K5</td><td>App neu laden</td><td>Sidebar manuell auf einen Zustand setzen, Drawer öffnen und schließen, dann F5</td><td>Sidebar startet nach der zuletzt <strong>manuell</strong> gesetzten Vorliebe, nicht nach dem Auto-Einklappen</td><td>✅</td></tr>
 </tbody>

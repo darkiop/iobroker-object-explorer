@@ -11,7 +11,6 @@ export interface PanelContextValue {
   handleSearch: (pattern: string) => void;
   treeFilter: string | null;
   handleClearTreeFilter: () => void;
-  sidebarToggleSeq: number;
   fulltextEnabled: boolean;
   handleTreeScope: (prefix: string) => void;
   resetAllFilters: () => void;

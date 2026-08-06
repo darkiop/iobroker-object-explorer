@@ -37,7 +37,7 @@ import EditableRoomCell from '../cells/EditableRoomCell';
 import EditableFunctionCell from '../cells/EditableFunctionCell';
 import EditableNameCell from '../cells/EditableNameCell';
 import { getObjectName, nextArrowSelection, ancestorPrefixesToExpand, getSepRowHighlight, buildDisplayItems, navigationOrder, virtualSpacers, type DisplayItem } from './StateListUtils';
-import { DEL_COL_WIDTH, VIRTUAL_OVERSCAN } from './StateListConstants';
+import { DEL_COL_WIDTH, VIRTUAL_OVERSCAN, REFIT_MIN_DELTA_PX, REFIT_DEBOUNCE_MS } from './StateListConstants';
 import { ROW_HEIGHT_PX } from '../../context/UIContext';
 import { useColumnResize, LS_WIDTHS_KEY } from '../../hooks/useColumnResize';
 import { useBatchEdit } from '../../hooks/useBatchEdit';
@@ -79,7 +79,7 @@ import { DEFAULT_COLS, BUILTIN_DEFAULT_WIDTHS, BUILTIN_MIN_WIDTHS, BUILTIN_MAX_W
 
 
 function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allObjectIds, exportIds, onNavigateTo, onOpenInOtherPanel, forceHideToolbarLabels, visibleColsOverride, onVisibleColsChange, groupByPathOverride, onToggleGroupByPathOverride, historyIds, smartIds, onVisibleIdsChange, dragEnabled = false, onDropAlias }: StateListProps, ref: React.ForwardedRef<StateListHandle>) {
-  const { panelId, colFilters, handleColFilterChange: onColFilterChange, pattern, treeFilter, handleClearTreeFilter: onClearTreeFilter, sidebarToggleSeq, fulltextEnabled, handleTreeScope, resetAllFilters } = usePanelContext();
+  const { panelId, colFilters, handleColFilterChange: onColFilterChange, pattern, treeFilter, handleClearTreeFilter: onClearTreeFilter, fulltextEnabled, handleTreeScope, resetAllFilters } = usePanelContext();
   const { setFocusedPanel } = useCommands();
   // Also feeds the table-focus registry, so the drawer knows which list to
   // hand focus back to in dual-pane mode — see tableFocus.ts (B-25).
@@ -296,11 +296,50 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
     return registerTableContainer(container);
   }, []);
 
+  // Refit the columns whenever this container actually changes width — the
+  // sidebar collapsing, the drawer opening or closing, either divider being
+  // dragged, the second pane appearing, the window resizing. Before B-21 the
+  // refit hung off a sidebar-toggle counter plus two effects in App keyed on
+  // `p1Width`/`drawerWidth`, which between them missed the plain case of
+  // closing the drawer with the sidebar already collapsed: nothing toggled,
+  // nothing refitted, and the freed space stayed empty.
+  //
+  // Three things this has to avoid:
+  // - **Fitting twice on mount.** The observer fires once on observe(), and
+  //   the initial auto-fit (`autoFitRef`, above) already runs one fit as soon
+  //   as ids arrive. Seeding the ref with the current width makes that first
+  //   callback a no-op, leaving mount behaviour exactly as it was.
+  // - **Feedback loops.** `fitToContainer()` writes column widths, which can
+  //   add or remove the horizontal scrollbar and so change `clientWidth` by a
+  //   few pixels. The threshold swallows that; a real layout change is tens of
+  //   pixels at least.
+  // - **Thrashing during a drag.** Both dividers resize this container per
+  //   frame, and each fit writes localStorage. The trailing debounce collapses
+  //   a drag into one fit when it comes to rest.
+  const lastFitWidthRef = useRef(0);
+  const fitRef = useRef(fitToContainer);
+  fitRef.current = fitToContainer;
   useEffect(() => {
-    if (!sidebarToggleSeq) return;
-    fitToContainer();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sidebarToggleSeq]);
+    const container = containerRef.current;
+    if (!container || typeof ResizeObserver === 'undefined') return;
+    lastFitWidthRef.current = container.clientWidth;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const ro = new ResizeObserver(() => {
+      const width = container.clientWidth;
+      if (width === 0 || Math.abs(width - lastFitWidthRef.current) < REFIT_MIN_DELTA_PX) return;
+      if (timer !== null) clearTimeout(timer);
+      timer = setTimeout(() => {
+        timer = null;
+        lastFitWidthRef.current = container.clientWidth;
+        fitRef.current();
+      }, REFIT_DEBOUNCE_MS);
+    });
+    ro.observe(container);
+    return () => {
+      if (timer !== null) clearTimeout(timer);
+      ro.disconnect();
+    };
+  }, []);
 
   useEffect(() => {
     if (visibleColsOverride) { setVisibleCols(visibleColsOverride); return; }

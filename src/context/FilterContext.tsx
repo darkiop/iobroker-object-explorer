@@ -94,7 +94,6 @@ interface FilterContextValue {
   treeFilter: string | null;
   treeSearch: string;
   treeExpandSignal: { depth: number; seq: number } | undefined;
-  sidebarToggleSeq: number;
   fulltextEnabled: boolean;
   exactEnabled: boolean;
   idSuggestEnabled: boolean;
@@ -128,7 +127,6 @@ interface FilterContextValue {
   setTreeFilter: React.Dispatch<React.SetStateAction<string | null>>;
   setTreeSearch: React.Dispatch<React.SetStateAction<string>>;
   setTreeExpandSignal: React.Dispatch<React.SetStateAction<{ depth: number; seq: number } | undefined>>;
-  setSidebarToggleSeq: React.Dispatch<React.SetStateAction<number>>;
   setFulltextEnabled: React.Dispatch<React.SetStateAction<boolean>>;
   setExactEnabled: React.Dispatch<React.SetStateAction<boolean>>;
   setIdSuggestEnabled: React.Dispatch<React.SetStateAction<boolean>>;
@@ -140,7 +138,6 @@ interface FilterContextValue {
   handleSearch: (newPattern: string) => void;
   handleColFilterChange: (filters: Partial<Record<SortKey, string>>) => void;
   handleClearTreeFilter: () => void;
-  handleSidebarToggle: () => void;
   resetAllFilters: () => void;
   handleRoomToggle: (name: string) => void;
   handleFunctionToggle: (name: string) => void;
@@ -188,7 +185,6 @@ export function FilterContextProvider({ children }: { children: ReactNode }) {
   const [treeFilter, setTreeFilter] = useState<string | null>(null);
   const [treeSearch, setTreeSearch] = useState('');
   const [treeExpandSignal, setTreeExpandSignal] = useState<{ depth: number; seq: number } | undefined>(undefined);
-  const [sidebarToggleSeq, setSidebarToggleSeq] = useState(0);
   const [fulltextEnabled, setFulltextEnabled] = useState(false);
   const [exactEnabled, setExactEnabled] = useState(false);
   const [idSuggestEnabled, setIdSuggestEnabled] = useState(false);
@@ -318,8 +314,6 @@ export function FilterContextProvider({ children }: { children: ReactNode }) {
     setTreeFilter(null);
     setTreeExpandSignal((s) => ({ depth: 0, seq: (s?.seq ?? 0) + 1 }));
   }, []);
-
-  const handleSidebarToggle = useCallback(() => setSidebarToggleSeq((s) => s + 1), []);
 
   const resetAllFilters = useCallback(() => {
     setPatternRaw('*');
@@ -451,17 +445,17 @@ export function FilterContextProvider({ children }: { children: ReactNode }) {
   const value = useMemo<FilterContextValue>(() => ({
     pattern, historyOnly, smartOnly, danglingAliasFilter,
     colFilters, roomFilters, roomsOpen, functionFilters, functionsOpen, typesOpen,
-    quickPatterns, quickOpen, treeFilter, treeSearch, treeExpandSignal, sidebarToggleSeq,
+    quickPatterns, quickOpen, treeFilter, treeSearch, treeExpandSignal,
     fulltextEnabled, exactEnabled, idSuggestEnabled,
     savedFiltersList, savedFiltersOpen, saveFilterPromptOpen, saveFilterName,
     basePattern, roomFilter, functionFilter, typeFilter, roleFilter, idFilter, nameFilter, descFilter, hasAnyFilter,
     setPattern, setHistoryOnly, setSmartOnly, setDanglingAliasFilter,
     setColFilters, setRoomFilters, setRoomsOpen, setFunctionFilters, setFunctionsOpen,
     setTypesOpen, setQuickPatterns, setQuickOpen, setTreeFilter, setTreeSearch,
-    setTreeExpandSignal, setSidebarToggleSeq, setFulltextEnabled, setExactEnabled,
+    setTreeExpandSignal, setFulltextEnabled, setExactEnabled,
     setIdSuggestEnabled, setSavedFiltersList, setSavedFiltersOpen, setSaveFilterPromptOpen,
     setSaveFilterName,
-    handleSearch, handleColFilterChange, handleClearTreeFilter, handleSidebarToggle,
+    handleSearch, handleColFilterChange, handleClearTreeFilter,
     resetAllFilters, handleRoomToggle, handleFunctionToggle, handleTypeToggle,
     handleTreeScope, handleLoadSavedFilter, handleDeleteSavedFilter,
     handleSaveCurrentFilter, handleNavigateTo, handleCreateDatapointAtPath,
@@ -469,17 +463,17 @@ export function FilterContextProvider({ children }: { children: ReactNode }) {
   }), [
     pattern, historyOnly, smartOnly, danglingAliasFilter,
     colFilters, roomFilters, roomsOpen, functionFilters, functionsOpen, typesOpen,
-    quickPatterns, quickOpen, treeFilter, treeSearch, treeExpandSignal, sidebarToggleSeq,
+    quickPatterns, quickOpen, treeFilter, treeSearch, treeExpandSignal,
     fulltextEnabled, exactEnabled, idSuggestEnabled,
     savedFiltersList, savedFiltersOpen, saveFilterPromptOpen, saveFilterName,
     basePattern, roomFilter, functionFilter, typeFilter, roleFilter, idFilter, nameFilter, descFilter, hasAnyFilter,
     setPattern, setHistoryOnly, setSmartOnly, setDanglingAliasFilter,
     setColFilters, setRoomFilters, setRoomsOpen, setFunctionFilters, setFunctionsOpen,
     setTypesOpen, setQuickPatterns, setQuickOpen, setTreeFilter, setTreeSearch,
-    setTreeExpandSignal, setSidebarToggleSeq, setFulltextEnabled, setExactEnabled,
+    setTreeExpandSignal, setFulltextEnabled, setExactEnabled,
     setIdSuggestEnabled, setSavedFiltersList, setSavedFiltersOpen, setSaveFilterPromptOpen,
     setSaveFilterName,
-    handleSearch, handleColFilterChange, handleClearTreeFilter, handleSidebarToggle,
+    handleSearch, handleColFilterChange, handleClearTreeFilter,
     resetAllFilters, handleRoomToggle, handleFunctionToggle, handleTypeToggle,
     handleTreeScope, handleLoadSavedFilter, handleDeleteSavedFilter,
     handleSaveCurrentFilter, handleNavigateTo, handleCreateDatapointAtPath,
@@ -494,13 +488,12 @@ export function FilterContextProvider({ children }: { children: ReactNode }) {
     handleSearch,
     treeFilter,
     handleClearTreeFilter,
-    sidebarToggleSeq,
     fulltextEnabled,
     handleTreeScope,
     resetAllFilters,
   }), [
     colFilters, handleColFilterChange, pattern, handleSearch, treeFilter, handleClearTreeFilter,
-    sidebarToggleSeq, fulltextEnabled, handleTreeScope, resetAllFilters,
+    fulltextEnabled, handleTreeScope, resetAllFilters,
   ]);
 
   return (

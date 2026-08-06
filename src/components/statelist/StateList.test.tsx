@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeAll, afterEach } from 'vitest';
-import { render, screen, fireEvent, cleanup } from '@testing-library/react';
+import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { IoBrokerObject, IoBrokerState } from '../../types/iobroker';
 
@@ -120,7 +120,6 @@ const panelValue: PanelContextValue = {
   handleSearch: () => {},
   treeFilter: null,
   handleClearTreeFilter: () => {},
-  sidebarToggleSeq: 0,
   fulltextEnabled: false,
   handleTreeScope: () => {},
   resetAllFilters: () => {},
@@ -279,5 +278,100 @@ describe('StateList — virtualizer measurement', () => {
 
     expect(rows.map((r) => r.getAttribute('data-index'))).toEqual(['0', '1', '2']);
     for (const row of rows) expect(measureSpy).toHaveBeenCalledWith(row);
+  });
+});
+
+// B-21: the refit hung off a sidebar-toggle counter, so closing the drawer with
+// the sidebar already collapsed changed the container width without anything
+// refitting — the columns kept their old pixel widths and the freed space
+// stayed empty. It now follows the container's own width.
+describe('StateList — column refit follows the container width', () => {
+  const LS_WIDTHS = 'iobroker-col-widths';
+
+  /** jsdom reports 0 for every clientWidth, and the refit is driven by exactly
+   *  that number — so the width has to be faked at the prototype and stay
+   *  changeable, the way a real layout change makes it change. */
+  function withWidth(initial: number) {
+    let current = initial;
+    Object.defineProperty(HTMLElement.prototype, 'clientWidth', {
+      configurable: true,
+      get() { return current; },
+    });
+    return {
+      set(next: number) { current = next; },
+      restore() { delete (HTMLElement.prototype as unknown as Record<string, unknown>).clientWidth; },
+    };
+  }
+
+  /** Fires only the observers that actually watch the given element, so a
+   *  version that computes the right width but forgets to observe the
+   *  container fails these tests instead of passing them. */
+  function withRecordingObserver(): { fire: (el: Element) => void; restore: () => void } {
+    const entries: { cb: () => void; els: Element[] }[] = [];
+    const original = globalThis.ResizeObserver;
+    globalThis.ResizeObserver = class {
+      private entry: { cb: () => void; els: Element[] };
+      constructor(cb: () => void) { this.entry = { cb, els: [] }; entries.push(this.entry); }
+      observe(el: Element) { this.entry.els.push(el); }
+      unobserve() {}
+      disconnect() {}
+    } as unknown as typeof ResizeObserver;
+    return {
+      fire: (el: Element) => {
+        const watching = entries.filter((e) => e.els.includes(el));
+        expect(watching.length).toBeGreaterThan(0);
+        watching.forEach((e) => e.cb());
+      },
+      restore: () => { globalThis.ResizeObserver = original; },
+    };
+  }
+
+  it('refits after the container width changes, and not while it stays put', async () => {
+    const width = withWidth(1200);
+    const ro = withRecordingObserver();
+    try {
+      renderList();
+      const container = tableContainer();
+      // The mount-time auto-fit (autoFitRef) writes once through a rAF; wait
+      // for it, then clear, so only a width-driven refit can write from here.
+      await waitFor(() => expect(localStorage.getItem(LS_WIDTHS)).not.toBeNull());
+      localStorage.removeItem(LS_WIDTHS);
+
+      // Same width as at mount — an observer callback alone must not refit,
+      // or every unrelated resize notification would rewrite the widths.
+      ro.fire(container);
+      await new Promise((r) => setTimeout(r, 200));
+      expect(localStorage.getItem(LS_WIDTHS)).toBeNull();
+
+      // The drawer closing: the container really did get wider.
+      width.set(1800);
+      ro.fire(container);
+      await waitFor(() => expect(localStorage.getItem(LS_WIDTHS)).not.toBeNull());
+    } finally {
+      ro.restore();
+      width.restore();
+    }
+  });
+
+  it('ignores a change below the scrollbar threshold, so a fit cannot feed itself', async () => {
+    const width = withWidth(1200);
+    const ro = withRecordingObserver();
+    try {
+      renderList();
+      const container = tableContainer();
+      await waitFor(() => expect(localStorage.getItem(LS_WIDTHS)).not.toBeNull());
+      localStorage.removeItem(LS_WIDTHS);
+
+      // A scrollbar appearing or disappearing is a handful of pixels, and it is
+      // the fit itself that makes that happen.
+      width.set(1194);
+      ro.fire(container);
+      await new Promise((r) => setTimeout(r, 200));
+
+      expect(localStorage.getItem(LS_WIDTHS)).toBeNull();
+    } finally {
+      ro.restore();
+      width.restore();
+    }
   });
 });
