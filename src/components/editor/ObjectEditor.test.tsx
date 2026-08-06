@@ -330,4 +330,43 @@ describe('ObjectEditor — the JSON draft follows the object', () => {
     expect((screen.getByTestId('json-textarea') as HTMLTextAreaElement).value).toContain(NEW_NAME)
     expect(screen.queryByTestId('json-stale')).toBeNull()
   })
+
+  // Saving from the JSON tab changes the object too, and that change arrives
+  // exactly like an external one. The first version of the fix therefore
+  // warned the user about their own save the moment it landed.
+  it('does not warn about the change its own save caused', () => {
+    const saved = objWithName('Saved from JSON')
+    const { rerender } = render(
+      <ObjectEditor id={STATE_ID} obj={objWithName('Temperature')} onClose={vi.fn()} language="en" initialTab="json" />,
+    )
+    fireEvent.change(screen.getByTestId('json-textarea'), { target: { value: JSON.stringify(saved) } })
+    fireEvent.click(screen.getByRole('button', { name: /Save/ }))
+
+    // What the mutation's cache patch does: the object comes back as what was
+    // just written.
+    rerender(
+      <ObjectEditor id={STATE_ID} obj={saved} onClose={vi.fn()} language="en" initialTab="json" />,
+    )
+
+    expect(screen.queryByTestId('json-stale')).toBeNull()
+    expect((screen.getByTestId('json-textarea') as HTMLTextAreaElement).value).toContain('Saved from JSON')
+  })
+
+  it('still warns when the change is somebody else\'s, even right after a save', () => {
+    const { rerender } = render(
+      <ObjectEditor id={STATE_ID} obj={objWithName('Temperature')} onClose={vi.fn()} language="en" initialTab="json" />,
+    )
+    fireEvent.change(screen.getByTestId('json-textarea'), { target: { value: '{"typed":true}' } })
+    fireEvent.click(screen.getByRole('button', { name: /Save/ }))
+    rerender(
+      <ObjectEditor id={STATE_ID} obj={objWithName('own save')} onClose={vi.fn()} language="en" initialTab="json" />,
+    )
+    // Type again, then a genuinely foreign change arrives.
+    fireEvent.change(screen.getByTestId('json-textarea'), { target: { value: '{"typed":"again"}' } })
+    rerender(
+      <ObjectEditor id={STATE_ID} obj={objWithName('changed elsewhere')} onClose={vi.fn()} language="en" initialTab="json" />,
+    )
+
+    expect(screen.getByTestId('json-stale')).toBeDefined()
+  })
 })

@@ -154,9 +154,20 @@ export default function ObjectEditor({
   // `draft === lastSeeded`. Keying the whole editor on a revision instead would
   // remount it and throw away every other tab's draft on each keystroke.
   const seededFromRef = useRef(serializedObj);
+  // Saving from this tab changes the object too, and that change arrives here
+  // the same way an external one does — the mutation patches the query cache,
+  // `obj` comes back different, and the draft is by definition "touched". Left
+  // to itself the effect below then warns the user about their own save. This
+  // flag says "the next change is mine": adopt it and move on. It is set right
+  // before the PUT rather than in its success handler so no ordering between
+  // the cache patch and the callback can slip past it, and it is cleared by
+  // whoever consumes it — the effect on the next object, or the next keystroke
+  // if the save changed nothing at all.
+  const savingOwnDraftRef = useRef(false);
   useEffect(() => {
     if (seededFromRef.current === serializedObj) return;
-    const untouched = draft === seededFromRef.current;
+    const untouched = draft === seededFromRef.current || savingOwnDraftRef.current;
+    savingOwnDraftRef.current = false;
     seededFromRef.current = serializedObj;
     if (untouched) setDraft(serializedObj);
     // Typed-in edits are never discarded silently. The draft stays, and the
@@ -218,11 +229,17 @@ export default function ObjectEditor({
       return;
     }
     setJsonError(null);
+    savingOwnDraftRef.current = true;
     putObject.mutate({ id, obj: parsed }, {
       // What was saved is now what the object says, so the conflict the banner
       // warned about is resolved either way — the user chose to overwrite.
       onSuccess: () => { setJsonStale(false); showToast(isEn ? 'Saved' : 'Gespeichert', 'success'); },
-      onError: (err) => setJsonError((isEn ? 'Save failed: ' : 'Speichern fehlgeschlagen: ') + String(err)),
+      onError: (err) => {
+        // Nothing was written, so the next object change is somebody else's
+        // again.
+        savingOwnDraftRef.current = false;
+        setJsonError((isEn ? 'Save failed: ' : 'Speichern fehlgeschlagen: ') + String(err));
+      },
     });
   }
 
@@ -455,7 +472,7 @@ export default function ObjectEditor({
               <JsonTab
                 draft={draft}
                 jsonError={jsonError}
-                onDraftChange={(v) => { setDraft(v); setJsonError(null); }}
+                onDraftChange={(v) => { setDraft(v); setJsonError(null); savingOwnDraftRef.current = false; }}
                 stale={jsonStale}
                 onReload={() => { setDraft(serializedObj); setJsonStale(false); setJsonError(null); }}
                 language={language}
