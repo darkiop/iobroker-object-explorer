@@ -166,7 +166,7 @@ F1 und F2 sind derselbe Fehler (B-28), nicht zwei: Umbenennen ist PUT-neu + DELE
 <tbody>
 <tr><td>F1</td><td>Aus dem Editor umbenennen</td><td>Testdatenpunkt öffnen, im Editor Umbenennen aufrufen, neue ID bestätigen</td><td>Drawer folgt der neuen ID, schließt nicht</td><td>✅ (nachgeprüft nach dem zweiten Fix zu B-28; der erste, über <code>useIsMutating</code>, fiel hier noch durch)</td></tr>
 <tr><td>F2</td><td>Aus dem Editor verschieben</td><td>Denselben Datenpunkt öffnen, im Editor Verschieben aufrufen, neuen Pfad bestätigen</td><td>Drawer folgt der neuen ID</td><td>✅ (nachgeprüft nach dem zweiten Fix zu B-28, zusammen mit F1 — beide hingen am selben Wettlauf)</td></tr>
-<tr><td>F3</td><td>Aus dem Editor löschen</td><td>Testdatenpunkt öffnen, im Editor Löschen aufrufen, Rückfrage bestätigen</td><td>Drawer schließt <strong>und</strong> die Spalten holen sich den frei gewordenen Platz</td><td>⬜ (Fix zu B-21 eingespielt, Browser-Durchgang steht aus)</td></tr>
+<tr><td>F3</td><td>Aus dem Editor löschen</td><td>Testdatenpunkt öffnen, im Editor Löschen aufrufen, Rückfrage bestätigen</td><td>Drawer schließt <strong>und</strong> die Spalten holen sich den frei gewordenen Platz</td><td>✅ (Spaltenbreite nachgeprüft nach dem Fix von B-21)</td></tr>
 <tr><td>F4</td><td>Datenpunkt öffnen, JSON ändern, denselben über das <strong>Tabellen-Kontextmenü</strong> löschen, dann andere Zeile anklicken</td><td>Datenpunkt öffnen, JSON ändern; in der Tabelle Rechtsklick auf dieselbe Zeile → Löschen; danach eine andere Zeile anklicken</td><td>Editor öffnet normal. Vorher hing er bis zum Reload</td><td>✅ (Spaltenbreite: B-21; die dort beobachtete fehlende Sidebar-Rückkehr war K3-Verhalten, kein Defekt — K2 grün)</td></tr>
 </tbody>
 </table>
