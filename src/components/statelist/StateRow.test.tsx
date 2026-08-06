@@ -44,6 +44,9 @@ interface RowOverrides {
   rowIndex?: number;
   measureRef?: (el: HTMLTableRowElement | null) => void;
   rowHeight?: UiRowHeight;
+  showDesc?: boolean;
+  obj?: typeof baseObj;
+  visibleCols?: SortKey[];
 }
 
 function rowTree(qc: QueryClient, overrides: RowOverrides = {}) {
@@ -56,7 +59,8 @@ function rowTree(qc: QueryClient, overrides: RowOverrides = {}) {
           <StateRow
             id="test.0.foo"
             state={rowState}
-            obj={baseObj}
+            obj={overrides.obj ?? baseObj}
+            showDesc={overrides.showDesc}
             roomName=""
             fnName=""
             isSelected={false}
@@ -64,7 +68,7 @@ function rowTree(qc: QueryClient, overrides: RowOverrides = {}) {
             editLocked={overrides.editLocked}
             aliasIds={undefined}
             ownTargetExists={false}
-            visibleCols={visibleCols}
+            visibleCols={overrides.visibleCols ?? visibleCols}
             colWidths={colWidths}
             roles={roles}
             units={emptyStrings}
@@ -161,6 +165,34 @@ describe('StateRow', () => {
   // height, so scrollToIndex drifted further off the more rows it had to skip. These
   // three cover the wiring it needs — jsdom measures every element as 0×0, so the
   // scroll arithmetic itself is out of reach here and stays a manual test (B3/C2).
+  // B-38: flipping a display setting left already-mounted rows untouched — the
+  // memo comparator did not look at it, so it kept saying "nothing changed".
+  // `rowHeight` had been added for exactly this reason; the settings that
+  // change what a row *draws* were still missing.
+  describe('display settings reach an already-mounted row', () => {
+    const DESC = 'the description text';
+    const objWithDesc = { ...baseObj, common: { ...baseObj.common, desc: DESC } };
+    const withName: SortKey[] = ['checkbox', 'id', 'name', 'role'];
+
+    it('drops the description when showDesc flips to false', async () => {
+      const { rerenderRow } = renderRow({ obj: objWithDesc, visibleCols: withName, showDesc: true });
+      expect(screen.getByText(DESC)).toBeTruthy();
+
+      rerenderRow({ obj: objWithDesc, visibleCols: withName, showDesc: false });
+
+      await waitFor(() => expect(screen.queryByText(DESC)).toBeNull());
+    });
+
+    it('brings it back when showDesc flips to true', async () => {
+      const { rerenderRow } = renderRow({ obj: objWithDesc, visibleCols: withName, showDesc: false });
+      expect(screen.queryByText(DESC)).toBeNull();
+
+      rerenderRow({ obj: objWithDesc, visibleCols: withName, showDesc: true });
+
+      await waitFor(() => expect(screen.getByText(DESC)).toBeTruthy());
+    });
+  });
+
   describe('virtualizer measurement', () => {
     it('hands its own <tr> to the measurer and tags it with its index', () => {
       const measureRef = vi.fn();

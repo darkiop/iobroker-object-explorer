@@ -609,7 +609,22 @@ const StateRow = React.memo(function StateRow({
     // Drives --row-py, so skipping it left already-rendered rows at the old padding
     // after a row-height change in the settings — and the virtualizer would then
     // measure a height the user did not ask for.
-    prev.rowHeight === next.rowHeight
+    prev.rowHeight === next.rowHeight &&
+    // Display settings that change what a row draws. Missing here, the toolbar
+    // toggle and the settings switch both wrote the setting and nothing on
+    // screen moved: rows that were already mounted kept their old markup until
+    // something else happened to invalidate them (B-38). `rowHeight` above is
+    // the same class of prop and was already handled — these three were not.
+    prev.showDesc === next.showDesc &&
+    prev.showObjectTypeIcons === next.showObjectTypeIcons &&
+    prev.showUnitInValue === next.showUnitInValue &&
+    // The script column renders off this map, so a finished script scan has to
+    // reach mounted rows.
+    prev.scriptSources === next.scriptSources &&
+    // Sets the ID column's indent. Changes when grouping is switched on or off,
+    // which usually also changes `displayId` — but not for every row, so it
+    // cannot be left to ride along on that.
+    prev.depth === next.depth
   );
 });
 
