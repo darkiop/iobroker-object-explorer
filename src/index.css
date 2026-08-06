@@ -7,6 +7,16 @@ html, body, #root {
   overflow: hidden;
 }
 
+/* The other half of B-24: only 19 of 93 disabled-capable buttons set
+   `disabled:cursor-not-allowed` themselves, so the pointer stayed a hand over
+   a dead control. Central here rather than 74 more utility chains; it costs no
+   events, unlike `pointer-events: none`. */
+button:disabled,
+select:disabled,
+input:disabled {
+  cursor: not-allowed;
+}
+
 /* Scrollbar styling — WebKit (Chrome, Edge, Safari) */
 ::-webkit-scrollbar {
   width: 6px;
