@@ -1,7 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useIsMutating } from '@tanstack/react-query';
 import { useSelectionContext } from '../../context/SelectionContext';
-import { RELOCATE_MUTATION_KEY } from '../../hooks/useObjectMutations';
 import type { IoBrokerObject } from '../../types/iobroker';
 
 /**
@@ -27,6 +25,13 @@ export interface EditorSelection {
   setDirty: (dirty: boolean) => void;
   /** Follow a rename or move to the object's new id. */
   relocate: (newId: string) => void;
+  /**
+   * Announces that a relocation (rename/move dialog) is on screen, so the
+   * "object disappeared" guard stands down until it resolves — the old id
+   * leaves the object map before `relocate()` runs. Armed by ObjectEditor for
+   * the lifetime of the dialog, cleared by `relocate()` itself.
+   */
+  armRelocate: (armed: boolean) => void;
   close: () => void;
 }
 
@@ -42,6 +47,7 @@ export function useEditorSelection(objects: Record<string, IoBrokerObject>): Edi
   // The id actually on screen. It lags `selectedId` while a draft tab is dirty.
   const [shownId, setShownId] = useState<string | null>(selectedId);
   const [pending, setPending] = useState<EditorPending | null>(null);
+  const [relocating, setRelocating] = useState(false);
   const dirtyRef = useRef(false);
 
   useEffect(() => {
@@ -67,21 +73,26 @@ export function useEditorSelection(objects: Record<string, IoBrokerObject>): Edi
   if (liveObj) resolvedForRef.current = shownId;
   const resolvedOnce = resolvedForRef.current === shownId;
 
-  // A rename or move is the one case where the shown id legitimately vanishes
-  // from the map without the object being gone: `renameDatapoint` is PUT-new +
-  // DELETE-old, and the deletion reaches the map (the adapter's objectChange
-  // push, or the mutation's own cache patch) before the mutation resolves and
-  // `relocate()` moves the editor onto the new id. The effect below would read
-  // that render as a delete-from-elsewhere and close the editor; the relocate
-  // arriving a moment later then re-points `shownId` at an editor that is
-  // already shut (B-28, browser cases F1/F2). Standing down for the duration of
-  // the mutation is enough: `relocate()` runs inside its success handler, i.e.
-  // while it still counts as pending, so by the time this unblocks the editor
-  // sits on the new id. A rename that fails leaves the old id in place and has
-  // nothing to close over either.
-  const relocating = useIsMutating({ mutationKey: RELOCATE_MUTATION_KEY }) > 0;
-
   useEffect(() => {
+    // A rename or move is the one case where the shown id legitimately
+    // vanishes from the map while the object is very much alive:
+    // `renameDatapoint` is PUT-new + DELETE-old, and the deletion reaches the
+    // map (the adapter's objectChange push, or the mutation's own cache patch)
+    // before `relocate()` has moved the editor onto the new id. Read as a
+    // delete-from-elsewhere, that closes the editor, and the relocate landing
+    // a moment later re-points `shownId` at an editor that is already shut —
+    // B-28, browser cases F1/F2. `armRelocate` is what tells the two apart:
+    // ObjectEditor arms it for as long as its rename/move dialog is open.
+    //
+    // Why a piece of state armed by the dialog rather than "is the mutation
+    // still running" (`useIsMutating`): that flag drops on React Query's own
+    // external-store notification, which React can commit in a render of its
+    // own — one where `relocate()`'s state updates have not been applied yet.
+    // The browser trace showed exactly that: the effect re-ran with the flag
+    // already false and `shownId` still the old id, and closed. The dialog's
+    // open/closed state, on the other hand, is plain React state, and
+    // `relocate()` clears it in the same batch in which it sets `shownId`, so
+    // no render can ever see "disarmed but not yet relocated".
     if (relocating) return;
     if (!editorOpen || shownId === null || liveObj || !resolvedOnce) return;
     // The object behind the shown draft is gone — deleted from somewhere
@@ -143,9 +154,13 @@ export function useEditorSelection(objects: Record<string, IoBrokerObject>): Edi
 
   const relocate = useCallback((newId: string) => {
     dirtyRef.current = false;
+    // Same batch as the id change, deliberately — see the vanish effect.
+    setRelocating(false);
     setShownId(newId);
     setSelectedId(newId);
   }, [setSelectedId]);
+
+  const armRelocate = useCallback((armed: boolean) => setRelocating(armed), []);
 
   // Same skeleton StateTree used to build for virtual folder nodes, so saving
   // in the editor still creates the object.
@@ -156,5 +171,5 @@ export function useEditorSelection(objects: Record<string, IoBrokerObject>): Edi
     native: {},
   } as IoBrokerObject);
 
-  return { shownId, obj, pending, confirmPending, cancelPending, setDirty, relocate, close };
+  return { shownId, obj, pending, confirmPending, cancelPending, setDirty, relocate, armRelocate, close };
 }

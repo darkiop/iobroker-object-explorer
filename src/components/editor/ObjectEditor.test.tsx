@@ -241,4 +241,22 @@ describe('ObjectEditor — drawer contract', () => {
     fireEvent.change(screen.getByTestId('json-textarea'), { target: { value: '{"changed":true}' } })
     expect(onDirtyChange).toHaveBeenLastCalledWith(true)
   })
+
+  // B-28: while a rename or move dialog is up, the old id leaves the object map
+  // before the editor is told where it went, so the host has to know not to
+  // read that as a delete-from-elsewhere.
+  it('arms the host relocation guard while the rename dialog is open', () => {
+    const onRelocateArmed = vi.fn()
+    renderEditor({ onRelocateArmed })
+    expect(onRelocateArmed).toHaveBeenLastCalledWith(false)
+    fireEvent.click(screen.getByRole('button', { name: /Rename/ }))
+    expect(onRelocateArmed).toHaveBeenLastCalledWith(true)
+  })
+
+  it('arms it for the move dialog too', () => {
+    const onRelocateArmed = vi.fn()
+    renderEditor({ onRelocateArmed })
+    fireEvent.click(screen.getByRole('button', { name: /Move/ }))
+    expect(onRelocateArmed).toHaveBeenLastCalledWith(true)
+  })
 })

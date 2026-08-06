@@ -24,7 +24,7 @@ export default function ObjectDrawer({ objects, language, dateFormat, onOpenHist
   const isEn = language === 'en';
   const { editorOpen, editInitialTab } = useSelectionContext();
   const { appSettings, handleSetDrawerWidth } = useAppSettingsContext();
-  const { shownId, obj, pending, confirmPending, cancelPending, setDirty, relocate, close } = useEditorSelection(objects);
+  const { shownId, obj, pending, confirmPending, cancelPending, setDirty, relocate, armRelocate, close } = useEditorSelection(objects);
   const regionRef = useRef<HTMLDivElement>(null);
 
   // Closing leaves focus wherever it was — on the X button that just
@@ -165,6 +165,7 @@ export default function ObjectDrawer({ objects, language, dateFormat, onOpenHist
               onClose={closeAndFocusTable}
               onOpenHistory={() => onOpenHistory(shownId)}
               onRelocated={relocate}
+              onRelocateArmed={armRelocate}
               onDirtyChange={setDirty}
             />
           </Suspense>

@@ -29,6 +29,10 @@ interface Props {
   /** Called after a rename or move so the host can follow the object to its
    *  new id instead of closing. */
   onRelocated?: (newId: string) => void;
+  /** Announces an open rename/move dialog to the host. The host's "object
+   *  disappeared" guard has to stand down for that window: the old id leaves
+   *  the object map before `onRelocated` fires (B-28). */
+  onRelocateArmed?: (armed: boolean) => void;
   /** Mirrors the unsaved state of the four draft tabs to the host, which needs
    *  it to gate a selection change and a close request (Escape, the X button,
    *  the Cancel button — none of them prompt on their own; the host does). */
@@ -45,7 +49,7 @@ const SAVEABLE_TABS: ReadonlySet<Tab> = new Set(['json', 'alias', 'custom', 'sma
 
 export default function ObjectEditor({
   id, obj, onClose, onOpenHistory, language = 'en', dateFormat = 'de', initialTab,
-  onRelocated, onDirtyChange,
+  onRelocated, onRelocateArmed, onDirtyChange,
 }: Props) {
   const isEn = language === 'en';
   const showToast = useToast();
@@ -157,6 +161,16 @@ export default function ObjectEditor({
     return false;
   }, [tab, draft, obj, aliasSeparateIds, aliasId, aliasReadId, aliasWriteId, aliasRead, aliasWrite, customDraft, smartNameDraft]);
   useEffect(() => { onDirtyChange?.(isDirty); }, [isDirty, onDirtyChange]);
+
+  // Arm the host's relocation guard for as long as a rename or move dialog is
+  // up. Disarming on close covers cancel and a failed rename; a successful one
+  // disarms through `relocate()` itself, in the same batch as the id change
+  // (B-28). Unmounting the editor mid-dialog clears it too.
+  useEffect(() => {
+    const armed = showRename || showMove;
+    onRelocateArmed?.(armed);
+    return armed ? () => onRelocateArmed?.(false) : undefined;
+  }, [showRename, showMove, onRelocateArmed]);
 
   function handleExtend(common: Record<string, unknown>) {
     extend.mutate({ id, common });

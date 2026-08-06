@@ -32,7 +32,7 @@ interface Props {
 export default function ObjectEditModal({ objects, language, dateFormat, onOpenHistory }: Props) {
   const isEn = language === 'en';
   const { editorOpen, editInitialTab } = useSelectionContext();
-  const { shownId, obj, pending, confirmPending, cancelPending, setDirty, relocate, close } = useEditorSelection(objects);
+  const { shownId, obj, pending, confirmPending, cancelPending, setDirty, relocate, armRelocate, close } = useEditorSelection(objects);
 
   if (!editorOpen || shownId === null || obj === null) return null;
 
@@ -54,6 +54,7 @@ export default function ObjectEditModal({ objects, language, dateFormat, onOpenH
             onClose={close}
             onOpenHistory={() => onOpenHistory(shownId)}
             onRelocated={relocate}
+            onRelocateArmed={armRelocate}
             onDirtyChange={setDirty}
           />
         </Suspense>

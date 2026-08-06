@@ -55,8 +55,8 @@ function Harness() {
 function renderHarness() {
   // SelectionContextProvider reads UIContext (to resolve editorSurface), so
   // it must be mounted inside UIContextProvider — same as App.tsx. The query
-  // client is there for the hook's `useIsMutating` (the relocate guard), not
-  // for this harness's own data.
+  // client is only there because the editor tree expects one; this harness
+  // holds its objects in plain state.
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
@@ -214,17 +214,21 @@ function RenameHarness() {
     queryFn: async () => initialObjects,
     staleTime: Infinity,
   });
-  const { shownId, relocate } = useEditorSelection(objects ?? {});
+  const { shownId, relocate, armRelocate } = useEditorSelection(objects ?? {});
   const rename = useRenameDatapoint();
   return (
     <div>
       <button onClick={() => { setSelectedId('test.0.a'); setEditorOpen(true); }}>open-a</button>
       <button
-        onClick={() => rename.mutate(
-          { oldId: 'test.0.a', newId: 'test.0.renamed', obj: initialObjects['test.0.a'] },
-          // Exactly what RenameDatapointModal does on success.
-          { onSuccess: () => relocate('test.0.renamed') },
-        )}
+        onClick={() => {
+          // ObjectEditor arms while its rename dialog is on screen; the mutate
+          // call and its success handler are what RenameDatapointModal does.
+          armRelocate(true);
+          rename.mutate(
+            { oldId: 'test.0.a', newId: 'test.0.renamed', obj: initialObjects['test.0.a'] },
+            { onSuccess: () => relocate('test.0.renamed') },
+          );
+        }}
       >
         rename-a
       </button>
@@ -285,5 +289,13 @@ describe('useEditorSelection — rename through the real mutation', () => {
     await act(async () => { resolveRename(); });
     await waitFor(() => expect(screen.getByTestId('shownId').textContent).toBe('test.0.renamed'));
     expect(screen.getByTestId('editorOpen').textContent).toBe('true');
+
+    // And the guard is gone again afterwards — a real delete of the new id
+    // still closes, so this is a window, not a permanent exemption.
+    await act(async () => {
+      qc.setQueryData(queryKeys.objects.all, { 'test.0.b': initialObjects['test.0.b'] });
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    await waitFor(() => expect(screen.getByTestId('editorOpen').textContent).toBe('false'));
   });
 });
