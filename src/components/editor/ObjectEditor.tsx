@@ -1,5 +1,5 @@
-import { useState, useEffect, useMemo, useRef, lazy, Suspense } from 'react';
-import { X, Save, Wrench, Trash2, Copy, PenLine, FolderInput, Lock } from 'lucide-react';
+import { useState, useEffect, useMemo, lazy, Suspense } from 'react';
+import { X, Save, Wrench, Trash2, Copy, PenLine, FolderInput, Lock, AlertTriangle } from 'lucide-react';
 import { usePutObject, useExtendObject, useStateDetail, useSetState, useAllRoles, useAllUnits, useDeleteObject, useAllObjects, useRoomEnums, useFunctionEnums, useUpdateRoomMembership, useUpdateFunctionMembership, useCustomSupportedInstances, useObjectFresh, useScriptUsages } from '../../hooks/useStates';
 import { hasHistory } from '../../api/iobroker';
 import DeleteConfirmDialog from '../modals/DeleteConfirmDialog';
@@ -16,7 +16,8 @@ import JsonTab from '../tabs/JsonTab';
 import AliasTab from '../tabs/AliasTab';
 import CustomTab from '../tabs/CustomTab';
 import ScriptsTab from '../tabs/ScriptsTab';
-import SmartNameTab, { initSmartNameDraft, smartNameDraftToValue, type SmartNameDraft } from '../tabs/SmartNameTab';
+import SmartNameTab, { initSmartNameDraft, smartNameDraftToValue } from '../tabs/SmartNameTab';
+import { useDerivedDraft } from './useDerivedDraft';
 
 interface Props {
   id: string;
@@ -41,6 +42,21 @@ interface Props {
 
 type Tab = 'details' | 'history' | 'json' | 'alias' | 'custom' | 'scripts' | 'smartname';
 
+/** The alias tab's editable state, kept as one value so "was it touched?" has
+ *  an answer — see `useDerivedDraft`. */
+interface AliasDraft {
+  separateIds: boolean;
+  id: string;
+  readId: string;
+  writeId: string;
+  read: string;
+  write: string;
+}
+
+/** Structural comparison for the object-shaped drafts. They are small and flat;
+ *  a serialize-and-compare is cheaper to read than a hand-rolled deep equal. */
+const deepEqual = <T,>(a: T, b: T) => JSON.stringify(a) === JSON.stringify(b);
+
 // Tabs `handleSave` actually knows how to save. Details/History/Scripts have
 // no draft of their own — the old full-screen dialog fell back to onClose()
 // on Save for those, but that fallback was deliberately dropped, so without
@@ -61,46 +77,64 @@ export default function ObjectEditor({
   })();
   const [tab, setTab] = useState<Tab>(initialTab ?? 'details');
   const serializedObj = useMemo(() => JSON.stringify(obj, null, 2), [obj]);
-  const [draft, setDraft] = useState(serializedObj);
+  const json = useDerivedDraft(serializedObj);
+  const draft = json.draft;
   const [jsonError, setJsonError] = useState<string | null>(null);
-  /** The object moved on while the JSON draft carried unsaved edits — saving
-   *  now would push the stale snapshot over the newer object (B-23). */
-  const [jsonStale, setJsonStale] = useState(false);
   const [expertMode, setExpertMode] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [showCopy, setShowCopy] = useState(false);
   const [showRename, setShowRename] = useState(false);
   const [showMove, setShowMove] = useState(false);
 
-  // Custom Settings tab state
+  // Custom Settings tab state. `common.custom` is stripped from the bulk object
+  // list, so the tab pulls the object again on first open; from then on the
+  // draft follows `obj` like the others.
   const [customDraftLoaded, setCustomDraftLoaded] = useState(false);
-  const [customDraft, setCustomDraft] = useState<NonNullable<IoBrokerObjectCommon['custom']>>(
-    () => obj.common.custom ?? {}
+  const { data: freshObj, isFetching: customLoading } = useObjectFresh(id, tab === 'custom' && !customDraftLoaded);
+  const customSource = useMemo<NonNullable<IoBrokerObjectCommon['custom']>>(
+    () => (freshObj ?? obj).common?.custom ?? {},
+    [freshObj, obj],
   );
+  const custom = useDerivedDraft(customSource, deepEqual);
+  const customDraft = custom.draft;
   const [shownAdapters, setShownAdapters] = useState<Set<string>>(
     () => new Set(Object.keys(obj.common.custom ?? {}))
   );
   const [expandedAdapters, setExpandedAdapters] = useState<Set<string>>(() => new Set());
-  const { data: freshObj, isFetching: customLoading } = useObjectFresh(id, tab === 'custom' && !customDraftLoaded);
   useEffect(() => {
-    if (freshObj && !customDraftLoaded) {
-      const custom = freshObj.common?.custom ?? {};
-      setCustomDraft(custom);
-      setShownAdapters(new Set(Object.keys(custom)));
-      setExpandedAdapters(new Set());
-      setCustomDraftLoaded(true);
-    }
+    if (!freshObj || customDraftLoaded) return;
+    // The adapter list is what the fetched object says; the draft itself is
+    // adopted by the hook above (it is untouched at this point — the tab has
+    // just been opened for the first time).
+    setShownAdapters(new Set(Object.keys(freshObj.common?.custom ?? {})));
+    setExpandedAdapters(new Set());
+    setCustomDraftLoaded(true);
   }, [freshObj, customDraftLoaded]);
 
-  // Alias tab state
-  const [aliasSeparateIds, setAliasSeparateIds] = useState(() => typeof obj.common.alias?.id === 'object');
-  const [aliasId, setAliasId] = useState(() => typeof obj.common.alias?.id === 'string' ? obj.common.alias.id : '');
-  const [aliasReadId, setAliasReadId] = useState(() => typeof obj.common.alias?.id === 'object' ? (obj.common.alias.id.read ?? '') : '');
-  const [aliasWriteId, setAliasWriteId] = useState(() => typeof obj.common.alias?.id === 'object' ? (obj.common.alias.id.write ?? '') : '');
-  const [aliasRead, setAliasRead] = useState(obj.common.alias?.read ?? '');
-  const [aliasWrite, setAliasWrite] = useState(obj.common.alias?.write ?? '');
+  // Alias tab state. One draft object rather than six useStates, because the
+  // whole point is to know whether *the alias* was touched — six independent
+  // pieces cannot answer that. AliasTab keeps its field-per-prop shape; the
+  // setters below just patch the one draft.
+  const aliasSource = useMemo<AliasDraft>(() => {
+    const alias = obj.common.alias;
+    const separateIds = typeof alias?.id === 'object';
+    return {
+      separateIds,
+      id: typeof alias?.id === 'string' ? alias.id : '',
+      readId: separateIds ? (alias!.id as { read?: string }).read ?? '' : '',
+      writeId: separateIds ? (alias!.id as { write?: string }).write ?? '' : '',
+      read: alias?.read ?? '',
+      write: alias?.write ?? '',
+    };
+  }, [obj.common.alias]);
+  const aliasDraft = useDerivedDraft(aliasSource, deepEqual);
+  const alias = aliasDraft.draft;
+  const patchAlias = (patch: Partial<AliasDraft>) => aliasDraft.setDraft({ ...alias, ...patch });
+
   // SmartName tab state
-  const [smartNameDraft, setSmartNameDraft] = useState<SmartNameDraft>(() => initSmartNameDraft(obj.common?.smartName));
+  const smartNameSource = useMemo(() => initSmartNameDraft(obj.common?.smartName), [obj.common?.smartName]);
+  const smartName = useDerivedDraft(smartNameSource, deepEqual);
+  const smartNameDraft = smartName.draft;
 
   const [roomEnumId, setRoomEnumId] = useState<string | null>(() => {
     const hit = Object.keys(obj.enums ?? {}).find((enumId) => enumId.startsWith('enum.rooms.'));
@@ -133,6 +167,15 @@ export default function ObjectEditor({
 
   const isWritable = obj.common?.write === true;
 
+  // Whichever draft the visible tab owns — the stale banner and its reload
+  // button are shared, so they need to address the right one.
+  const activeDraft =
+    tab === 'json' ? json
+    : tab === 'alias' ? aliasDraft
+    : tab === 'custom' ? custom
+    : tab === 'smartname' ? smartName
+    : null;
+
   useEffect(() => {
     const nextRoom = Object.keys(obj.enums ?? {}).find((enumId) => enumId.startsWith('enum.rooms.')) ?? null;
     const nextFn = Object.keys(obj.enums ?? {}).find((enumId) => enumId.startsWith('enum.functions.')) ?? null;
@@ -140,66 +183,19 @@ export default function ObjectEditor({
     setFnEnumId(nextFn);
   }, [id, obj.enums]);
 
-  // The JSON draft is seeded once at mount, and the editor is keyed by the
-  // *shown id* — so it survives the object changing underneath it. Details-tab
-  // edits save per field, which is exactly that case: `obj` came back from the
-  // query cache while the textarea still held the pre-edit snapshot. Three
-  // things followed from that (B-23): the JSON tab showed stale content, it
-  // reported itself dirty although nobody had typed there (arming the discard
-  // gate and blocking selection-following), and Save PUT the old snapshot back,
-  // silently undoing the Details edit.
-  //
-  // Re-seeding only while the draft is untouched is what keeps this safe: the
-  // ref holds the serialization the draft was seeded from, so "untouched" is
-  // `draft === lastSeeded`. Keying the whole editor on a revision instead would
-  // remount it and throw away every other tab's draft on each keystroke.
-  const seededFromRef = useRef(serializedObj);
-  // Saving from this tab changes the object too, and that change arrives here
-  // the same way an external one does — the mutation patches the query cache,
-  // `obj` comes back different, and the draft is by definition "touched". Left
-  // to itself the effect below then warns the user about their own save. This
-  // flag says "the next change is mine": adopt it and move on. It is set right
-  // before the PUT rather than in its success handler so no ordering between
-  // the cache patch and the callback can slip past it, and it is cleared by
-  // whoever consumes it — the effect on the next object, or the next keystroke
-  // if the save changed nothing at all.
-  const savingOwnDraftRef = useRef(false);
-  useEffect(() => {
-    if (seededFromRef.current === serializedObj) return;
-    const untouched = draft === seededFromRef.current || savingOwnDraftRef.current;
-    savingOwnDraftRef.current = false;
-    seededFromRef.current = serializedObj;
-    if (untouched) setDraft(serializedObj);
-    // Typed-in edits are never discarded silently. The draft stays, and the
-    // banner in the JSON tab says the object moved on — the user decides
-    // whether to keep typing or reload.
-    else setJsonStale(true);
-  }, [serializedObj, draft]);
 
+  // Each draft compares against what it was derived from, not against a
+  // hand-rolled copy of that derivation — the alias branch used to restate the
+  // whole shape of `common.alias` a second time and could drift from it.
   const isDirty = useMemo(() => {
     if (tab === 'json') return draft !== serializedObj;
-    if (tab === 'alias') {
-      const orig = obj.common.alias;
-      if (aliasSeparateIds) {
-        return aliasReadId !== (typeof orig?.id === 'object' ? (orig.id.read ?? '') : '')
-          || aliasWriteId !== (typeof orig?.id === 'object' ? (orig.id.write ?? '') : '')
-          || aliasRead !== (orig?.read ?? '')
-          || aliasWrite !== (orig?.write ?? '');
-      }
-      return aliasId !== (typeof orig?.id === 'string' ? orig.id : '')
-        || aliasRead !== (orig?.read ?? '')
-        || aliasWrite !== (orig?.write ?? '');
-    }
-    if (tab === 'custom') {
-      return JSON.stringify(customDraft) !== JSON.stringify(obj.common.custom ?? {});
-    }
+    if (tab === 'alias') return !deepEqual(alias, aliasSource);
+    if (tab === 'custom') return !deepEqual(customDraft, customSource);
     if (tab === 'smartname') {
-      const orig = obj.common?.smartName;
-      const next = smartNameDraftToValue(smartNameDraft);
-      return JSON.stringify(orig) !== JSON.stringify(next);
+      return !deepEqual(smartNameDraftToValue(smartNameDraft), obj.common?.smartName);
     }
     return false;
-  }, [tab, draft, serializedObj, obj, aliasSeparateIds, aliasId, aliasReadId, aliasWriteId, aliasRead, aliasWrite, customDraft, smartNameDraft]);
+  }, [tab, draft, serializedObj, alias, aliasSource, customDraft, customSource, obj.common?.smartName, smartNameDraft]);
   useEffect(() => { onDirtyChange?.(isDirty); }, [isDirty, onDirtyChange]);
 
   // Arm the host's relocation guard for as long as a rename or move dialog is
@@ -229,21 +225,20 @@ export default function ObjectEditor({
       return;
     }
     setJsonError(null);
-    savingOwnDraftRef.current = true;
+    json.markOwnChange();
     putObject.mutate({ id, obj: parsed }, {
-      // What was saved is now what the object says, so the conflict the banner
-      // warned about is resolved either way — the user chose to overwrite.
-      onSuccess: () => { setJsonStale(false); showToast(isEn ? 'Saved' : 'Gespeichert', 'success'); },
+      onSuccess: () => showToast(isEn ? 'Saved' : 'Gespeichert', 'success'),
       onError: (err) => {
         // Nothing was written, so the next object change is somebody else's
         // again.
-        savingOwnDraftRef.current = false;
+        json.cancelOwnChange();
         setJsonError((isEn ? 'Save failed: ' : 'Speichern fehlgeschlagen: ') + String(err));
       },
     });
   }
 
   function handleSaveCustom() {
+    custom.markOwnChange();
     putObject.mutate({ id, obj: { ...obj, common: { ...obj.common, custom: customDraft } } }, {
       onSuccess: () => showToast(isEn ? 'Saved' : 'Gespeichert', 'success'),
       onError: (err) => showToast((isEn ? 'Save failed: ' : 'Speichern fehlgeschlagen: ') + String(err), 'error'),
@@ -251,14 +246,15 @@ export default function ObjectEditor({
   }
 
   function handleSaveAlias() {
+    aliasDraft.markOwnChange();
     const newCommon = { ...obj.common };
     const formulas = {
-      ...(aliasRead.trim() ? { read: aliasRead.trim() } : {}),
-      ...(aliasWrite.trim() ? { write: aliasWrite.trim() } : {}),
+      ...(alias.read.trim() ? { read: alias.read.trim() } : {}),
+      ...(alias.write.trim() ? { write: alias.write.trim() } : {}),
     };
-    if (aliasSeparateIds) {
-      const rId = aliasReadId.trim();
-      const wId = aliasWriteId.trim();
+    if (alias.separateIds) {
+      const rId = alias.readId.trim();
+      const wId = alias.writeId.trim();
       if (rId || wId) {
         newCommon.alias = {
           id: { ...(rId ? { read: rId } : {}), ...(wId ? { write: wId } : {}) },
@@ -268,7 +264,7 @@ export default function ObjectEditor({
         delete newCommon.alias;
       }
     } else {
-      const trimmedId = aliasId.trim();
+      const trimmedId = alias.id.trim();
       if (trimmedId) {
         newCommon.alias = { id: trimmedId, ...formulas };
       } else {
@@ -282,6 +278,7 @@ export default function ObjectEditor({
   }
 
   function handleSaveSmartName() {
+    smartName.markOwnChange();
     const val = smartNameDraftToValue(smartNameDraft);
     const newCommon: IoBrokerObjectCommon = { ...obj.common };
     if (val === undefined) {
@@ -431,6 +428,26 @@ export default function ObjectEditor({
 
           {/* Content */}
           <div className="flex-1 min-h-0 overflow-hidden flex flex-col">
+            {/* One banner for whichever draft tab is showing, rather than four
+                copies inside the tabs: every one of them can go stale the same
+                way — the object moved on while edits were pending (B-23/B-40). */}
+            {activeDraft?.stale && (
+              <div className="px-5 py-2 flex items-center gap-2 text-xs text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/20 border-b border-amber-200 dark:border-amber-700/40 shrink-0">
+                <AlertTriangle size={13} className="shrink-0" />
+                <span className="flex-1">
+                  {isEn
+                    ? 'The object changed while you were editing. Saving overwrites that change.'
+                    : 'Das Objekt hat sich während der Bearbeitung geändert. Speichern überschreibt diese Änderung.'}
+                </span>
+                <button
+                  data-testid="draft-stale-reload"
+                  onClick={() => { activeDraft.reload(); setJsonError(null); }}
+                  className="px-2 py-0.5 rounded border border-amber-300 dark:border-amber-700/60 hover:bg-amber-100 dark:hover:bg-amber-900/40 transition-colors"
+                >
+                  {isEn ? 'Discard and reload' : 'Verwerfen und neu laden'}
+                </button>
+              </div>
+            )}
             {tab === 'details' && (
               <DetailsTab
                 id={id}
@@ -472,10 +489,7 @@ export default function ObjectEditor({
               <JsonTab
                 draft={draft}
                 jsonError={jsonError}
-                onDraftChange={(v) => { setDraft(v); setJsonError(null); savingOwnDraftRef.current = false; }}
-                stale={jsonStale}
-                onReload={() => { setDraft(serializedObj); setJsonStale(false); setJsonError(null); }}
-                language={language}
+                onDraftChange={(v) => { json.setDraft(v); setJsonError(null); }}
               />
             )}
 
@@ -484,18 +498,18 @@ export default function ObjectEditor({
                 obj={obj}
                 language={language}
                 allStateIds={allStateIds}
-                aliasSeparateIds={aliasSeparateIds}
-                setAliasSeparateIds={setAliasSeparateIds}
-                aliasId={aliasId}
-                setAliasId={setAliasId}
-                aliasReadId={aliasReadId}
-                setAliasReadId={setAliasReadId}
-                aliasWriteId={aliasWriteId}
-                setAliasWriteId={setAliasWriteId}
-                aliasRead={aliasRead}
-                setAliasRead={setAliasRead}
-                aliasWrite={aliasWrite}
-                setAliasWrite={setAliasWrite}
+                aliasSeparateIds={alias.separateIds}
+                setAliasSeparateIds={(v) => patchAlias({ separateIds: v })}
+                aliasId={alias.id}
+                setAliasId={(v) => patchAlias({ id: v })}
+                aliasReadId={alias.readId}
+                setAliasReadId={(v) => patchAlias({ readId: v })}
+                aliasWriteId={alias.writeId}
+                setAliasWriteId={(v) => patchAlias({ writeId: v })}
+                aliasRead={alias.read}
+                setAliasRead={(v) => patchAlias({ read: v })}
+                aliasWrite={alias.write}
+                setAliasWrite={(v) => patchAlias({ write: v })}
               />
             )}
 
@@ -503,7 +517,7 @@ export default function ObjectEditor({
               <CustomTab
                 language={language}
                 customDraft={customDraft}
-                setCustomDraft={setCustomDraft}
+                setCustomDraft={custom.setDraft}
                 shownAdapters={shownAdapters}
                 setShownAdapters={setShownAdapters}
                 expandedAdapters={expandedAdapters}
@@ -517,7 +531,7 @@ export default function ObjectEditor({
             {tab === 'smartname' && (
               <SmartNameTab
                 draft={smartNameDraft}
-                setDraft={setSmartNameDraft}
+                setDraft={smartName.setDraft}
                 language={language}
               />
             )}

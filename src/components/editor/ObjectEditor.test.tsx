@@ -58,15 +58,18 @@ vi.mock('../tabs/DetailsTab', () => ({
   default: () => <div data-testid="details-tab-content">Details</div>,
 }))
 vi.mock('../tabs/JsonTab', () => ({
-  default: ({ draft, onDraftChange, stale, onReload }: { draft: string; onDraftChange: (v: string) => void; stale?: boolean; onReload?: () => void }) => (
+  default: ({ draft, onDraftChange }: { draft: string; onDraftChange: (v: string) => void }) => (
     <div data-testid="json-tab-content">
       <textarea data-testid="json-textarea" value={draft} onChange={(e) => onDraftChange(e.target.value)} />
-      {stale && <button data-testid="json-stale" onClick={onReload}>stale</button>}
     </div>
   ),
 }))
 vi.mock('../tabs/AliasTab', () => ({
-  default: () => <div data-testid="alias-tab-content">Alias</div>,
+  default: ({ aliasId, setAliasId }: { aliasId: string; setAliasId: (v: string) => void }) => (
+    <div data-testid="alias-tab-content">
+      <input data-testid="alias-id" value={aliasId} onChange={(e) => setAliasId(e.target.value)} />
+    </div>
+  ),
 }))
 vi.mock('../tabs/CustomTab', () => ({
   default: () => <div data-testid="custom-tab-content">Custom</div>,
@@ -286,7 +289,7 @@ describe('ObjectEditor — the JSON draft follows the object', () => {
     )
 
     expect((screen.getByTestId('json-textarea') as HTMLTextAreaElement).value).toContain(NEW_NAME)
-    expect(screen.queryByTestId('json-stale')).toBeNull()
+    expect(screen.queryByTestId('draft-stale-reload')).toBeNull()
   })
 
   it('reports no unsaved changes after such a re-seed', () => {
@@ -313,7 +316,7 @@ describe('ObjectEditor — the JSON draft follows the object', () => {
     )
 
     expect((screen.getByTestId('json-textarea') as HTMLTextAreaElement).value).toBe('{"typed":true}')
-    expect(screen.getByTestId('json-stale')).toBeDefined()
+    expect(screen.getByTestId('draft-stale-reload')).toBeDefined()
   })
 
   it('discard-and-reload drops the typed draft and clears the flag', () => {
@@ -325,10 +328,10 @@ describe('ObjectEditor — the JSON draft follows the object', () => {
       <ObjectEditor id={STATE_ID} obj={objWithName(NEW_NAME)} onClose={vi.fn()} language="en" initialTab="json" />,
     )
 
-    fireEvent.click(screen.getByTestId('json-stale'))
+    fireEvent.click(screen.getByTestId('draft-stale-reload'))
 
     expect((screen.getByTestId('json-textarea') as HTMLTextAreaElement).value).toContain(NEW_NAME)
-    expect(screen.queryByTestId('json-stale')).toBeNull()
+    expect(screen.queryByTestId('draft-stale-reload')).toBeNull()
   })
 
   // Saving from the JSON tab changes the object too, and that change arrives
@@ -348,7 +351,7 @@ describe('ObjectEditor — the JSON draft follows the object', () => {
       <ObjectEditor id={STATE_ID} obj={saved} onClose={vi.fn()} language="en" initialTab="json" />,
     )
 
-    expect(screen.queryByTestId('json-stale')).toBeNull()
+    expect(screen.queryByTestId('draft-stale-reload')).toBeNull()
     expect((screen.getByTestId('json-textarea') as HTMLTextAreaElement).value).toContain('Saved from JSON')
   })
 
@@ -367,6 +370,60 @@ describe('ObjectEditor — the JSON draft follows the object', () => {
       <ObjectEditor id={STATE_ID} obj={objWithName('changed elsewhere')} onClose={vi.fn()} language="en" initialTab="json" />,
     )
 
-    expect(screen.getByTestId('json-stale')).toBeDefined()
+    expect(screen.getByTestId('draft-stale-reload')).toBeDefined()
+  })
+})
+
+// B-40: the same one-shot seeding as the JSON tab, in the three tabs nobody had
+// looked at yet. They now share `useDerivedDraft`, so the checks are the same:
+// follow the object while untouched, keep the edits and warn when not.
+describe('ObjectEditor — the other drafts follow the object too', () => {
+  function aliasObj(target: string): IoBrokerObject {
+    return makeObj(ALIAS_ID, {
+      common: { name: 'Alias', type: 'number', role: 'value', read: true, write: true, alias: { id: target } },
+    })
+  }
+
+  it('re-seeds an untouched alias draft', () => {
+    const { rerender } = render(
+      <ObjectEditor id={ALIAS_ID} obj={aliasObj('test.0.first')} onClose={vi.fn()} language="en" initialTab="alias" />,
+    )
+    expect((screen.getByTestId('alias-id') as HTMLInputElement).value).toBe('test.0.first')
+
+    rerender(
+      <ObjectEditor id={ALIAS_ID} obj={aliasObj('test.0.second')} onClose={vi.fn()} language="en" initialTab="alias" />,
+    )
+
+    expect((screen.getByTestId('alias-id') as HTMLInputElement).value).toBe('test.0.second')
+    expect(screen.queryByTestId('draft-stale-reload')).toBeNull()
+  })
+
+  it('keeps a typed alias draft and warns instead', () => {
+    const { rerender } = render(
+      <ObjectEditor id={ALIAS_ID} obj={aliasObj('test.0.first')} onClose={vi.fn()} language="en" initialTab="alias" />,
+    )
+    fireEvent.change(screen.getByTestId('alias-id'), { target: { value: 'test.0.typed' } })
+
+    rerender(
+      <ObjectEditor id={ALIAS_ID} obj={aliasObj('test.0.second')} onClose={vi.fn()} language="en" initialTab="alias" />,
+    )
+
+    expect((screen.getByTestId('alias-id') as HTMLInputElement).value).toBe('test.0.typed')
+    expect(screen.getByTestId('draft-stale-reload')).toBeDefined()
+  })
+
+  it('reports the alias tab dirty only against what it was derived from', () => {
+    const onDirtyChange = vi.fn()
+    const { rerender } = render(
+      <ObjectEditor id={ALIAS_ID} obj={aliasObj('test.0.first')} onClose={vi.fn()} language="en" initialTab="alias" onDirtyChange={onDirtyChange} />,
+    )
+    expect(onDirtyChange).toHaveBeenLastCalledWith(false)
+
+    rerender(
+      <ObjectEditor id={ALIAS_ID} obj={aliasObj('test.0.second')} onClose={vi.fn()} language="en" initialTab="alias" onDirtyChange={onDirtyChange} />,
+    )
+    // Adopted, so still nothing to save — the old comparison rebuilt the alias
+    // shape by hand and had to be kept in step with the derivation.
+    expect(onDirtyChange).toHaveBeenLastCalledWith(false)
   })
 })
