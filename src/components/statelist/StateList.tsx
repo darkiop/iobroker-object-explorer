@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useRef, useCallback, useEffect, useImperativeHandle } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { X, History, Mic2, Trash2, Plus, Minus, Lock, Link2, ChevronDown, ChevronRight, Wrench, FolderOpen, Folder, Cpu, Layers, FileCode2, Copy, Pencil, Download, Upload, Tag, BarChart2, Wand2, FolderX, Database, ArchiveRestore, RotateCcw, AlignLeft, EyeOff, Maximize2, PanelRight } from 'lucide-react';
+import { X, History, Mic2, Trash2, Plus, Minus, Lock, Link2, ChevronDown, ChevronRight, Wrench, FolderOpen, Folder, Cpu, Layers, FileCode2, Copy, Pencil, Download, Upload, Tag, BarChart2, Wand2, FolderX, Database, ArchiveRestore, RotateCcw, CaptionsOff, Rows3, EyeOff, Maximize2, PanelRight } from 'lucide-react';
 import { useExtendObject, useAllRoles, useAllUnits, useDeleteObject, useDeleteObjectsMany, useRoomEnums, useDirectRoomMembers, useDirectFunctionMembers, useUpdateRoomMembership, useUpdateRoomMembershipBatch, useFunctionEnums, useUpdateFunctionMembership, useUpdateFunctionMembershipBatch, useAllScriptSources } from '../../hooks/useStates';
 import { hasHistory, hasSmartName, isGlobPattern } from '../../api/iobroker';
 import { useStateListModals } from '../../hooks/useStateListModals';
@@ -934,9 +934,9 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
     { id: 'db-overview', titleEn: 'Database overview', titleDe: 'Datenbank-Übersicht', group: 'analyze', icon: Database, panelId, run: runCmd('db-overview') },
     { id: 'trash', titleEn: 'Trash', titleDe: 'Papierkorb', group: 'analyze', icon: ArchiveRestore, keywords: ['restore', 'undelete', 'wiederherstellen', 'gelöscht'], panelId, run: runCmd('trash') },
     { id: 'script-index', titleEn: 'Refresh script index', titleDe: 'Skript-Index aktualisieren', group: 'analyze', icon: RotateCcw, panelId, run: runCmd('script-index') },
-    { id: 'toggle-group', titleEn: 'Toggle grouped view', titleDe: 'Gruppierte Ansicht umschalten', group: 'view', icon: FolderOpen, panelId, run: runCmd('toggle-group') },
+    { id: 'toggle-group', titleEn: 'Toggle grouped view', titleDe: 'Gruppierte Ansicht umschalten', group: 'view', icon: Rows3, panelId, run: runCmd('toggle-group') },
     { id: 'toggle-drawer', titleEn: 'Toggle object editor', titleDe: 'Objekt-Editor ein/aus', group: 'view', icon: PanelRight, keywords: ['drawer', 'editor', 'details'], panelId, run: runCmd('toggle-drawer') },
-    { id: 'toggle-desc', titleEn: 'Toggle description column', titleDe: 'Beschreibungsspalte umschalten', group: 'view', icon: AlignLeft, panelId, run: runCmd('toggle-desc') },
+    { id: 'toggle-desc', titleEn: 'Toggle description column', titleDe: 'Beschreibungsspalte umschalten', group: 'view', icon: CaptionsOff, panelId, run: runCmd('toggle-desc') },
     { id: 'toggle-alias-rows', titleEn: 'Toggle alias sub-rows', titleDe: 'Alias-Unterzeilen umschalten', group: 'view', icon: EyeOff, panelId, run: runCmd('toggle-alias-rows') },
     { id: 'fit-columns', titleEn: 'Stretch columns to fit', titleDe: 'Spalten auf 100% strecken', group: 'view', icon: Maximize2, panelId, run: runCmd('fit-columns') },
     { id: 'reset-filters', titleEn: 'Reset all filters', titleDe: 'Alle Filter zurücksetzen', group: 'view', icon: X, panelId, run: runCmd('reset-filters') },

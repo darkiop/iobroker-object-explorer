@@ -410,7 +410,7 @@ describe('StateListToolbar — lit means "deviates from the default"', () => {
     renderList();
     const iconOf = (b: HTMLElement) => b.querySelector('svg')?.getAttribute('class') ?? '';
     const before = iconOf(toggleByTitle(/flat view|grouped view/));
-    expect(before).toContain('lucide-folder-open');
+    expect(before).toContain('lucide-rows-3');
 
     fireEvent.click(toggleByTitle(/flat view|grouped view/));
 

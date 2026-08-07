@@ -1,5 +1,5 @@
 import React from 'react';
-import { X, History, Maximize2, Trash2, Plus, Link2, Download, Wand2, Upload, Tag, BarChart2, RotateCcw, EyeOff, Indent, FolderOpen, AlignLeft, FolderX, Database, ArchiveRestore, MoreHorizontal } from 'lucide-react';
+import { X, History, Maximize2, Trash2, Plus, Link2, Download, Wand2, Upload, Tag, BarChart2, RotateCcw, EyeOff, CaptionsOff, Indent, Rows3, FolderX, Database, ArchiveRestore, MoreHorizontal } from 'lucide-react';
 import { isGlobPattern } from '../../api/iobroker';
 import { getDefaultAppSettings } from '../../context/UIContext';
 import ColPicker from '../ui/ColPicker';
@@ -368,7 +368,11 @@ export default function StateListToolbar({
             : (isEn ? 'Show description in Name column' : 'Beschreibung in der Name-Spalte anzeigen')}
           className={toggleClass(showDesc !== SETTING_DEFAULTS.showDesc)}
         >
-          <AlignLeft size={17} />
+          {/* A crossed-out caption block: the description is the small line
+              under the name, and the glyph has to name the *action* (hiding it)
+              the way EyeOff next door names hiding the alias sub-rows — not the
+              current state, which the highlight already carries (B-39). */}
+          <CaptionsOff size={17} />
         </button>
         <button
           onClick={onToggleHideAliasSubRows}
@@ -388,11 +392,12 @@ export default function StateListToolbar({
               used to render FolderOpen while grouping was on, List while it was
               off, and swap to the other on hover — three appearances for one
               control, so the button the user had just clicked no longer looked
-              like the one they clicked. FolderOpen stays because it names the
-              *feature* (grouping, same icon as the tree), not the current
-              state; `title` says which way the next click goes and the
-              highlight says where the setting stands. */}
-          <FolderOpen size={17} />
+              like the one they clicked. `Rows3` reads as the flat table this
+              button switches to, the same way CaptionsOff and EyeOff next door
+              name what their click does rather than the current state; `title`
+              spells out the direction and the highlight says where the setting
+              stands. */}
+          <Rows3 size={17} />
         </button>
         {/* Shown in both views, inert in the flat one: there are no group paths
             to shorten without groups. Rendering it conditionally made the row

@@ -94,6 +94,7 @@ When a change is written back to ioBroker — immediately or on an explicit Save
 <thead><tr><th align="left">#</th><th align="left">Idea</th><th align="left">What it changes</th><th align="left">Evidence</th><th align="left">2026-08-04</th></tr></thead>
 <tbody>
 <tr><td><a href="#i--autosave-toggle-in-the-details-tab">I</a></td><td>Autosave toggle in the Details tab</td><td>A checkbox in the Details tab that turns the tab’s write-on-change behaviour off, collecting the fields into a draft that an explicit Save button commits</td><td><code>src/components/tabs/DetailsTab.tsx</code> — <code>saveField()</code> fires from <code>onChange</code>/<code>onBlur</code> per field (<a href="../src/components/tabs/DetailsTab.tsx#L229">DetailsTab.tsx:229</a>); the tab has no draft and never reports dirty, so <code>ObjectEditor</code>’s <code>isDirty</code>/<code>handleSave</code> skip it entirely (<a href="../src/components/editor/ObjectEditor.tsx#L135">ObjectEditor.tsx:135</a>)</td><td>⬜</td></tr>
+<tr><td><a href="#t--rethink-and-define-expert-mode">T</a></td><td>Rethink and define expert mode</td><td>Decide what expert mode <em>is</em>. Today there are two unrelated flags with the same name, the global one changes exactly one widget, and out of the box it cannot be toggled at all</td><td>Global <code>expertMode</code> lives outside <code>AppSettings</code> in its own <code>localStorage</code> key (<a href="../src/context/UIContext.tsx#L352">UIContext.tsx:352</a>), reaches only <a href="../src/components/cells/EditableValueCell.tsx#L67">EditableValueCell.tsx:67</a>, and its one toggle is the header wrench (<a href="../src/App.tsx#L581">App.tsx:581</a>) behind <code>showExpertButton</code>, which defaults to <strong>false</strong>. A second, unrelated <code>useState(false)</code> named <code>expertMode</code> sits in <a href="../src/components/editor/ObjectEditor.tsx#L69">ObjectEditor.tsx:69</a></td><td>⬜</td></tr>
 </tbody>
 </table>
 
@@ -148,6 +149,24 @@ Creating and wiring `alias.0.*` objects — the app's most-used editing path aft
 <thead><tr><th align="left">#</th><th align="left">Idea</th><th align="left">What it changes</th><th align="left">Evidence</th><th align="left">2026-08-04</th></tr></thead>
 <tbody>
 <tr><td><a href="#n--drop-target-aware-alias-drag--drop">N</a></td><td>Drop-target-aware alias drag &amp; drop</td><td>Dropping a row on an <em>empty</em> alias wires that alias to the source instead of creating a second one; dropping on a folder / device / channel creates a new alias inside it, as today</td><td>Drop targets are container nodes only — <code>!node.isLeaf &amp;&amp; fullPath.startsWith('alias.')</code> (<a href="../src/components/StateTree.tsx#L116">StateTree.tsx:116</a>), so an existing alias state can't be a target; every drop routes to <code>CreateAliasModal</code> with a synthesised new id (<a href="../src/App.tsx#L895">App.tsx:895</a>). The “alias without any target defined” predicate already exists in <a href="../src/utils/filterObjectIds.ts#L132">filterObjectIds.ts:132</a></td><td>⬜</td></tr>
+</tbody>
+</table>
+
+## 8 · Import &amp; export
+
+What leaves the app in a file, and whether it can come back in.
+
+<table width="100%">
+<colgroup>
+<col style="width: 4.5rem">
+<col style="width: 16rem">
+<col>
+<col>
+<col>
+</colgroup>
+<thead><tr><th align="left">#</th><th align="left">Idea</th><th align="left">What it changes</th><th align="left">Evidence</th><th align="left">2026-08-04</th></tr></thead>
+<tbody>
+<tr><td><a href="#s--redefine-what-an-export-contains">S</a></td><td>Redefine what an export contains</td><td>Decide per format what it is <em>for</em> and hold it to that — today neither JSON nor CSV is a superset of the other, neither carries state values, and CSV ignores the configured columns</td><td>JSON goes through <code>buildExportPayload()</code> at six call sites; CSV is hand-rolled inline with nine fixed columns in <a href="../src/components/statelist/StateList.tsx#L646">StateList.tsx:646-682</a>, has no test and no import path. Room/function exist only in the CSV, everything else only in the JSON (<code>enums</code> is dropped by <a href="../src/utils/exportSchema.ts#L36">exportSchema.ts</a>)</td><td>⬜</td></tr>
 </tbody>
 </table>
 
@@ -383,6 +402,55 @@ Directions, cheapest first:
 
 Whichever wins, B5 and E5/E6 in [manuel-tests.md](manuel-tests.md) describe today's behaviour and would have to be rewritten with it — they are the only written record of the split.
 
+### S · Redefine what an export contains
+
+The export grew one path at a time and was never given a contract. What exists today:
+
+- **JSON** — `buildExportPayload()` in `exportSchema.ts`, reached from six call sites (`StateList` toolbar file / clipboard / row context menu, `StateTree` subtree, `StateListModals` copy-as-JSON, `TrashModal`). Emits all 21 `common` keys and all 7 object keys in a fixed order, `null` for missing ones, unknown fields preserved behind the schema keys, `enums` dropped. `importDatapoints()` runs it back through `stripNulls()`, so JSON round-trips losslessly. Tested (`exportSchema.test.ts`), including the `__proto__` cases.
+- **CSV** — hand-rolled inline in `handleExport` (`StateList.tsx:646-682`), nine fixed columns (`id, name, type, role, unit, room, function, read, write`), `;`-separated, CRLF, `"`-escaped. One call site, no shared module, no test, no import.
+
+The problems are not bugs so much as an undecided contract:
+
+- **Neither format is a superset.** CSV carries `room` and `function`, which the JSON does not — they live in the enum members, not on the object, and `exportSchema` drops `enums` on purpose. JSON carries everything else. So "export everything" is not available in either file.
+- **Neither carries a value.** No `val`, `ts`, `ack` or `q` in either format, although the value column is what the table is for. Whether an export is a *structure* export or may also be a *data* export has never been decided — the DB dump (`api/dbBackup.ts`, `Dump`) is a third, separate world that exports raw `ts_*` history rows and does not know about objects at all.
+- **CSV ignores the user's columns.** The nine columns are fixed regardless of `visibleCols`, the column order, or the sort. A user who configured the table and then exports gets something else.
+- **CSV asserts defaults as facts.** `read: obj?.common?.read !== false ? 'true' : 'false'` and `write: obj?.common?.write === true ? 'true' : 'false'` — a *missing* flag is written as a definite `true`/`false`. Fine for reading, wrong the moment anyone treats the file as a source of truth.
+- **CSV has no BOM.** `;` was chosen for Excel-DE, but without a UTF-8 BOM Excel still mis-decodes umlauts — so the one format that exists for Excel fails at the one thing it exists for.
+- **Small inconsistencies.** The scope rule `checkedIds.size > 0 ? [...checkedIds] : (exportIds ?? ids)` is duplicated (`StateList.tsx:647` and `:686`); filenames disagree (`iobroker-export-<date>`, `iobroker-datenpunkt-<date>` — German, in an English codebase — and `iobroker-export-<path>-<date>`).
+
+What has to be decided before anything is built:
+
+- **A stated purpose per format.** The honest split is JSON = lossless machine round-trip, CSV = human/Excel view. Then hold each to it: JSON's only lossy spot is the enums, CSV's job is readability and it should follow the visible columns and get a BOM.
+- **Whether room/function belong in the JSON.** They are not object fields, so putting them inline would stop the file from being a plain ioBroker object and break import. A sibling block next to the objects (`{ objects: {...}, enums: {...} }`) is the version that keeps import working — but it changes the top-level shape, which is the one thing all six call sites and the importer agree on today.
+- **Whether values are exportable at all.** If yes, it is a third mode ("export with current values") and explicitly not re-importable, because writing values back is `setState`, not `PUT /object`.
+- **One entry point or six.** The scope rule and the filename convention should live in one place; `exportSchema.ts` is the obvious home, and the CSV builder belongs there too, with the tests the JSON path already has.
+- **CSV import.** Currently absent. Deciding the CSV is a *view* rather than a format settles it: no import, and the help text says so (it already does).
+
+### T · Rethink and define expert mode
+
+Expert mode is the app's only *mode*, and nothing about it is defined. What is actually there:
+
+- **Two different flags with the same name.** The global one is `useState` in `UIContext` backed by `localStorage['iobroker-expert-mode']` (`UIContext.tsx:122`/`:352`). The other is a plain `useState(false)` inside `ObjectEditor` (`:69`) with its own wrench button (`:391`), unrelated to the first, not persisted, and reset on every remount — and `ObjectEditor` is keyed by `shownId`, so paging to the next row silently turns it back off.
+- **The global one changes exactly one thing.** It reaches `StateRow` → `EditableValueCell:67`, where `!expertMode && (isSwitch || isButton)` decides whether a `role: switch` / `role: button` datapoint renders its toggle/trigger widget or a raw input. That is the entire effect.
+- **The editor-local one changes two.** `DetailsTab` swaps the typed value control for `ExpertControl` (`:249`), and — the genuinely expert part — reveals the "Set" affordance for datapoints that are *not writable*: `isWritable || expertMode || isButton` (`:280`).
+- **Out of the box it cannot be toggled.** The only toggle for the global flag is the header wrench (`App.tsx:581`), rendered only when `showExpertButton` is true, which defaults to **false**. There is no palette command and no toggle in the Settings modal — although the Settings text next to that switch says "Off by default — expert mode can still be toggled here", which is not true: the toggle beside it controls the *button's visibility*, not the mode.
+- **It is the one user-facing mode outside `AppSettings`.** Own key, own handler, so it misses everything settings get — the draft/apply flow, the reset, and any future settings search ([M](#m--search-in-the-settings-modal)). (CLAUDE.md lists `expertMode` among the settings that "save immediately *and* update the draft", which does not match the code — it is not a setting at all.)
+- **`HelpModal:181` promises more than exists** — "enables free-form value input and raw editing"; "raw editing" corresponds to nothing in the global flag.
+
+So the question is not how to fix a bug, it is what the mode should mean. Candidate definitions, which are not the same idea:
+
+1. **Raw instead of assisted.** Show values and inputs unmediated — no switch, no trigger button, no typed control. Purely presentational, no new power. This is what the code does today, minus the naming.
+2. **Bypass the object's own guards.** Write to a datapoint whose `common.write` is `false`, set a value outside `min`/`max`, edit `_id`-adjacent fields. This is the only reading under which "expert" means anything, and it is a data-safety decision, not a display one.
+3. **Reveal advanced surfaces.** Unhide the JSON / Custom tabs, `native`, `acl`, the orphan and DB tooling — a complexity gate rather than a capability gate.
+4. **What ioBroker Admin means by it.** Admin has its own expert-mode concept that reveals system internals, and users arrive with that expectation. Worth checking what it actually unhides before picking a meaning that contradicts it.
+
+Open points:
+
+- **One flag or two.** If the editor's local flag stays, it needs an honest name (`rawValueInput`) so two things called expert mode cannot drift. If it goes, its two behaviours move under the global flag and become persistent, which is a behaviour change in the editor.
+- **Where it lives.** Moving it into `AppSettings` is the consistent choice and costs a migration from the old `localStorage` key. Keeping it out is defensible only if it is meant to be session-scoped — which the current `localStorage` persistence already contradicts.
+- **Reachability.** At minimum a palette command (`toggle-expert-mode`) and a Settings toggle that matches its own description. Whether the wrench stays optional is then cosmetic.
+- **Definition 2 needs its own guard rails.** Writing to a read-only datapoint from the table (rather than from the editor, where it exists today) is exactly the kind of action that should not be one click behind a mode the user may have left on days ago.
+
 ---
 
 ## 2026-07-21 observations
@@ -398,7 +466,7 @@ The original snapshot that produced ideas A–F. Kept as the rationale; most poi
 
 ## Recommendation
 
-**A, B, C and E shipped.** What is left: finish F in the five silent modals, fold D's two shortcuts into the next keyboard-touching change, decide on a form for G, and decide where H's and I's toggles live before building either — both face the same `AppSettings`-vs-local question, so decide them together. J is the cheapest of the open set: the enumeration and the create call both already exist in `VirtualFoldersModal`, only the placement is new. K stands apart from all of them — no user-visible effect, no design decision, just a dependency bump whose only real cost is re-verifying the realtime path in a browser. L is the opposite end of the scale — the largest open item by far, and its first decision (tablet only, or phone too) splits it into a plan of a very different size either way. M is small in its visible part and mostly a refactor underneath: decide whether the settings manifest feeds the modal, the palette, or both before writing any of it. N's first half (empty alias → wire it) is cheap and reuses an existing predicate; its second half (make list rows drop targets) is a separate, larger piece and should be scoped as one. O is a bounded mechanical diff — 85 utilities converted to `em` — but it needs the one-knob-or-several question answered and the `rowHeight` coupling decided first. P is a one-line change with one question attached (fixed corner or a setting) and should ride along with the rest of F. Q looks like a button and is really a hole punched in the `editorSurface` freeze — decide how the draft survives the swap before anything else about it.
+**A, B, C and E shipped.** What is left: finish F in the five silent modals, fold D's two shortcuts into the next keyboard-touching change, decide on a form for G, and decide where H's and I's toggles live before building either — both face the same `AppSettings`-vs-local question, so decide them together. J is the cheapest of the open set: the enumeration and the create call both already exist in `VirtualFoldersModal`, only the placement is new. K stands apart from all of them — no user-visible effect, no design decision, just a dependency bump whose only real cost is re-verifying the realtime path in a browser. L is the opposite end of the scale — the largest open item by far, and its first decision (tablet only, or phone too) splits it into a plan of a very different size either way. M is small in its visible part and mostly a refactor underneath: decide whether the settings manifest feeds the modal, the palette, or both before writing any of it. N's first half (empty alias → wire it) is cheap and reuses an existing predicate; its second half (make list rows drop targets) is a separate, larger piece and should be scoped as one. O is a bounded mechanical diff — 85 utilities converted to `em` — but it needs the one-knob-or-several question answered and the `rowHeight` coupling decided first. P is a one-line change with one question attached (fixed corner or a setting) and should ride along with the rest of F. Q looks like a button and is really a hole punched in the `editorSurface` freeze — decide how the draft survives the swap before anything else about it. S is a decision before it is a change: nothing there should be touched until each format has a stated purpose, because the cheap fixes (BOM, visible columns, shared scope rule) and the expensive one (a top-level shape that can carry enums) point in different directions. T is the same shape of problem one level up: pick a meaning first, and note that the smallest honest fix — a Settings toggle that does what its own description claims, plus a palette command — is worth doing whichever meaning wins.
 
 Planned in:
 - [superpowers/done/2026-07-21-modal-shell.md](superpowers/done/2026-07-21-modal-shell.md) — idea C, done
