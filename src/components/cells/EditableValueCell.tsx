@@ -3,6 +3,7 @@ import { ArrowUp, ArrowDown, AlertTriangle, Zap, Pencil, Lock } from 'lucide-rea
 import type { IoBrokerState, IoBrokerObject } from '../../types/iobroker';
 import { useSetState } from '../../hooks/useStates';
 import { formatValue } from '../../utils/format';
+import { roleMatches } from '../../utils/roleMatch';
 import { getThresholdStatus } from '../statelist/StateListUtils';
 import TypeIcon from '../TypeIcon';
 import { Tooltip } from '../ui/Tooltip';
@@ -42,8 +43,8 @@ const EditableValueCell = React.memo(function EditableValueCell({
   const role = obj?.common?.role ?? '';
   const isWritable = obj?.common?.write === true;
   const isReadOnly = obj?.common?.write === false;
-  const isSwitch = role === 'switch' || role.startsWith('switch.');
-  const isButton = role === 'button' || role.startsWith('button.');
+  const isSwitch = roleMatches(role, 'switch');
+  const isButton = roleMatches(role, 'button');
 
   const thresholdStatus = isNumber
     ? getThresholdStatus(val, obj?.common?.min, obj?.common?.max)
@@ -153,7 +154,7 @@ const EditableValueCell = React.memo(function EditableValueCell({
         {thresholdStatus === 'warn' && <AlertTriangle size={10} aria-label={isEn ? 'Value near limit' : 'Wert nahe am Grenzwert'} />}
         {state ? (() => {
           const v = formatValue(val);
-          if (role === 'url' && typeof val === 'string') {
+          if (roleMatches(role, 'url') && typeof val === 'string') {
             let safeHref: string | null = null;
             try { const u = new URL(val); if (u.protocol === 'https:' || u.protocol === 'http:') safeHref = val; } catch { /* invalid URL */ }
             if (safeHref) return <Tooltip content={v}><a href={safeHref} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} className="text-blue-500 hover:text-blue-600 dark:text-blue-400 dark:hover:text-blue-300 underline truncate max-w-[120px] block">{v}</a></Tooltip>;

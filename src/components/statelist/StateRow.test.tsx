@@ -45,7 +45,8 @@ interface RowOverrides {
   measureRef?: (el: HTMLTableRowElement | null) => void;
   rowHeight?: UiRowHeight;
   showDesc?: boolean;
-  obj?: typeof baseObj;
+  obj?: Omit<typeof baseObj, 'common'> & { common: typeof baseObj.common & { desc?: string; write?: boolean } };
+  state?: Omit<typeof rowState, 'val'> & { val: unknown };
   visibleCols?: SortKey[];
 }
 
@@ -58,7 +59,7 @@ function rowTree(qc: QueryClient, overrides: RowOverrides = {}) {
         <tbody>
           <StateRow
             id="test.0.foo"
-            state={rowState}
+            state={overrides.state ?? rowState}
             obj={overrides.obj ?? baseObj}
             showDesc={overrides.showDesc}
             roomName=""
@@ -159,6 +160,43 @@ describe('StateRow', () => {
     await user.click(screen.getByText('value'));
 
     expect(screen.queryByPlaceholderText('Filter…')).toBeNull();
+  });
+
+  // B-31: `common.role` is free text in ioBroker, so a role-driven cell has to compare
+  // case-insensitively. `"Switch"` used to fall through to the plain true/false text.
+  describe('role comparisons ignore case', () => {
+    const boolState = { ...rowState, val: true };
+    const valueCols: SortKey[] = ['id', 'value'];
+
+    function renderRole(role: string) {
+      return renderRow({
+        obj: { ...baseObj, common: { ...baseObj.common, role, type: 'boolean', write: true } },
+        state: boolState,
+        visibleCols: valueCols,
+      });
+    }
+
+    it.each(['switch', 'Switch', 'SWITCH', 'Switch.light'])('renders the toggle for role %s', (role) => {
+      const { container } = renderRole(role);
+
+      expect(container.querySelector('td[data-col="value"] button.rounded-full')).toBeTruthy();
+      expect(screen.queryByText('true')).toBeNull();
+    });
+
+    it.each(['button', 'Button', 'Button.long'])('renders the trigger button for role %s', (role) => {
+      const { container } = renderRole(role);
+
+      // The Zap trigger, not the pencil the plain value cell would render.
+      const cell = container.querySelector('td[data-col="value"]');
+      expect(cell?.querySelector('button.bg-blue-600')).toBeTruthy();
+      expect(cell?.querySelector('button.rounded-full')).toBeNull();
+    });
+
+    it('still renders plain text for a role that only shares a prefix', () => {
+      const { container } = renderRole('switchboard');
+
+      expect(container.querySelector('td[data-col="value"] button.rounded-full')).toBeNull();
+    });
   });
 
   // B-19: the virtualizer ran on estimateSize alone and never learned a row's real

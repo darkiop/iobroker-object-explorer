@@ -4,6 +4,7 @@ import { Lock, ChevronDown, Check, Zap } from 'lucide-react';
 import { formatTimestamp, formatValue } from '../../utils/format';
 import type { IoBrokerObject, IoBrokerState } from '../../types/iobroker';
 import { getRoleColor } from '../../utils/roleColor';
+import { roleMatches } from '../../utils/roleMatch';
 import { validateNumberRange } from '../../utils/validation';
 
 const SELECT_CLS = 'w-full bg-gray-50/70 text-gray-700 text-sm rounded-md px-2.5 py-1.5 border border-gray-200 focus:border-gray-300 focus:outline-none focus:ring-1 focus:ring-gray-300/70 disabled:opacity-50 dark:bg-gray-800/70 dark:text-gray-200 dark:border-gray-700 dark:focus:border-gray-600 dark:focus:ring-gray-600/60 transition-colors';
@@ -219,7 +220,7 @@ export default function DetailsTab({
   const role = obj.common?.role ?? '';
   const type = obj.common?.type ?? '';
   const isWritable = obj.common?.write === true;
-  const isButton = role === 'button' || role.startsWith('button.');
+  const isButton = roleMatches(role, 'button');
 
   const [editValue, setEditValue] = useState(false);
   const [frozenVal, setFrozenVal] = useState<unknown>(undefined);
@@ -267,7 +268,7 @@ export default function DetailsTab({
                 </>
               ) : (
                 <>
-                  {role === 'url' && typeof state.val === 'string' && state.val.startsWith('http') ? (
+                  {roleMatches(role, 'url') && typeof state.val === 'string' && state.val.startsWith('http') ? (
                     <a href={state.val} target="_blank" rel="noopener noreferrer" className="font-mono font-bold text-blue-500 hover:text-blue-600 dark:text-blue-400 dark:hover:text-blue-300 underline break-all text-base">
                       {formatValue(state.val, true)}
                     </a>
