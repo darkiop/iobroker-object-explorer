@@ -1,8 +1,9 @@
 import { useState, useRef, useEffect } from 'react';
-import { X, ChevronRight, ChevronDown, Pencil, Trash2, Plus, Check, Loader2 } from 'lucide-react';
+import { X, ChevronRight, ChevronDown, Pencil, Trash2, Plus, Loader2 } from 'lucide-react';
 import type { IoBrokerObject } from '../../types/iobroker';
 import { useCreateEnum, useRenameEnum, useDeleteEnum, useUpdateRoomMembership, useUpdateFunctionMembership } from '../../hooks/useStates';
 import Modal from '../ui/Modal';
+import DeleteConfirmDialog from './DeleteConfirmDialog';
 
 interface EnumManagerModalProps {
   allObjects: Record<string, IoBrokerObject>;
@@ -162,7 +163,6 @@ export default function EnumManagerModal({ allObjects, language, onClose }: Enum
           {enums.map((entry) => {
             const isExpanded = expandedId === entry.id;
             const isRenaming = renamingId === entry.id;
-            const isDeleting = deleteConfirmId === entry.id;
             return (
               <div key={entry.id} className="border-b border-gray-100 dark:border-gray-800 last:border-0">
                 <div className="flex items-center gap-2 px-3 py-2 hover:bg-gray-50 dark:hover:bg-gray-800/50 group">
@@ -201,7 +201,7 @@ export default function EnumManagerModal({ allObjects, language, onClose }: Enum
                   )}
 
                   {/* Actions */}
-                  {!isRenaming && !isDeleting && (
+                  {!isRenaming && (
                     <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
                       <button
                         onClick={() => startRename(entry)}
@@ -220,28 +220,7 @@ export default function EnumManagerModal({ allObjects, language, onClose }: Enum
                     </div>
                   )}
 
-                  {/* Delete confirmation inline */}
-                  {isDeleting && (
-                    <div className="flex items-center gap-1 shrink-0">
-                      <span className="text-xs text-red-500 dark:text-red-400">{isEn ? 'Delete?' : 'Löschen?'}</span>
-                      <button
-                        onClick={() => {
-                          deleteEnum.mutate({ enumId: entry.id });
-                          setDeleteConfirmId(null);
-                          if (expandedId === entry.id) setExpandedId(null);
-                        }}
-                        className="px-2 py-0.5 text-xs rounded bg-red-500 text-white hover:bg-red-600"
-                      >
-                        {deleteEnum.isPending ? <Loader2 size={11} className="animate-spin" /> : <Check size={11} />}
-                      </button>
-                      <button
-                        onClick={() => setDeleteConfirmId(null)}
-                        className="px-2 py-0.5 text-xs rounded bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-300 dark:hover:bg-gray-600"
-                      >
-                        <X size={11} />
-                      </button>
-                    </div>
-                  )}
+
                 </div>
 
                 {/* Expanded member list */}
@@ -297,6 +276,27 @@ export default function EnumManagerModal({ allObjects, language, onClose }: Enum
           </div>
           {newError && <p className="mt-1 text-xs text-red-500 dark:text-red-400 pl-6">{newError}</p>}
         </div>
+
+        {/* Deleting an enum is an object delete like any other, so it gets the
+            same confirmation — including the "permanently, skip the trash"
+            opt-out. The inline "Delete? ✓ ✗" strip this replaces had no room
+            for that option and was the only delete path without it (B-09). */}
+        {deleteConfirmId !== null && (
+          <DeleteConfirmDialog
+            title={isEn ? 'Delete enum?' : 'Enum löschen?'}
+            message={deleteConfirmId}
+            count={1}
+            language={language}
+            layer="nested"
+            onConfirm={(permanent) => {
+              const enumId = deleteConfirmId;
+              deleteEnum.mutate({ enumId, permanent });
+              setDeleteConfirmId(null);
+              if (expandedId === enumId) setExpandedId(null);
+            }}
+            onCancel={() => setDeleteConfirmId(null)}
+          />
+        )}
     </Modal>
   );
 }

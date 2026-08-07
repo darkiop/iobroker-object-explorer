@@ -4,6 +4,7 @@ import ConfirmDialog from './ConfirmDialog';
 import PermanentDeleteToggle from './PermanentDeleteToggle';
 import { useAppSettingsContext } from '../../context/UIContext';
 import { deleteDescription } from '../../utils/deleteWording';
+import type { ModalLayer } from '../ui/Modal';
 
 interface Props {
   title: string;
@@ -17,6 +18,9 @@ interface Props {
   onConfirm: (permanent: boolean) => void;
   onCancel: () => void;
   language: 'en' | 'de';
+  /** Passed through to the shell — `'nested'` when this opens from inside
+   *  another dialog, so Escape reaches this one and not the host. */
+  layer?: ModalLayer;
 }
 
 /**
@@ -25,7 +29,7 @@ interface Props {
  * the old text promised "permanently" even when the trash kept the object.
  */
 export default function DeleteConfirmDialog({
-  title, message, count, extra, confirmDisabled, onConfirm, onCancel, language,
+  title, message, count, extra, confirmDisabled, onConfirm, onCancel, language, layer,
 }: Props) {
   const { appSettings } = useAppSettingsContext();
   const [permanent, setPermanent] = useState(false);
@@ -45,6 +49,7 @@ export default function DeleteConfirmDialog({
       onConfirm={() => onConfirm(permanent && trashEnabled)}
       onCancel={onCancel}
       language={language}
+      {...(layer ? { layer } : {})}
     />
   );
 }
