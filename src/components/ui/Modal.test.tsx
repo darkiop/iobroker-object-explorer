@@ -85,7 +85,7 @@ describe('Modal', () => {
 
   it('applies the z-index for the requested layer', () => {
     render(<Modal onClose={() => {}} panelClassName="max-w-md" layer="nested"><button>x</button></Modal>);
-    expect(screen.getByTestId('modal-backdrop').className).toContain('z-[60]');
+    expect(screen.getByTestId('modal-backdrop').className).toContain('z-60');
   });
 
   it('passes panelClassName through to the panel verbatim', () => {

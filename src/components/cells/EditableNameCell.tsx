@@ -16,7 +16,7 @@ const EditableNameCell = React.memo(function EditableNameCell({ id, name, desc, 
 
   if (!editing) {
     return (
-      <td data-col="name" className={`px-3 py-[var(--row-py)] overflow-hidden group/name align-middle ${tdClassName}`}>
+      <td data-col="name" className={`px-3 py-(--row-py) overflow-hidden group/name align-middle ${tdClassName}`}>
         <div className="flex items-center gap-1.5">
           <div className="min-w-0 flex-1 overflow-hidden">
             <Tooltip content={name}><div className={`truncate ${textClassName}`}>{name}</div></Tooltip>

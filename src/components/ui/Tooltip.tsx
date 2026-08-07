@@ -137,7 +137,7 @@ export function Tooltip({ content, children, className }: TooltipProps) {
             }}
             className={
               className ??
-              'z-[9999] px-2.5 py-1.5 rounded shadow-lg border text-xs font-mono bg-gray-900 border-gray-600 text-gray-100 dark:bg-gray-950 dark:border-gray-700 pointer-events-none'
+              'z-9999 px-2.5 py-1.5 rounded shadow-lg border text-xs font-mono bg-gray-900 border-gray-600 text-gray-100 dark:bg-gray-950 dark:border-gray-700 pointer-events-none'
             }
           >
             {content}

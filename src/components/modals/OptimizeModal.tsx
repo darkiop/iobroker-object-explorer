@@ -426,7 +426,7 @@ export default function OptimizeModal({ onClose, language, allObjects, roomMap, 
                             const n = new Set(prev); if (n.has(r.id)) n.delete(r.id); else n.add(r.id); return n;
                           })} />
                         </td>
-                        <td className="px-3 py-1.5 font-mono"><ColoredId id={r.id} className="!whitespace-normal !overflow-visible break-all" /></td>
+                        <td className="px-3 py-1.5 font-mono"><ColoredId id={r.id} className="whitespace-normal! overflow-visible! break-all" /></td>
                         <td className="px-3 py-1.5 text-gray-700 dark:text-gray-300 max-w-[180px] truncate" title={name}>{name || <span className="text-gray-300 dark:text-gray-600 italic">—</span>}</td>
                         <td className="px-3 py-1.5">
                           {isOk ? (

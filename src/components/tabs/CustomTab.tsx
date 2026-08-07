@@ -221,7 +221,7 @@ export default function CustomTab({
                           }}
                           className="sr-only"
                         />
-                        <span className={`w-3 h-3 rounded-full border-2 flex-shrink-0 ${active ? 'bg-blue-500 border-blue-500' : 'border-gray-300 dark:border-gray-600'}`} />
+                        <span className={`w-3 h-3 rounded-full border-2 shrink-0 ${active ? 'bg-blue-500 border-blue-500' : 'border-gray-300 dark:border-gray-600'}`} />
                         <span className="font-mono">{instanceId}</span>
                         <span className="opacity-60">{getAdapterLabel(adapterName)}</span>
                       </label>

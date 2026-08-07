@@ -240,7 +240,7 @@ const StateRow = React.memo(function StateRow({
       }`}
     >
       {show('checkbox') && (
-        <td style={{ width: w('checkbox'), minWidth: w('checkbox') }} className="py-[var(--row-py)] align-middle" onClick={(e) => e.stopPropagation()}>
+        <td style={{ width: w('checkbox'), minWidth: w('checkbox') }} className="py-(--row-py) align-middle" onClick={(e) => e.stopPropagation()}>
           <div className={`flex items-center justify-center transition-opacity ${isChecked ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`}>
             <StyledCheckbox
               checked={isChecked}
@@ -250,7 +250,7 @@ const StateRow = React.memo(function StateRow({
         </td>
       )}
       {show('id') && (
-        <td data-col="id" className="py-[var(--row-py)] font-mono text-sm text-gray-500 dark:text-gray-400 overflow-hidden group/id relative" style={{ paddingLeft: depth === 0 ? 12 : 12 + (depth - 1) * 10 + 32 }}>
+        <td data-col="id" className="py-(--row-py) font-mono text-sm text-gray-500 dark:text-gray-400 overflow-hidden group/id relative" style={{ paddingLeft: depth === 0 ? 12 : 12 + (depth - 1) * 10 + 32 }}>
           <div className="flex flex-col gap-0.5 min-w-0 pr-24">
             <div className="flex items-center gap-1.5 min-w-0">
               {showObjectTypeIcons && obj?.type === 'device'  && <Tooltip content={isEn ? 'Device' : 'Gerät'}><Cpu       size={12} className="text-sky-500/80 shrink-0" /></Tooltip>}
@@ -392,7 +392,7 @@ const StateRow = React.memo(function StateRow({
       )}
       {show('name') && <EditableNameCell id={id} name={name} desc={resolveI18n(obj?.common?.desc)} showDesc={showDesc} language={language} locked={editLocked} />}
       {show('write') && (
-        <td style={{ width: colWidths['write'], minWidth: colWidths['write'] }} className="py-[var(--row-py)] align-middle">
+        <td style={{ width: colWidths['write'], minWidth: colWidths['write'] }} className="py-(--row-py) align-middle">
           <Tooltip content={obj?.common?.write === false ? (isEn ? 'Read-only' : 'Schreibgeschützt') : undefined}>
             <div className="flex items-center justify-center">
               {obj?.common?.write === false && <Lock size={13} className="text-red-500 dark:text-red-400" />}
@@ -401,7 +401,7 @@ const StateRow = React.memo(function StateRow({
         </td>
       )}
       {show('history') && (
-        <td style={{ width: colWidths['history'], minWidth: colWidths['history'] }} className="py-[var(--row-py)] align-middle">
+        <td style={{ width: colWidths['history'], minWidth: colWidths['history'] }} className="py-(--row-py) align-middle">
           <div className="flex items-center justify-center">
             {obj && hasHistory(obj) && (
               <Tooltip content={isEn ? 'Show history' : 'History anzeigen'}>
@@ -417,7 +417,7 @@ const StateRow = React.memo(function StateRow({
         </td>
       )}
       {show('custom') && (
-        <td style={{ width: colWidths['custom'], minWidth: colWidths['custom'] }} className="py-[var(--row-py)] align-middle">
+        <td style={{ width: colWidths['custom'], minWidth: colWidths['custom'] }} className="py-(--row-py) align-middle">
           <div className="flex items-center justify-center">
             {obj && hasCustomEnabled(obj) && (
               <Tooltip content={isEn ? 'Custom settings' : 'Benutzerdefinierte Einstellungen'}>
@@ -435,7 +435,7 @@ const StateRow = React.memo(function StateRow({
       {show('smart') && (
         <td
           style={{ width: colWidths['smart'], minWidth: colWidths['smart'] }}
-          className="py-[var(--row-py)] align-middle"
+          className="py-(--row-py) align-middle"
         >
           <Tooltip content={obj && hasSmartName(obj) ? (
             typeof obj.common.smartName === 'string'
@@ -458,7 +458,7 @@ const StateRow = React.memo(function StateRow({
         </td>
       )}
       {show('alias') && (
-        <td style={{ width: colWidths['alias'], minWidth: colWidths['alias'] }} className="py-[var(--row-py)] align-middle">
+        <td style={{ width: colWidths['alias'], minWidth: colWidths['alias'] }} className="py-(--row-py) align-middle">
           <div className="flex items-center justify-center">
             {danglingAlias && (
               <Tooltip content={aliasTooltip}>
@@ -493,7 +493,7 @@ const StateRow = React.memo(function StateRow({
         </td>
       )}
       {show('scripts') && (
-        <td style={{ width: colWidths['scripts'], minWidth: colWidths['scripts'] }} className="py-[var(--row-py)] align-middle">
+        <td style={{ width: colWidths['scripts'], minWidth: colWidths['scripts'] }} className="py-(--row-py) align-middle">
           <div className="flex items-center justify-center">
             {scriptSources?.includes(id) && (
               <Tooltip content={isEn ? 'Show script usages' : 'Skript-Verwendungen anzeigen'}>
@@ -541,7 +541,7 @@ const StateRow = React.memo(function StateRow({
       {show('value') && (obj?.type === 'folder' || obj?.type === 'device' || obj?.type === 'channel' ? <td data-col="value" /> : <EditableValueCell id={id} state={state} obj={obj} expertMode={expertMode} onOpen={onOpenValueModal} language={language} unitSuffix={showUnitInValue ? unit : undefined} showTypeIcon={showObjectTypeIcons} locked={editLocked} />)}
       {show('unit') && (obj?.type === 'folder' || obj?.type === 'device' || obj?.type === 'channel' ? <td data-col="unit" /> : <EditableUnitCell id={id} unit={unit} suggestions={units} language={language} locked={editLocked} />)}
       {show('ack') && (
-        <td data-col="ack" className="px-3 py-[var(--row-py)]">
+        <td data-col="ack" className="px-3 py-(--row-py)">
           {state ? (
             <Tooltip content={state.ack ? 'Acknowledged' : 'Not acknowledged'}>
               <span
@@ -552,7 +552,7 @@ const StateRow = React.memo(function StateRow({
         </td>
       )}
       {show('ts') && (
-        <td data-col="ts" className="px-3 py-[var(--row-py)] text-gray-400 dark:text-gray-500 text-xs font-mono overflow-hidden">
+        <td data-col="ts" className="px-3 py-(--row-py) text-gray-400 dark:text-gray-500 text-xs font-mono overflow-hidden">
           <span className="truncate block">{state ? formatTimestamp(state.ts, dateFormat) : ''}</span>
         </td>
       )}

@@ -47,7 +47,7 @@ const EditableRoleCell = React.memo(function EditableRoleCell({ id, role, objTyp
       ref={cellRef}
       data-col="role"
       style={cellStyle}
-      className={cellClassName ?? "px-3 py-[var(--row-py)] text-gray-500 dark:text-gray-400 text-xs font-mono overflow-hidden group/role"}
+      className={cellClassName ?? "px-3 py-(--row-py) text-gray-500 dark:text-gray-400 text-xs font-mono overflow-hidden group/role"}
       onClick={locked ? undefined : (e) => { e.stopPropagation(); openEdit(); }}
     >
       <div className="flex items-center gap-1.5">
@@ -65,7 +65,7 @@ const EditableRoleCell = React.memo(function EditableRoleCell({ id, role, objTyp
       </div>
       {!locked && editing && cellRect && createPortal(
         <>
-          <div className="fixed inset-0 z-[9998]" onMouseDown={close} />
+          <div className="fixed inset-0 z-9998" onMouseDown={close} />
           <div
             style={{ position: 'fixed', top: cellRect.bottom + 2, left: cellRect.left, zIndex: 9999, minWidth: Math.max(180, cellRect.width) }}
             className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 rounded shadow-lg overflow-hidden"

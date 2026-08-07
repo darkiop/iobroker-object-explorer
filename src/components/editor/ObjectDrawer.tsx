@@ -146,7 +146,7 @@ export default function ObjectDrawer({ objects, language, dateFormat, onOpenHist
         role="region"
         aria-label={isEn ? 'Object editor' : 'Objekt-Editor'}
         tabIndex={-1}
-        className="flex flex-col min-w-0 overflow-hidden border-l border-gray-200 dark:border-gray-700 max-md:!w-full"
+        className="flex flex-col min-w-0 overflow-hidden border-l border-gray-200 dark:border-gray-700 max-md:w-full!"
         style={{ width: `${width}%` }}
       >
         {/* No close button here: the body's own header already carries one

@@ -93,7 +93,7 @@ function BatchComboControl({
       </div>
       {open && rect && createPortal(
         <>
-          <div className="fixed inset-0 z-[9998]" onMouseDown={closeMenu} />
+          <div className="fixed inset-0 z-9998" onMouseDown={closeMenu} />
           <div
             style={{ position: 'fixed', top: rect.bottom + 2, left: rect.left, zIndex: 9999, minWidth: rect.width }}
             className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 rounded shadow-lg overflow-hidden"

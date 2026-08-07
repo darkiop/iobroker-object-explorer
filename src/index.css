@@ -1,10 +1,39 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import 'tailwindcss';
+
+@config '../tailwind.config.js';
+
+/*
+  The default border color has changed to `currentcolor` in Tailwind CSS v4,
+  so we've added these compatibility styles to make sure everything still
+  looks the same as it did with Tailwind CSS v3.
+
+  If we ever want to remove these styles, we need to add an explicit border
+  color utility to any element that depends on these defaults.
+*/
+@layer base {
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--color-gray-200, currentcolor);
+  }
+}
 
 html, body, #root {
   height: 100%;
   overflow: hidden;
+}
+
+/* v3's Preflight set `cursor: pointer` on buttons; v4's does not, leaving them
+   on the browser default arrow. Only 57 of the 407 buttons in src carry an
+   explicit `cursor-pointer`, so restoring the rule centrally is what keeps the
+   app pointing as it did — the alternative is 350 more utility chains. */
+@layer base {
+  button,
+  [role='button'] {
+    cursor: pointer;
+  }
 }
 
 /* The other half of B-24: only 19 of 93 disabled-capable buttons set

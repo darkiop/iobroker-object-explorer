@@ -48,7 +48,7 @@ sed -n '1029p' src/components/statelist/StateList.tsx
 Expected output — one line, exactly:
 
 ```
-      <div ref={containerRef} onKeyDown={handleContainerKeyDown} tabIndex={0} className="overflow-x-auto overflow-y-auto [scrollbar-gutter:stable] flex-1 outline-none bg-white dark:bg-gray-900" data-table-fontsize={tableFontSize}>
+      <div ref={containerRef} onKeyDown={handleContainerKeyDown} tabIndex={0} className="overflow-x-auto overflow-y-auto scrollbar-gutter-stable flex-1 outline-none bg-white dark:bg-gray-900" data-table-fontsize={tableFontSize}>
 ```
 
 If the line differs, stop — the file has moved on since this plan was written. Re-locate the container with `grep -n 'ref={containerRef}' src/components/statelist/StateList.tsx` and adapt.
@@ -58,7 +58,7 @@ If the line differs, stop — the file has moved on since this plan was written.
 Replace this exact text in `src/components/statelist/StateList.tsx`:
 
 ```tsx
-      <div ref={containerRef} onKeyDown={handleContainerKeyDown} tabIndex={0} className="overflow-x-auto overflow-y-auto [scrollbar-gutter:stable] flex-1 outline-none bg-white dark:bg-gray-900" data-table-fontsize={tableFontSize}>
+      <div ref={containerRef} onKeyDown={handleContainerKeyDown} tabIndex={0} className="overflow-x-auto overflow-y-auto scrollbar-gutter-stable flex-1 outline-none bg-white dark:bg-gray-900" data-table-fontsize={tableFontSize}>
 ```
 
 with:
@@ -69,7 +69,7 @@ with:
           a background set higher up can show through the table area. Do NOT
           restore a background here — but the sticky thead below and the group
           separator rows must stay opaque, because rows scroll underneath both. */}
-      <div ref={containerRef} onKeyDown={handleContainerKeyDown} tabIndex={0} className="overflow-x-auto overflow-y-auto [scrollbar-gutter:stable] flex-1 outline-none bg-transparent" data-table-fontsize={tableFontSize}>
+      <div ref={containerRef} onKeyDown={handleContainerKeyDown} tabIndex={0} className="overflow-x-auto overflow-y-auto scrollbar-gutter-stable flex-1 outline-none bg-transparent" data-table-fontsize={tableFontSize}>
 ```
 
 Nothing else on the line changes: `ref`, `onKeyDown`, `tabIndex`, the four layout/outline classes and `data-table-fontsize` all stay as they are.

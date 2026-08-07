@@ -15,7 +15,7 @@ The surface visible behind the rows comes from the scroll container:
 
 ```
 src/components/statelist/StateList.tsx:1029
-  className="overflow-x-auto overflow-y-auto [scrollbar-gutter:stable] flex-1 outline-none bg-white dark:bg-gray-900"
+  className="overflow-x-auto overflow-y-auto scrollbar-gutter-stable flex-1 outline-none bg-white dark:bg-gray-900"
 ```
 
 Its ancestor `<main>` (`src/components/Layout.tsx:472`) carries the identical pair `bg-white dark:bg-gray-900`, and so does the Layout root (`Layout.tsx:228`). The six themes remap `dark:bg-gray-900` through the `!important` overrides in `src/index.css` (`.abyss`, `.catppuccin-mocha`, `.catppuccin-frappe`, `.catppuccin-macchiato`), which apply equally to container and `<main>`.

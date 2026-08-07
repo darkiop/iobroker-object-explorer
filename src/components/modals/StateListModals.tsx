@@ -445,7 +445,7 @@ export default function StateListModals({
         />
       )}
       {batchProgress && createPortal(
-        <div className="fixed inset-0 z-[9998] flex items-center justify-center bg-black/40 backdrop-blur-sm">
+        <div className="fixed inset-0 z-9998 flex items-center justify-center bg-black/40 backdrop-blur-sm">
           <div className="bg-white dark:bg-gray-900 rounded-xl shadow-2xl border border-gray-200 dark:border-gray-700 px-8 py-6 flex flex-col items-center gap-4 min-w-[240px]">
             <p className="text-sm font-semibold text-gray-800 dark:text-gray-100">
               {isEn ? 'Applying changes…' : 'Änderungen werden angewendet…'}

@@ -332,7 +332,7 @@ export default function AutoCreateAliasModal({ deviceId, sourceIds, allObjects, 
                 </div>
               </div>
               <div className="rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden">
-                <div className="max-h-[32rem] overflow-y-auto">
+                <div className="max-h-128 overflow-y-auto">
                   <table className="w-full text-xs">
                     <thead className="bg-gray-50 dark:bg-gray-800/60 sticky top-0">
                       <tr>

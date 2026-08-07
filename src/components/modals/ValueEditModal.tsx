@@ -269,14 +269,14 @@ export default function ValueEditModal({ id, state, obj, onClose, language = 'en
                 <div className="prose prose-sm dark:prose-invert max-w-none" dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(htmlValue) }} />
               )}
               {!htmlValue && jsonText && (
-                <pre className="m-0 text-xs leading-5 whitespace-pre-wrap break-words font-mono">
+                <pre className="m-0 text-xs leading-5 whitespace-pre-wrap wrap-break-word font-mono">
                   {jsonTokens.map((t, i) => (
                     <span key={i} className={tokenClass(t.type)}>{t.value}</span>
                   ))}
                 </pre>
               )}
               {!htmlValue && !jsonText && (
-                <pre className="m-0 text-xs leading-5 whitespace-pre-wrap break-words font-mono text-gray-700 dark:text-gray-200">
+                <pre className="m-0 text-xs leading-5 whitespace-pre-wrap wrap-break-word font-mono text-gray-700 dark:text-gray-200">
                   {(() => {
                     const raw = valueToDraft(state?.val) || '—';
                     const label = statesMap && state?.val !== null && state?.val !== undefined ? statesMap[String(state.val)] : undefined;

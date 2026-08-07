@@ -920,7 +920,7 @@ export default function DbOverviewModal({ onClose, language }: Props) {
           unit={allObjects?.[historyOf]?.common?.unit}
           objects={allObjects}
           language={language}
-          zClass="z-[60]"
+          zClass="z-60"
           onClose={() => setHistoryOf(null)}
         />
       )}

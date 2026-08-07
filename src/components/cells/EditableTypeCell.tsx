@@ -48,7 +48,7 @@ const EditableTypeCell = React.memo(function EditableTypeCell({ id, typeValue, o
     <td
       ref={cellRef}
       data-col="type"
-      className="px-3 py-[var(--row-py)] text-gray-500 dark:text-gray-400 text-xs font-mono overflow-hidden group/type"
+      className="px-3 py-(--row-py) text-gray-500 dark:text-gray-400 text-xs font-mono overflow-hidden group/type"
       onClick={locked ? undefined : (e) => { e.stopPropagation(); openEdit(); }}
     >
       <div className="flex items-center gap-1.5">
@@ -65,7 +65,7 @@ const EditableTypeCell = React.memo(function EditableTypeCell({ id, typeValue, o
       </div>
       {!locked && editing && cellRect && createPortal(
         <>
-          <div className="fixed inset-0 z-[9998]" onMouseDown={close} />
+          <div className="fixed inset-0 z-9998" onMouseDown={close} />
           <div
             style={{ position: 'fixed', top: cellRect.bottom + 2, left: cellRect.left, zIndex: 9999, minWidth: Math.max(140, cellRect.width) }}
             className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 rounded shadow-lg overflow-hidden"

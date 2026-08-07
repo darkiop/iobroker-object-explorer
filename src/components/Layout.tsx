@@ -221,7 +221,7 @@ export default function Layout({ sidebar, children, apiConnected = true, realtim
     <>
     <a
       href="#main-content"
-      className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[9999] focus:px-4 focus:py-2 focus:rounded focus:bg-blue-600 focus:text-white focus:text-sm focus:font-medium focus:shadow-lg"
+      className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-9999 focus:px-4 focus:py-2 focus:rounded focus:bg-blue-600 focus:text-white focus:text-sm focus:font-medium focus:shadow-lg"
     >
       {language === 'en' ? 'Skip to main content' : 'Zum Hauptinhalt springen'}
     </a>
@@ -475,7 +475,7 @@ export default function Layout({ sidebar, children, apiConnected = true, realtim
       </div>
     </div>
     {paused && (
-      <div className="pointer-events-none fixed inset-0 z-[9998] ring-4 ring-inset ring-amber-500/70 dark:ring-amber-400/60" aria-hidden="true" />
+      <div className="pointer-events-none fixed inset-0 z-9998 ring-4 ring-inset ring-amber-500/70 dark:ring-amber-400/60" aria-hidden="true" />
     )}
     {confirmScriptRefresh && (
       <Modal
@@ -518,7 +518,7 @@ export default function Layout({ sidebar, children, apiConnected = true, realtim
       </Modal>
     )}
     {(browserOffline || !apiConnected) && createPortal(
-      <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 backdrop-blur-sm">
+      <div className="fixed inset-0 z-9999 flex items-center justify-center bg-black/60 backdrop-blur-sm">
         <div className="flex flex-col items-center gap-4 px-8 py-7 rounded-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 shadow-2xl max-w-sm w-full mx-4 text-center">
           {browserOffline
             ? <WifiOff size={36} className="text-gray-400 dark:text-gray-500" />

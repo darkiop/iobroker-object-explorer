@@ -510,7 +510,7 @@ export default function DpValuesModal({ id, type, language, onClose }: Props) {
             value={fromStr}
             onChange={(e) => { setFromStr(e.target.value); setPage(0); }}
             title={isEn ? 'From' : 'Von'}
-            className="px-2 py-1 text-xs rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 focus:outline-none focus:ring-1 focus:ring-blue-400 [color-scheme:light] dark:[color-scheme:dark]"
+            className="px-2 py-1 text-xs rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 focus:outline-none focus:ring-1 focus:ring-blue-400 scheme-light dark:scheme-dark"
           />
           <span className="text-xs text-gray-400">→</span>
           <input
@@ -518,7 +518,7 @@ export default function DpValuesModal({ id, type, language, onClose }: Props) {
             value={toStr}
             onChange={(e) => { setToStr(e.target.value); setPage(0); }}
             title={isEn ? 'To' : 'Bis'}
-            className="px-2 py-1 text-xs rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 focus:outline-none focus:ring-1 focus:ring-blue-400 [color-scheme:light] dark:[color-scheme:dark]"
+            className="px-2 py-1 text-xs rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 focus:outline-none focus:ring-1 focus:ring-blue-400 scheme-light dark:scheme-dark"
           />
           {(fromStr || toStr) && (
             <button
@@ -737,7 +737,7 @@ export default function DpValuesModal({ id, type, language, onClose }: Props) {
       {confirmPurge && (
         <Modal
           onClose={() => setConfirmPurge(false)}
-          panelClassName="w-full max-w-2xl flex flex-col !border-red-300 dark:!border-red-800"
+          panelClassName="w-full max-w-2xl flex flex-col border-red-300! dark:border-red-800!"
           layer="top"
           closeOnBackdrop={!purging}
           closeOnEscape={!purging}
@@ -905,7 +905,7 @@ export default function DpValuesModal({ id, type, language, onClose }: Props) {
                     const ms = new Date(e.target.value).getTime();
                     if (!Number.isNaN(ms)) setAddTs(ms);
                   }}
-                  className="px-2 py-1 text-xs rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 focus:outline-none focus:ring-1 focus:ring-blue-400 [color-scheme:light] dark:[color-scheme:dark]"
+                  className="px-2 py-1 text-xs rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 focus:outline-none focus:ring-1 focus:ring-blue-400 scheme-light dark:scheme-dark"
                 />
                 <input
                   type="number"
@@ -1000,7 +1000,7 @@ export default function DpValuesModal({ id, type, language, onClose }: Props) {
       {confirmDedupe && (
         <Modal
           onClose={() => setConfirmDedupe(false)}
-          panelClassName="w-full max-w-2xl flex flex-col !border-red-300 dark:!border-red-800"
+          panelClassName="w-full max-w-2xl flex flex-col border-red-300! dark:border-red-800!"
           layer="top"
           closeOnBackdrop={!deduping && !scanningDedupe}
           closeOnEscape={!deduping && !scanningDedupe}
@@ -1135,7 +1135,7 @@ export default function DpValuesModal({ id, type, language, onClose }: Props) {
         <HistoryModal
           stateId={id}
           language={language}
-          zClass="z-[70]"
+          zClass="z-70"
           onClose={() => setHistoryOpen(false)}
         />
       )}

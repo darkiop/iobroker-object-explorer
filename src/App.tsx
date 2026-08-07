@@ -1062,7 +1062,7 @@ function AppContent() {
       </div>
     </Layout>
     {isRefreshing && createPortal(
-      <div className="fixed inset-0 z-[9997] flex items-center justify-center bg-black/40 backdrop-blur-sm">
+      <div className="fixed inset-0 z-9997 flex items-center justify-center bg-black/40 backdrop-blur-sm">
         <div className="bg-white dark:bg-gray-900 rounded-xl shadow-2xl border border-gray-200 dark:border-gray-700 px-8 py-6 flex flex-col items-center gap-3">
           <RefreshCw size={28} className="text-blue-500 animate-spin" style={{ animationDuration: '1s' }} />
           <p className="text-sm font-semibold text-gray-800 dark:text-gray-100">
@@ -1081,7 +1081,7 @@ function ModalErrorFallback({ error, resetErrorBoundary }: { error: unknown; res
   return (
     <Modal
       onClose={resetErrorBoundary}
-      panelClassName="w-full max-w-md p-6 flex flex-col gap-4 !border-red-300 dark:!border-red-700"
+      panelClassName="w-full max-w-md p-6 flex flex-col gap-4 border-red-300! dark:border-red-700!"
       titleId="modal-error-title"
     >
         <div className="flex items-center gap-2 text-red-600 dark:text-red-400">

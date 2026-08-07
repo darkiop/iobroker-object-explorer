@@ -70,7 +70,7 @@ const EditableFunctionCell = React.memo(function EditableFunctionCell({ id, curr
       ref={cellRef}
       data-col="function"
       style={cellStyle}
-      className={cellClassName ?? "px-3 py-[var(--row-py)] text-gray-500 dark:text-gray-400 text-xs overflow-hidden group/fn"}
+      className={cellClassName ?? "px-3 py-(--row-py) text-gray-500 dark:text-gray-400 text-xs overflow-hidden group/fn"}
       onClick={locked ? undefined : (e) => { e.stopPropagation(); openEdit(); }}
     >
       <Tooltip content={locked ? (fnName || undefined) : (
@@ -94,7 +94,7 @@ const EditableFunctionCell = React.memo(function EditableFunctionCell({ id, curr
       </Tooltip>
       {!locked && editing && cellRect && createPortal(
         <>
-          <div className="fixed inset-0 z-[9998]" onMouseDown={close} />
+          <div className="fixed inset-0 z-9998" onMouseDown={close} />
           <div
             style={{ position: 'fixed', top: cellRect.bottom + 2, left: cellRect.left, zIndex: 9999, minWidth: 160 }}
             className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 rounded shadow-lg overflow-hidden"
