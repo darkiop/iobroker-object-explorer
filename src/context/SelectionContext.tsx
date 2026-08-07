@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useMemo, useEffect, type ReactNode } from 'react';
+import { createContext, useContext, useState, useMemo, type ReactNode } from 'react';
 import { useAppSettingsContext } from './UIContext';
 
 type EditTab = 'details' | 'json' | 'alias' | 'custom' | 'scripts' | 'smartname';
@@ -78,11 +78,9 @@ export function SelectionContextProvider({ children }: { children: ReactNode }) 
   const [autoAliasSourceIds, setAutoAliasSourceIds] = useState<string[] | null>(null);
 
   // Re-resolve only while closed — see the field's doc comment for why.
-  useEffect(() => {
-    if (editorOpen) return;
-    const resolved: EditorSurface = appSettings.panel2Open || appSettings.editorAsModal ? 'modal' : 'drawer';
-    setEditorSurface((prev) => (prev === resolved ? prev : resolved));
-  }, [editorOpen, appSettings.panel2Open, appSettings.editorAsModal]);
+  const resolvedSurface: EditorSurface =
+    appSettings.panel2Open || appSettings.editorAsModal ? 'modal' : 'drawer';
+  if (!editorOpen && editorSurface !== resolvedSurface) setEditorSurface(resolvedSurface);
 
   const value = useMemo<SelectionContextValue>(() => ({
     selectedId, editorOpen, editorSurface, editInitialTab, historyModalId, newDatapointInitialId,

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Check, ChevronDown, RefreshCw } from 'lucide-react';
 import type { IoBrokerObjectCommon } from '../../types/iobroker';
 
@@ -67,7 +67,8 @@ function getAdapterLabel(adapterName: string): string {
 
 function CustomNumberInput({ value, onChange }: { value: number; onChange: (v: unknown) => void }) {
   const [draft, setDraft] = useState(String(value));
-  useEffect(() => { setDraft(String(value)); }, [value]);
+  const [seenValue, setSeenValue] = useState(value);
+  if (value !== seenValue) { setSeenValue(value); setDraft(String(value)); }
   function commit() {
     const n = Number(draft);
     if (!isNaN(n)) onChange(n);

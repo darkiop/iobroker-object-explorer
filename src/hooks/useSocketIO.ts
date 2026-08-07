@@ -78,20 +78,32 @@ export function useSocketIO(visibleIds: string[], enabled: boolean, hostOverride
   // adapter forgets subscriptions across reconnects, so on (re)connect we
   // must (re)subscribe whatever is visible *right now*, not what it was when
   // the socket was created.
+  // Written in an effect (render must stay pure) — declared ahead of the socket
+  // lifecycle effect, and read only from the async `connect` handler, so the
+  // value is always in place before anyone looks.
   const patternsRef = useRef<string[]>(patterns);
-  patternsRef.current = patterns;
+  useEffect(() => {
+    patternsRef.current = patterns;
+  }, [patterns]);
   // Set by the socket-lifecycle effect — lets the diff-resubscribe effect emit
   // with the same ack/retry handling without re-creating the socket.
   const emitWithAckRef = useRef<((event: 'subscribe' | 'unsubscribe' | 'subscribeObjects' | 'unsubscribeObjects', pattern: string) => void) | null>(null);
 
   const shouldConnect = enabled && patterns.length > 0;
 
+  // Clear the status on both edges of `shouldConnect`, during render. Turning
+  // off, because a disconnected transport must not keep reporting "connected";
+  // turning on, because the old session's status would otherwise stand until
+  // the new socket's `connect` fires. The effect below fills in the real values.
+  const [seenShouldConnect, setSeenShouldConnect] = useState(shouldConnect);
+  if (shouldConnect !== seenShouldConnect) {
+    setSeenShouldConnect(shouldConnect);
+    setStatus({ supported: null, connected: false });
+  }
+
   // ── Socket lifecycle — created once per (enabled, host); survives pattern changes ──
   useEffect(() => {
-    if (!shouldConnect) {
-      setStatus({ supported: null, connected: false });
-      return;
-    }
+    if (!shouldConnect) return;
 
     // Buffered — a push burst costs one cache write per flush window, not one
     // per event. Disposed in the cleanup below.

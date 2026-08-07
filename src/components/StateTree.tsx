@@ -150,10 +150,15 @@ const TreeNodeComponent = memo(function TreeNodeComponent({
     [node.children]
   );
 
-  useEffect(() => {
-    if (expandSignal.seq === 0) return;
-    setExpanded(depth < expandSignal.depth);
-  }, [expandSignal]);
+  // "Expand to depth N" broadcast from the toolbar. Keyed on `seq` rather than
+  // the object identity, and applied during render — an effect here would
+  // repaint the old expansion state first and cascade a second render through
+  // every node in the tree.
+  const [seenSeq, setSeenSeq] = useState(expandSignal.seq);
+  if (expandSignal.seq !== seenSeq) {
+    setSeenSeq(expandSignal.seq);
+    if (expandSignal.seq !== 0) setExpanded(depth < expandSignal.depth);
+  }
 
   if (node.isLeaf) return null;
 

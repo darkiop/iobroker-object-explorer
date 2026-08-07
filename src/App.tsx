@@ -191,14 +191,17 @@ function AppContent() {
   const panelContainerRef = useRef<HTMLDivElement>(null);
   const isDraggingRef = useRef(false);
 
-  // When showUnitInValue is enabled, auto-hide the 'unit' column in all pane views
-  useEffect(() => {
-    if (!appSettings.showUnitInValue) return;
-    setP1DualCols(p1DualCols.filter((k) => k !== 'unit'));
-    setP2VisibleCols((prev) => prev.filter((k) => k !== 'unit'));
-  // intentionally only re-run when the flag changes
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [appSettings.showUnitInValue]);
+  // When showUnitInValue is enabled, auto-hide the 'unit' column in all pane
+  // views. The tracker starts at `null` so the very first render counts as a
+  // change, matching the mount run of the effect this replaces.
+  const [seenShowUnit, setSeenShowUnit] = useState<boolean | null>(null);
+  if (appSettings.showUnitInValue !== seenShowUnit) {
+    setSeenShowUnit(appSettings.showUnitInValue);
+    if (appSettings.showUnitInValue) {
+      setP1DualCols(p1DualCols.filter((k) => k !== 'unit'));
+      setP2VisibleCols((prev) => prev.filter((k) => k !== 'unit'));
+    }
+  }
 
   const setP2Pattern = useCallback((p: string) => {
     setP2PatternRaw(p);
@@ -216,9 +219,11 @@ function AppContent() {
 
   // Close panel 2 → reset active panel. The columns refit themselves: each
   // StateList watches its own container width (B-21).
-  useEffect(() => {
+  const [seenPanel2Open, setSeenPanel2Open] = useState(appSettings.panel2Open);
+  if (appSettings.panel2Open !== seenPanel2Open) {
+    setSeenPanel2Open(appSettings.panel2Open);
     if (!appSettings.panel2Open) setActivePanelIdx(0);
-  }, [appSettings.panel2Open]);
+  }
 
   // ── Panel divider drag resize ────────────────────────────────────────────
   const handleDividerMouseDown = useCallback((e: React.MouseEvent) => {
@@ -391,9 +396,9 @@ function AppContent() {
   // that's known or after a filter change invalidates the previous selection.
   // Off by default — see `loadOnlyVisibleStateValues` in AppSettings.
   const [visibleIds, setVisibleIds] = useState<string[]>([]);
-  useEffect(() => {
-    setVisibleIds([]);
-  }, [pageIds]);
+  // A new row set invalidates the virtualizer's reported range.
+  const [seenPageIds, setSeenPageIds] = useState(pageIds);
+  if (pageIds !== seenPageIds) { setSeenPageIds(pageIds); setVisibleIds([]); }
   const valueIds = useMemo(() => {
     // loadOnlyVisible OFF: fetch values for *all* rendered rows. Capping here would
     // leave every row past the cap permanently showing "—" (the virtualizer's visible
@@ -422,14 +427,23 @@ function AppContent() {
   const lpEnabled = pausedLongPollEnabled(paused, useSocketTransport, sioFailed);
   const lpStatusRaw = useLongPolling(lpEnabled ? pageIds : []);
   const lpStatus = socketEnabled && !sioFailed ? sioStatus : lpStatusRaw;
-  lpConnectedRef.current = lpStatus.connected;
+  // Read through the getter handed to `useApiConnectivity` above, which only
+  // calls it from its own polling — never during this render, so an effect
+  // write is early enough and keeps render pure.
+  useEffect(() => {
+    lpConnectedRef.current = lpStatus.connected;
+  }, [lpStatus.connected]);
 
   const { data: stateValues, refetch: refetchStateValues, dataUpdatedAt: statesUpdatedAt } = useStateValues(
     valueIds,
     pausedStatesRefetch(paused, lpStatus.connected),
   );
-  const lastValidUpdatedAt = useRef<number>(0);
-  if (statesUpdatedAt > 0) lastValidUpdatedAt.current = statesUpdatedAt;
+  // Sticky "last time states actually arrived" — `statesUpdatedAt` drops back to
+  // 0 whenever the query is disabled or re-keyed, and the header must keep
+  // showing the last real timestamp. State rather than a ref because the value
+  // is read during render (below, for `lastUpdated`).
+  const [lastValidUpdatedAt, setLastValidUpdatedAt] = useState(0);
+  if (statesUpdatedAt > 0 && statesUpdatedAt !== lastValidUpdatedAt) setLastValidUpdatedAt(statesUpdatedAt);
 
   // ── Panel 2 data pipeline ────────────────────────────────────────────────
   const { data: p2StateObjectsData } = useFilteredObjects(p2Pattern, p2FulltextEnabled, false, undefined);
@@ -564,7 +578,7 @@ function AppContent() {
       realtimeStatus={lpStatus}
       realtimeFallback={sioFailed}
       browserOffline={!browserOnline}
-      lastUpdated={lastValidUpdatedAt.current > 0 ? lastValidUpdatedAt.current : undefined}
+      lastUpdated={lastValidUpdatedAt > 0 ? lastValidUpdatedAt : undefined}
       onManualRefresh={handleManualRefresh}
       paused={paused}
       onTogglePause={togglePause}
@@ -1128,22 +1142,20 @@ function recordCommit(_id: string, _phase: unknown, actualDuration: number) {
 }
 
 export default function App() {
-  const queryClientRef = useRef<QueryClient | null>(null);
-  if (!queryClientRef.current) {
-    queryClientRef.current = new QueryClient({
-      defaultOptions: { queries: { retry: 1, staleTime: 10_000 } },
-    });
-    // Diagnostics handle for the console probe (scripts/freeze-probe.js).
-    // Read-only references and counters, no behaviour attached.
-    window.__OE_DEBUG__ = {
-      queryClient: queryClientRef.current,
-      realtimeStats,
-      commitStats,
-    };
-  }
+  const [queryClient] = useState(() => new QueryClient({
+    defaultOptions: { queries: { retry: 1, staleTime: 10_000 } },
+  }));
+
+  // Diagnostics handle for the console probe (scripts/freeze-probe.js).
+  // Read-only references and counters, no behaviour attached. In an effect
+  // because writing to `window` is a side effect and render must stay pure.
+  useEffect(() => {
+    window.__OE_DEBUG__ = { queryClient, realtimeStats, commitStats };
+  }, [queryClient]);
+
   return (
     <ErrorBoundary FallbackComponent={AppErrorFallback} onReset={() => window.location.reload()}>
-      <QueryClientProvider client={queryClientRef.current}>
+      <QueryClientProvider client={queryClient}>
         <ThemeProvider>
           <TooltipProvider delayDuration={300}>
             <ToastProvider>

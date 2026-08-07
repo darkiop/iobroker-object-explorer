@@ -72,7 +72,7 @@ export default function DpValuesModal({ id, type, language, onClose }: Props) {
   // When set, the dedupe ignores the timestamp filter and scans the whole datapoint.
   const [dedupeWholeDp, setDedupeWholeDp] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
-  const [addTs, setAddTs] = useState(Date.now());
+  const [addTs, setAddTs] = useState(() => Date.now());
   const [addVal, setAddVal] = useState('');
   const [addAck, setAddAck] = useState(true);
   const [adding, setAdding] = useState(false);

@@ -164,23 +164,27 @@ export function useFilterContext(): FilterContextValue {
 }
 
 export function FilterContextProvider({ children }: { children: ReactNode }) {
-  const savedFilters = useRef<Partial<FilterState>>(loadFilterState());
+  // Read once at mount and then treated as a constant — every consumer below is
+  // a lazy `useState` initialiser. A ref would be read during render, which the
+  // compiler rules forbid; `useState` also stops `loadFilterState()` from being
+  // called (and discarded) on every subsequent render.
+  const [savedFilters] = useState<Partial<FilterState>>(loadFilterState);
   const { appSettings } = useAppSettingsContext();
 
   const [pattern, setPatternRaw] = useState(() => {
-    if (savedFilters.current.pattern !== undefined) return savedFilters.current.pattern;
+    if (savedFilters.pattern !== undefined) return savedFilters.pattern;
     return appSettings.defaultAliasFilterOnStartup ? 'alias.0.*' : '*';
   });
-  const [historyOnly, setHistoryOnly] = useState(() => savedFilters.current.historyOnly ?? false);
-  const [smartOnly, setSmartOnly] = useState(() => savedFilters.current.smartOnly ?? false);
+  const [historyOnly, setHistoryOnly] = useState(() => savedFilters.historyOnly ?? false);
+  const [smartOnly, setSmartOnly] = useState(() => savedFilters.smartOnly ?? false);
   const [danglingAliasFilter, setDanglingAliasFilter] = useState(false);
-  const [colFilters, setColFilters] = useState<Partial<Record<SortKey, string>>>(() => savedFilters.current.colFilters ?? {});
-  const [roomFilters, setRoomFilters] = useState<Set<string>>(() => new Set(savedFilters.current.roomFilters ?? []));
+  const [colFilters, setColFilters] = useState<Partial<Record<SortKey, string>>>(() => savedFilters.colFilters ?? {});
+  const [roomFilters, setRoomFilters] = useState<Set<string>>(() => new Set(savedFilters.roomFilters ?? []));
   const [roomsOpen, setRoomsOpen] = useState(false);
-  const [functionFilters, setFunctionFilters] = useState<Set<string>>(() => new Set(savedFilters.current.functionFilters ?? []));
+  const [functionFilters, setFunctionFilters] = useState<Set<string>>(() => new Set(savedFilters.functionFilters ?? []));
   const [functionsOpen, setFunctionsOpen] = useState(false);
   const [typesOpen, setTypesOpen] = useState(false);
-  const [quickPatterns, setQuickPatterns] = useState<Set<string>>(() => new Set(savedFilters.current.quickPatterns ?? []));
+  const [quickPatterns, setQuickPatterns] = useState<Set<string>>(() => new Set(savedFilters.quickPatterns ?? []));
   const [quickOpen, setQuickOpen] = useState(false);
   const [treeFilter, setTreeFilter] = useState<string | null>(null);
   const [treeSearch, setTreeSearch] = useState('');

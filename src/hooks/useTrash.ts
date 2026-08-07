@@ -14,8 +14,11 @@ export function useTrash() {
   const queryClient = useQueryClient();
   const { appSettings } = useAppSettingsContext();
 
+  // No `now` here: every consumer below stamps its own `Date.now()` at call
+  // time, which is what eviction actually wants — a timestamp frozen at the
+  // last settings change would be stale by the time anything is written. It
+  // also keeps render pure, `Date.now()` being an impure call.
   const evictionOpts = useMemo(() => ({
-    now: Date.now(),
     retentionDays: appSettings.trashRetentionDays,
     maxMB: appSettings.trashMaxMB,
   }), [appSettings.trashRetentionDays, appSettings.trashMaxMB]);

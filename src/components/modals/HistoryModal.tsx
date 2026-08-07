@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef, useMemo } from 'react';
+import { useState, useRef, useMemo } from 'react';
 import { X, Plus } from 'lucide-react';
 import HistoryChart from '../history/HistoryChart';
 import type { ExtraSeries } from '../history/HistoryChart';
@@ -48,7 +48,9 @@ export default function HistoryModal({ stateId, unit, onClose, objects, language
     return historyIds.filter(id => id.toLowerCase().includes(q)).slice(0, 10);
   }, [historyIds, addInput]);
 
-  useEffect(() => setSuggestionIdx(-1), [suggestions]);
+  // A new suggestion list invalidates the highlighted row.
+  const [seenSuggestions, setSeenSuggestions] = useState(suggestions);
+  if (suggestions !== seenSuggestions) { setSeenSuggestions(suggestions); setSuggestionIdx(-1); }
 
   function selectSuggestion(id: string) {
     const obj = objects?.[id];

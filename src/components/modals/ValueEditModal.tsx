@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import DOMPurify from 'dompurify';
 import { Check, X } from 'lucide-react';
 import type { IoBrokerObject, IoBrokerState } from '../../types/iobroker';
@@ -156,11 +156,18 @@ export default function ValueEditModal({ id, state, obj, onClose, language = 'en
   const [forceWrite, setForceWrite] = useState(false);
   const setStateMutation = useSetState();
 
-  useEffect(() => {
-    setDraft(valueToDraft(state?.val));
-    setAck(state?.ack ?? false);
+  // Re-seed the form when the datapoint changes or its value arrives/updates
+  // from elsewhere. During render rather than in an effect, so the inputs never
+  // show one frame of the previous datapoint's value.
+  const stateVal = state?.val;
+  const stateAck = state?.ack ?? false;
+  const [seeded, setSeeded] = useState({ id, val: stateVal, ack: stateAck });
+  if (seeded.id !== id || seeded.val !== stateVal || seeded.ack !== stateAck) {
+    setSeeded({ id, val: stateVal, ack: stateAck });
+    setDraft(valueToDraft(stateVal));
+    setAck(stateAck);
     setError('');
-  }, [id, state?.val, state?.ack]);
+  }
 
 
   const jsonText = useMemo(() => getJsonText(state?.val), [state?.val]);

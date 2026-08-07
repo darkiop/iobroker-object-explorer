@@ -54,6 +54,10 @@ export default function DbOverviewModal({ onClose, language }: Props) {
   // One filter per column, keyed by column name plus the two synthetic columns
   // '__status__' (exact match on DpStatus) and '__count__' (substring on the count).
   const [colFilters, setColFilters] = useState<Record<string, string>>({});
+  // Anchor for the relative ts filters ("last 24h"). Re-stamped on every filter
+  // edit — the moment a relative filter means anything — rather than derived in
+  // render, where `Date.now()` would be an impure call.
+  const [filterNow, setFilterNow] = useState(() => Date.now());
   const [sortKey, setSortKey] = useState<string>('id');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
   const [rawTs, setRawTs] = useState(false);
@@ -302,7 +306,7 @@ export default function DbOverviewModal({ onClose, language }: Props) {
 
   const filtered = useMemo(() => {
     if (activeFilters.length === 0) return rows;
-    const now = Date.now();
+    const now = filterNow;
     return rows.filter((r) =>
       activeFilters.every(([col, q]) => {
         if (col === '__status__') return (statusById.get(r.id) ?? 'unknown') === q;
@@ -316,7 +320,7 @@ export default function DbOverviewModal({ onClose, language }: Props) {
         return formatCell(col, r[col], rawTs).toLowerCase().includes(q);
       })
     );
-  }, [rows, activeFilters, statusById, counts, rawTs]);
+  }, [rows, activeFilters, statusById, counts, rawTs, filterNow]);
 
   const sorted = useMemo(() => {
     return [...filtered].sort((a, b) => {
@@ -343,6 +347,7 @@ export default function DbOverviewModal({ onClose, language }: Props) {
 
   function setColFilter(col: string, value: string) {
     setColFilters((f) => ({ ...f, [col]: value }));
+    setFilterNow(Date.now());
   }
 
   function handleSort(key: string) {

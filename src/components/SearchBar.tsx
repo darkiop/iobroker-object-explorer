@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback, useImperativeHandle, forwardRef } from 'react';
+import React, { useState, useRef, useCallback, useImperativeHandle, forwardRef } from 'react';
 import { X, Check } from 'lucide-react';
 import {
   buildSuggestions,
@@ -63,7 +63,9 @@ const SearchBar = forwardRef<SearchBarHandle, SearchBarProps>(function SearchBar
   allObjectIds = [],
   saveButton,
 }: SearchBarProps, ref) {
-  const [value, setValue] = useState('');
+  const [value, setValue] = useState(
+    () => (initialPattern && initialPattern !== SEARCH_ALL ? initialPattern : '')
+  );
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
   const [activeIndex, setActiveIndex] = useState(-1);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -72,13 +74,15 @@ const SearchBar = forwardRef<SearchBarHandle, SearchBarProps>(function SearchBar
   const dropdownRef = useRef<HTMLDivElement>(null);
   const isEn = language === 'en';
 
-  useEffect(() => {
-    if (initialPattern === SEARCH_ALL) {
-      setValue('');
-    } else if (initialPattern) {
-      setValue(initialPattern);
-    }
-  }, [initialPattern]);
+  // Follow the pattern when it changes from outside (saved filter, tree scope,
+  // history navigation). Applied during render, so the input never paints one
+  // frame of the previous pattern first.
+  const [seenPattern, setSeenPattern] = useState(initialPattern);
+  if (initialPattern !== seenPattern) {
+    setSeenPattern(initialPattern);
+    if (initialPattern === SEARCH_ALL) setValue('');
+    else if (initialPattern) setValue(initialPattern);
+  }
 
   const closeSuggestions = useCallback(() => {
     setSuggestions([]);

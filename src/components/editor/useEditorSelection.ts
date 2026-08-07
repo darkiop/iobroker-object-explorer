@@ -65,13 +65,16 @@ export function useEditorSelection(objects: Record<string, IoBrokerObject>): Edi
   // virtual folder, show a skeleton; resolved once and now gone = deleted
   // elsewhere, close.
   //
-  // Which id the ref's answer applies to. Keying it by id removes the need for
-  // a reset effect, which would otherwise clobber the value written during the
-  // same render.
-  const resolvedForRef = useRef<string | null>(null);
+  // Which id the answer applies to. Keying it by id removes the need for a
+  // reset effect, which would otherwise clobber the value written during the
+  // same render. Held as state updated during render (React's documented
+  // adjust-on-change pattern) rather than a ref: a ref read during render is
+  // impure, and moving the write into an effect would make the answer lag a
+  // commit behind the `!liveObj` check below that consumes it.
+  const [resolvedFor, setResolvedFor] = useState<string | null>(null);
   const liveObj = shownId !== null ? objects[shownId] : undefined;
-  if (liveObj) resolvedForRef.current = shownId;
-  const resolvedOnce = resolvedForRef.current === shownId;
+  if (liveObj && resolvedFor !== shownId) setResolvedFor(shownId);
+  const resolvedOnce = resolvedFor === shownId;
 
   useEffect(() => {
     // A rename or move is the one case where the shown id legitimately
@@ -104,6 +107,12 @@ export function useEditorSelection(objects: Record<string, IoBrokerObject>): Edi
     // effect above would see "dirty" and queue a switch prompt instead of
     // advancing, for a draft that no longer means anything.
     dirtyRef.current = false;
+    // The one place in this file that stays an effect. Moving these updates
+    // into render would change when this code observes `shownId` relative to
+    // the follow-selection effect above — the exact interleaving the comment
+    // block above depends on — and would force `dirtyRef` to become state,
+    // re-rendering the editor on every keystroke that flips the dirty flag.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setPending(null);
     if (selectedId !== null && selectedId !== shownId) {
       // A different object is already selected — most likely the very click

@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useMemo } from 'react';
+import { useState, useRef, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 
 interface Props {
@@ -31,9 +31,9 @@ export default function IdSuggestInput({
       .slice(0, maxSuggestions);
   }, [value, suggestions, maxSuggestions]);
 
-  useEffect(() => {
-    setActiveIndex(-1);
-  }, [filtered]);
+  // A new filtered list invalidates the highlighted row.
+  const [seenFiltered, setSeenFiltered] = useState(filtered);
+  if (filtered !== seenFiltered) { setSeenFiltered(filtered); setActiveIndex(-1); }
 
   function updateDropdownPos() {
     const rect = inputRef.current?.getBoundingClientRect();

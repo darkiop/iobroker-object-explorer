@@ -101,15 +101,15 @@ export default function ObjectEditor({
     () => new Set(Object.keys(obj.common.custom ?? {}))
   );
   const [expandedAdapters, setExpandedAdapters] = useState<Set<string>>(() => new Set());
-  useEffect(() => {
-    if (!freshObj || customDraftLoaded) return;
-    // The adapter list is what the fetched object says; the draft itself is
-    // adopted by the hook above (it is untouched at this point — the tab has
-    // just been opened for the first time).
+  // The adapter list is what the fetched object says; the draft itself is
+  // adopted by the hook above (it is untouched at this point — the tab has
+  // just been opened for the first time). Runs during render, once, gated by
+  // the same flag that used to gate the effect.
+  if (freshObj && !customDraftLoaded) {
     setShownAdapters(new Set(Object.keys(freshObj.common?.custom ?? {})));
     setExpandedAdapters(new Set());
     setCustomDraftLoaded(true);
-  }, [freshObj, customDraftLoaded]);
+  }
 
   // Alias tab state. One draft object rather than six useStates, because the
   // whole point is to know whether *the alias* was touched — six independent
@@ -131,8 +131,11 @@ export default function ObjectEditor({
   const alias = aliasDraft.draft;
   const patchAlias = (patch: Partial<AliasDraft>) => aliasDraft.setDraft({ ...alias, ...patch });
 
-  // SmartName tab state
-  const smartNameSource = useMemo(() => initSmartNameDraft(obj.common?.smartName), [obj.common?.smartName]);
+  // SmartName tab state. Hoisted out of the dependency arrays below: an
+  // optional-chained member expression as a dep is opaque to the compiler,
+  // which then cannot prove the memoization is safe to keep.
+  const rawSmartName = obj.common?.smartName;
+  const smartNameSource = useMemo(() => initSmartNameDraft(rawSmartName), [rawSmartName]);
   const smartName = useDerivedDraft(smartNameSource, deepEqual);
   const smartNameDraft = smartName.draft;
 
@@ -176,12 +179,15 @@ export default function ObjectEditor({
     : tab === 'smartname' ? smartName
     : null;
 
-  useEffect(() => {
-    const nextRoom = Object.keys(obj.enums ?? {}).find((enumId) => enumId.startsWith('enum.rooms.')) ?? null;
-    const nextFn = Object.keys(obj.enums ?? {}).find((enumId) => enumId.startsWith('enum.functions.')) ?? null;
-    setRoomEnumId(nextRoom);
-    setFnEnumId(nextFn);
-  }, [id, obj.enums]);
+  // Follow the object's enum membership — a different id, or a room/function
+  // change pushed in from a row edit or another client.
+  const objEnums = obj.enums;
+  const [seenEnums, setSeenEnums] = useState({ id, enums: objEnums });
+  if (seenEnums.id !== id || seenEnums.enums !== objEnums) {
+    setSeenEnums({ id, enums: objEnums });
+    setRoomEnumId(Object.keys(objEnums ?? {}).find((enumId) => enumId.startsWith('enum.rooms.')) ?? null);
+    setFnEnumId(Object.keys(objEnums ?? {}).find((enumId) => enumId.startsWith('enum.functions.')) ?? null);
+  }
 
 
   // Each draft compares against what it was derived from, not against a
@@ -192,10 +198,10 @@ export default function ObjectEditor({
     if (tab === 'alias') return !deepEqual(alias, aliasSource);
     if (tab === 'custom') return !deepEqual(customDraft, customSource);
     if (tab === 'smartname') {
-      return !deepEqual(smartNameDraftToValue(smartNameDraft), obj.common?.smartName);
+      return !deepEqual(smartNameDraftToValue(smartNameDraft), rawSmartName);
     }
     return false;
-  }, [tab, draft, serializedObj, alias, aliasSource, customDraft, customSource, obj.common?.smartName, smartNameDraft]);
+  }, [tab, draft, serializedObj, alias, aliasSource, customDraft, customSource, rawSmartName, smartNameDraft]);
   useEffect(() => { onDirtyChange?.(isDirty); }, [isDirty, onDirtyChange]);
 
   // Arm the host's relocation guard for as long as a rename or move dialog is

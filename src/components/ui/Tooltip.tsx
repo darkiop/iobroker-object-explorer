@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 interface TooltipContextValue {
@@ -46,18 +46,21 @@ export function Tooltip({ content, children, className }: TooltipProps) {
   const contentRef = useRef<HTMLDivElement>(null);
   const timeoutRef = useRef<ReturnType<typeof setTimeout>>();
   const pendingRef = useRef(false);
-  const nesting = useMemo(() => ({ setChildActive }), []);
-
-  useEffect(() => () => clearTimeout(timeoutRef.current), []);
-
   // A nested trigger took over: drop whatever this tooltip was about to show.
-  useEffect(() => {
-    if (!childActive) return;
+  // Done here rather than in an effect on `childActive`, because this call is
+  // the only thing that ever turns the flag on — handling it at the source
+  // keeps the timer and ref writes out of render and off the effect path.
+  const handleChildActive = useCallback((active: boolean) => {
+    setChildActive(active);
+    if (!active) return;
     clearTimeout(timeoutRef.current);
     pendingRef.current = false;
     setVisible(false);
     setPos(null);
-  }, [childActive]);
+  }, []);
+  const nesting = useMemo(() => ({ setChildActive: handleChildActive }), [handleChildActive]);
+
+  useEffect(() => () => clearTimeout(timeoutRef.current), []);
 
   useLayoutEffect(() => {
     if (!visible || !anchor || !contentRef.current) return;

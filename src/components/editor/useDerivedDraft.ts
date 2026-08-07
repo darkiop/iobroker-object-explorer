@@ -62,7 +62,11 @@ export function useDerivedDraft<T>(
   // The comparator is read inside an effect that must not re-run when the
   // caller passes a fresh closure.
   const isEqualRef = useRef(isEqual);
-  isEqualRef.current = isEqual;
+  // Written in an effect declared ahead of the reader below, so the current
+  // comparator is in place by the time that effect runs in the same commit.
+  useEffect(() => {
+    isEqualRef.current = isEqual;
+  });
 
   useEffect(() => {
     if (isEqualRef.current(seededFromRef.current, derived)) return;

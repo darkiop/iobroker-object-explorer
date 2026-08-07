@@ -66,13 +66,16 @@ export default function EnumManagerModal({ allObjects, language, onClose }: Enum
     }))
     .sort((a, b) => a.name.localeCompare(b.name));
 
-  useEffect(() => {
+  // Switching between the rooms and functions tab drops all per-row edit state.
+  const [seenTab, setSeenTab] = useState(tab);
+  if (tab !== seenTab) {
+    setSeenTab(tab);
     setExpandedId(null);
     setRenamingId(null);
     setNewName('');
     setNewError('');
     setDeleteConfirmId(null);
-  }, [tab]);
+  }
 
   useEffect(() => {
     if (renamingId && renameInputRef.current) {
