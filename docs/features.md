@@ -48,7 +48,8 @@
 - Font size configurable (small / normal / large / xl)
 - Row height density configurable (`rowHeight`, default comfortable)
 - Description column toggleable
-- Grouping by path prefix (optional collapse behavior), with a toggle for shortened vs. full group paths
+- Grouping by path prefix (optional collapse behavior), with a toggle for shortened vs. full group paths — the shorten toggle stays in the toolbar in the flat view too, disabled, so the button row does not shift when grouping is switched
+- Toolbar view toggles (description, alias sub-rows, grouping, shorten paths) each keep one fixed icon in both states and are highlighted blue only while the setting deviates from its default, so an untouched toolbar is entirely unlit
 - Alias sub-rows hideable (`hideAliasSubRows`)
 - Object and object-type icons toggleable
 - No pagination: all matching rows are rendered virtualized, with a row count below the table
