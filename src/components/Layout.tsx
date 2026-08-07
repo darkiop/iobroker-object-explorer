@@ -9,6 +9,7 @@ import { useUIContext } from '../context/UIContext';
 import { useFilterContext } from '../context/FilterContext';
 import { useSelectionContext } from '../context/SelectionContext';
 import { useInstallPrompt } from '../hooks/useInstallPrompt';
+import { useGitBranch } from '../hooks/useGitBranch';
 import { formatTooltipTime } from './history/HistoryChartUtils';
 import Modal from './ui/Modal';
 
@@ -46,6 +47,7 @@ export default function Layout({ sidebar, children, apiConnected = true, realtim
   } = useUIContext();
   const { hasAnyFilter, resetAllFilters, canGoBack, goBack, canGoForward, goForward } = useFilterContext();
   const { canInstall, install } = useInstallPrompt();
+  const gitBranch = useGitBranch();
   const language = appSettings.language;
   const adminPort = appSettings.adminPort;
   const onOpenSettings = openSettings;
@@ -340,8 +342,8 @@ export default function Layout({ sidebar, children, apiConnected = true, realtim
           />
           <div className="hidden sm:block w-px h-4 bg-gray-300 dark:bg-gray-600" />
           <span className="hidden sm:inline text-[10px] font-mono text-gray-400 dark:text-gray-600 select-none" title="App version">v{__APP_VERSION__}</span>
-          {import.meta.env.DEV && __GIT_BRANCH__ && (
-            <span className="hidden sm:inline text-[10px] font-mono text-amber-500 dark:text-amber-400 select-none" title="Git branch">⎇ {__GIT_BRANCH__}</span>
+          {gitBranch && (
+            <span className="hidden sm:inline text-[10px] font-mono text-amber-500 dark:text-amber-400 select-none" title="Git branch">⎇ {gitBranch}</span>
           )}
           <div className="hidden sm:block w-px h-4 bg-gray-300 dark:bg-gray-600" />
           {onTogglePause && (
