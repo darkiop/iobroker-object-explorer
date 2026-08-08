@@ -1,3 +1,6 @@
+// Must stay first: react-dom reads the gate this flips while its own module is
+// being evaluated. See the file for what it costs and how to turn it back on.
+import './reactDevTiming'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './pwa'
