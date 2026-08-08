@@ -51,8 +51,11 @@ export default function Layout({ sidebar, children, apiConnected = true, realtim
   const language = appSettings.language;
   const adminPort = appSettings.adminPort;
   const onOpenSettings = openSettings;
-  const onShowShortcuts = () => setShortcutsOpen(true);
-  const onCancelScriptRefresh = () => setConfirmScriptRefresh(false);
+  // Memoised because the global keydown listener below lists it as a dependency:
+  // a fresh closure each render tore down and re-registered that listener on
+  // every single render of the shell.
+  const onShowShortcuts = useCallback(() => setShortcutsOpen(true), [setShortcutsOpen]);
+  const onCancelScriptRefresh = useCallback(() => setConfirmScriptRefresh(false), [setConfirmScriptRefresh]);
   const [sidebarWidth, setSidebarWidth] = useState(() => {
     const stored = parseInt(localStorage.getItem(LS_SIDEBAR_WIDTH) ?? '', 10);
     return Number.isFinite(stored) ? Math.max(180, Math.min(600, stored)) : 360;

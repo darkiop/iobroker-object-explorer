@@ -40,7 +40,7 @@ const EditableFunctionCell = React.memo(function EditableFunctionCell({ id, curr
       if (cellRef.current) setCellRect(cellRef.current.getBoundingClientRect());
       setEditing(true);
     }
-  }, [forceEdit, locked]);
+  }, [forceEdit, locked, editing, onEditEnd]);
 
   // Room/Function are the only cells whose dropdown doesn't capture keyboard
   // focus (no filter input), so arrow/Enter navigation can select a different

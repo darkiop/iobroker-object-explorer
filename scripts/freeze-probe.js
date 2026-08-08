@@ -1,4 +1,3 @@
-/* eslint-disable */
 /**
  * UI-freeze diagnostic probe.
  *

@@ -213,7 +213,6 @@ export function FilterContextProvider({ children }: { children: ReactNode }) {
     pattern, historyOnly, smartOnly, danglingAliasFilter,
     colFilters, roomFilters: new Set(roomFilters), functionFilters: new Set(functionFilters),
     quickPatterns: new Set(quickPatterns), treeFilter,
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [pattern, historyOnly, smartOnly, danglingAliasFilter, colFilters, roomFilters, functionFilters, quickPatterns, treeFilter]);
 
   const pushNavHistory = useCallback((snap: FilterSnapshot) => {
@@ -229,7 +228,6 @@ export function FilterContextProvider({ children }: { children: ReactNode }) {
     if (next.length > 50) next.shift();
     navHistory.current = next;
     navIdx.current = next.length - 1;
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const applySnapshot = useCallback((snap: FilterSnapshot) => {
@@ -346,7 +344,7 @@ export function FilterContextProvider({ children }: { children: ReactNode }) {
       const roomPart = isActive ? '' : `room:${encoded}`;
       return [roomPart, funcPart, basePart].filter(Boolean).join(' ') || '*';
     });
-  }, []);
+  }, [pushNavHistory, snapshotNow, updateNavState]);
 
   const handleFunctionToggle = useCallback((name: string) => {
     pushNavHistory(snapshotNow());
@@ -360,7 +358,7 @@ export function FilterContextProvider({ children }: { children: ReactNode }) {
       const funcPart = isActive ? '' : `function:${encoded}`;
       return [roomPart, funcPart, basePart].filter(Boolean).join(' ') || '*';
     });
-  }, []);
+  }, [pushNavHistory, snapshotNow, updateNavState]);
 
   const handleTypeToggle = useCallback((typeName: string) => {
     pushNavHistory(snapshotNow());
@@ -376,7 +374,7 @@ export function FilterContextProvider({ children }: { children: ReactNode }) {
       const typePart = isActive ? '' : `type:${typeName}`;
       return [roomPart, funcPart, typePart, rolePart, basePart].filter(Boolean).join(' ') || '*';
     });
-  }, []);
+  }, [pushNavHistory, snapshotNow, updateNavState]);
 
   const handleTreeScope = useCallback((prefix: string) => {
     pushNavHistory(snapshotNow());

@@ -42,6 +42,13 @@ import { ROW_HEIGHT_PX } from '../../context/UIContext';
 import { useColumnResize, LS_WIDTHS_KEY } from '../../hooks/useColumnResize';
 import { useBatchEdit } from '../../hooks/useBatchEdit';
 
+// Stable stand-ins for the maps a memo does not need for its current sort or
+// filter. A fresh `{}` literal would change identity on every render and defeat
+// the very gating these exist for.
+const EMPTY_STATES: Record<string, IoBrokerState> = {};
+const EMPTY_OBJECTS: Record<string, IoBrokerObject> = {};
+const EMPTY_STR_MAP: Record<string, string> = {};
+
 export interface StateListHandle {
   fitToContainer: () => void;
 }
@@ -131,7 +138,7 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
   } = useStateListView(visibleColsOverride ?? settingsVisibleCols ?? DEFAULT_COLS);
   const { data: scriptSources } = useAllScriptSources();
   const { data: allObjectsData } = useAllObjects();
-  const allObjects = allObjectsData ?? {} as Record<string, IoBrokerObject>;
+  const allObjects = allObjectsData ?? EMPTY_OBJECTS;
   const allHistoryIds = useMemo(() => {
     if (historyIds) return historyIds;
     const s = new Set<string>(); for (const [id, obj] of Object.entries(allObjects)) { if (hasHistory(obj)) s.add(id); } return s;
@@ -249,7 +256,7 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
     handleColChange(visibleCols.filter((k) => k !== key));
   }
 
-  useImperativeHandle(ref, () => ({ fitToContainer }), []);
+  useImperativeHandle(ref, () => ({ fitToContainer }), [fitToContainer]);
 
   useEffect(() => {
     if (!autoFitRef.current || ids.length === 0) return;
@@ -345,7 +352,7 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
     if (visibleColsOverride) { setVisibleCols(visibleColsOverride); return; }
     if (!settingsVisibleCols || settingsVisibleCols.length === 0) return;
     setVisibleCols(settingsVisibleCols);
-  }, [settingsVisibleCols, visibleColsOverride]);
+  }, [settingsVisibleCols, visibleColsOverride, setVisibleCols]);
 
   // Sync external colFilters → draft (e.g. context menu, clear from App.tsx)
   useEffect(() => {
@@ -353,6 +360,10 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
     setColFiltersDraft(colFilters);
   }, [colFilters]);
 
+  // `fulltextEnabled` is one of the two inputs this decision reads, so toggling
+  // it now re-runs the choice; previously only a pattern change did, and
+  // switching full text on left the list sorted by id with a relevance ranking
+  // sitting unused underneath.
   useEffect(() => {
     if (fulltextEnabled && pattern && !isGlobPattern(pattern) && pattern !== '*') {
       setSortKey('relevanz');
@@ -361,7 +372,7 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
       setSortKey('id');
       setSortDir('asc');
     }
-  }, [pattern]);
+  }, [pattern, fulltextEnabled, setSortKey, setSortDir]);
 
   function setDraftAndDebounce(draft: Partial<Record<SortKey, string>>) {
     setColFiltersDraft(draft);
@@ -399,13 +410,24 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
   const sortNeedsRoomMap = sortKey === 'room';
   const sortNeedsFunctionMap = sortKey === 'function';
 
+  // Only the map the current sort key actually reads is allowed to invalidate
+  // the sort — on a large install a state push every few seconds would
+  // otherwise re-sort the whole list for a sort that does not look at values.
+  // Substituting the empty map is safe because the branches that read it are
+  // unreachable when the matching flag is false; the memo reads through these
+  // rather than the raw props so the dependency array stays plain identifiers.
+  const sortStates = sortNeedsState ? states : EMPTY_STATES;
+  const sortObjects = sortNeedsObject ? objects : EMPTY_OBJECTS;
+  const sortRoomMap = sortNeedsRoomMap ? roomMap : EMPTY_STR_MAP;
+  const sortFunctionMap = sortNeedsFunctionMap ? functionMap : EMPTY_STR_MAP;
+
   const sortedIds = useMemo(() => {
     const mul = sortDir === 'asc' ? 1 : -1;
     return [...ids].sort((a, b) => {
-      const stateA = states[a];
-      const stateB = states[b];
-      const objA = objects[a];
-      const objB = objects[b];
+      const stateA = sortStates[a];
+      const stateB = sortStates[b];
+      const objA = sortObjects[a];
+      const objB = sortObjects[b];
 
       switch (sortKey) {
         case 'id':
@@ -422,9 +444,9 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
           return mul * String(vA).localeCompare(String(vB));
         }
         case 'room':
-          return mul * (roomMap[a] || '').localeCompare(roomMap[b] || '');
+          return mul * (sortRoomMap[a] || '').localeCompare(sortRoomMap[b] || '');
         case 'function':
-          return mul * (functionMap[a] || '').localeCompare(functionMap[b] || '');
+          return mul * (sortFunctionMap[a] || '').localeCompare(sortFunctionMap[b] || '');
         case 'type':
           return mul * (objA?.common?.type || objA?.type || '').localeCompare(objB?.common?.type || objB?.type || '');
         case 'role':
@@ -444,15 +466,7 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
           return 0;
       }
     });
-  }, [
-    ids,
-    sortKey,
-    sortDir,
-    sortNeedsState ? states : null,
-    sortNeedsObject ? objects : null,
-    sortNeedsRoomMap ? roomMap : null,
-    sortNeedsFunctionMap ? functionMap : null,
-  ]);
+  }, [ids, sortKey, sortDir, sortStates, sortObjects, sortRoomMap, sortFunctionMap]);
 
   // metadata + icon filters applied in App.tsx before pagination
   // value/timestamp/scripts are filtered here (page-local)
@@ -462,31 +476,34 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
   const tsFilterParsed = useMemo(() => parseTsFilter(colFilters.ts || ''), [colFilters.ts]);
   const scriptsFilterActive = colFilters.scripts === '1';
   const ackFilter = colFilters.ack || '';
+  // Same gating as the sort above: no value/ts/ack filter means a state push
+  // must not re-run the filter over every row.
+  const filterNeedsStates = Boolean(valueFilter) || valueFilterEmpty || tsFilterParsed.mode !== 'none' || Boolean(ackFilter);
+  const filterStates = filterNeedsStates ? states : EMPTY_STATES;
   const filteredIds = useMemo(() => {
     if (!valueFilter && !valueFilterEmpty && tsFilterParsed.mode === 'none' && !scriptsFilterActive && !ackFilter) return sortedIds;
     return sortedIds.filter((id) => {
       if (scriptsFilterActive && !scriptSources?.includes(id)) return false;
-      if (ackFilter === 'yes' && !states[id]?.ack) return false;
-      if (ackFilter === 'no' && states[id]?.ack !== false) return false;
+      if (ackFilter === 'yes' && !filterStates[id]?.ack) return false;
+      if (ackFilter === 'no' && filterStates[id]?.ack !== false) return false;
       let valueOk: boolean;
       if (valueFilterEmpty) {
-        valueOk = states[id]?.val == null;
+        valueOk = filterStates[id]?.val == null;
       } else {
-        valueOk = !valueFilter || formatValue(states[id]?.val).toLowerCase().includes(valueFilter);
+        valueOk = !valueFilter || formatValue(filterStates[id]?.val).toLowerCase().includes(valueFilter);
       }
       let tsOk = true;
       if (tsFilterParsed.mode === 'text') {
-        tsOk = formatTimestamp(states[id]?.ts ?? NaN, dateFormat).toLowerCase().includes(tsFilterParsed.text || '');
+        tsOk = formatTimestamp(filterStates[id]?.ts ?? NaN, dateFormat).toLowerCase().includes(tsFilterParsed.text || '');
       } else if (tsFilterParsed.mode === 'range') {
-        const ts = states[id]?.ts;
+        const ts = filterStates[id]?.ts;
         tsOk = Number.isFinite(ts);
         if (tsOk && tsFilterParsed.from !== undefined) tsOk = (ts as number) >= tsFilterParsed.from;
         if (tsOk && tsFilterParsed.to !== undefined) tsOk = (ts as number) <= tsFilterParsed.to;
       }
       return valueOk && tsOk;
     });
-  }, [sortedIds, valueFilter, valueFilterEmpty, tsFilterParsed, dateFormat, scriptsFilterActive, ackFilter, scriptSources,
-    (valueFilter || valueFilterEmpty || tsFilterParsed.mode !== 'none' || ackFilter) ? states : null]);
+  }, [sortedIds, valueFilter, valueFilterEmpty, tsFilterParsed, dateFormat, scriptsFilterActive, ackFilter, scriptSources, filterStates]);
 
   // All ancestor prefixes at every level, used for collapse/expand logic
   const allSepPrefixes = useMemo((): Set<string> => {
@@ -532,7 +549,7 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
       if (depth >= 2) toCollapse.add(prefix);
     }
     setCollapsedPrefixes(toCollapse);
-  }, [groupByPath, isFilterActive, hasFilteredIds]);
+  }, [groupByPath, isFilterActive, hasFilteredIds, setCollapsedPrefixes]);
 
   const displayItems = useMemo(
     () => buildDisplayItems({ filteredIds, groupByPath, allSepPrefixes, collapsedPrefixes, collapsingPrefixes }),
@@ -614,15 +631,15 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
 
   const handleRowContextMenu = React.useCallback((x: number, y: number, id: string) => {
     setCtxMenu({ x, y, id });
-  }, []);
+  }, [setCtxMenu]);
 
   const handleRowHistoryClick = React.useCallback((id: string) => {
     setHistoryModalId(id);
-  }, []);
+  }, [setHistoryModalId]);
 
   const handleRowDeleteClick = React.useCallback((id: string) => {
     setDeletingId(id);
-  }, []);
+  }, [setDeletingId]);
   const handleRowEditJsonClick = React.useCallback((id: string) => {
     setEditInitialTab('json');
     onSelect(id);
@@ -630,7 +647,7 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
   }, [setEditInitialTab, onSelect, setEditorOpen]);
   const handleOpenValueModal = React.useCallback((id: string) => {
     setValueEditId(id);
-  }, []);
+  }, [setValueEditId]);
 
   const handleSelectRoom = React.useCallback((objectId: string, oldRoomEnumId: string | null, newRoomEnumId: string | null) => {
     updateRoomMutateRef.current({ objectId, oldRoomEnumId, newRoomEnumId });
