@@ -17,9 +17,22 @@ export function TooltipProvider({ delayDuration = 700, children }: TooltipProvid
   return <TooltipContext.Provider value={{ delayDuration }}>{children}</TooltipContext.Provider>;
 }
 
+/**
+ * The handlers Tooltip layers onto its child. Spelled out because React 19 types
+ * `ReactElement` props as `unknown` unless a shape is given, and cloneElement below
+ * has to read the child's own handler off `children.props` to chain it.
+ */
+type TooltipTriggerProps = {
+  onMouseEnter?: React.MouseEventHandler;
+  onMouseMove?: React.MouseEventHandler;
+  onMouseLeave?: React.MouseEventHandler;
+  onFocus?: React.FocusEventHandler;
+  onBlur?: React.FocusEventHandler;
+};
+
 export interface TooltipProps {
   content: React.ReactNode;
-  children: React.ReactElement;
+  children: React.ReactElement<TooltipTriggerProps>;
   side?: 'top' | 'right' | 'bottom' | 'left';
   align?: 'start' | 'center' | 'end';
   className?: string;
@@ -44,7 +57,7 @@ export function Tooltip({ content, children, className }: TooltipProps) {
   const [anchor, setAnchor] = useState<{ x: number; y: number } | null>(null);
   const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
   const contentRef = useRef<HTMLDivElement>(null);
-  const timeoutRef = useRef<ReturnType<typeof setTimeout>>();
+  const timeoutRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const pendingRef = useRef(false);
   // A nested trigger took over: drop whatever this tooltip was about to show.
   // Done here rather than in an effect on `childActive`, because this call is
