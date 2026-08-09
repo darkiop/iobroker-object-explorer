@@ -7,6 +7,7 @@ import type { IoBrokerObject, IoBrokerObjectCommon } from '../../types/iobroker'
 import { isValidIoBrokerId } from '../../utils/validation';
 import { compilePattern, isGlobPattern } from '../../api/iobroker';
 import Modal from '../ui/Modal';
+import ModalTitle from '../ui/ModalTitle';
 
 interface Props {
   deviceId: string;
@@ -229,15 +230,12 @@ export default function AutoCreateAliasModal({ deviceId, sourceIds, allObjects, 
     >
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200 dark:border-gray-700 shrink-0">
-          <div className="flex items-center gap-2">
-            <Link2 size={15} className="text-blue-400" />
-            <div>
-              <h2 id="auto-create-alias-title" className="text-sm font-semibold text-gray-800 dark:text-gray-100">
-                {isEn ? 'Auto-create aliases' : 'Aliases auto-erstellen'}
-              </h2>
-              <div className="font-mono text-[10px] text-gray-400 dark:text-gray-500 truncate max-w-xs" title={deviceId}>{deviceId}</div>
-            </div>
-          </div>
+          <ModalTitle
+            titleId="auto-create-alias-title"
+            icon={<Link2 size={15} className="text-blue-400 shrink-0" />}
+            title={isEn ? 'Auto-create aliases:' : 'Aliases auto-erstellen:'}
+            id={deviceId}
+          />
           <button onClick={onClose} className="p-1 rounded text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700">
             <X size={16} />
           </button>

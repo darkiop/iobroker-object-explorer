@@ -80,6 +80,7 @@ export interface StateListModalsProps {
   onCloseOptimize: () => void;
   onOpenEditFromOptimize: (id: string) => void;
   onCloseHistory: () => void;
+  onOpenCustomFromHistory: (id: string) => void;
   onCloseValueEdit: () => void;
   onConfirmDeleteId: (permanent: boolean) => void;
   onCancelDeleteId: () => void;
@@ -150,7 +151,7 @@ export default function StateListModals({
   ctxMenu, sepCtxMenu, showStats,
   onCloseNewDatapoint, onNewAliasCreated, onCloseNewAlias,
   onCloseImport, onCloseOptimize, onOpenEditFromOptimize,
-  onCloseHistory, onCloseValueEdit,
+  onCloseHistory, onOpenCustomFromHistory, onCloseValueEdit,
   onConfirmDeleteId, onCancelDeleteId,
   onConfirmResetLs, onCancelResetLs,
   onCloseMultiDelete, onDeleteOne, onDeleteAll,
@@ -227,6 +228,7 @@ export default function StateListModals({
             language={language}
             initialExtraSeries={historyInitialExtra.length > 0 ? historyInitialExtra : undefined}
             onClose={onCloseHistory}
+            onOpenCustom={onOpenCustomFromHistory}
           />
         </Suspense>
       )}

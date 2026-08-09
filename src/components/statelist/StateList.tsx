@@ -1712,6 +1712,13 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
       onCloseOptimize={() => { setOptimizeOpen(false); setOptimizePath(undefined); }}
       onOpenEditFromOptimize={(id) => { setOptimizeOpen(false); setOptimizePath(undefined); onSelect(id); setEditorOpen(true); }}
       onCloseHistory={() => { setHistoryModalId(null); setHistoryInitialExtra([]); }}
+      onOpenCustomFromHistory={(id) => {
+        setHistoryModalId(null);
+        setHistoryInitialExtra([]);
+        onSelect(id);
+        setEditInitialTab('custom');
+        setEditorOpen(true);
+      }}
       onCloseValueEdit={() => setValueEditId(null)}
       onConfirmDeleteId={(permanent) => { deleteObject.mutate({ id: deletingId!, permanent }); setDeletingId(null); }}
       onCancelDeleteId={() => { setDeletingId(null); setDeletingGroupPrefix(null); }}

@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react';
 import DOMPurify from 'dompurify';
-import { Check, X } from 'lucide-react';
+import { Check, X, PenLine } from 'lucide-react';
 import type { IoBrokerObject, IoBrokerState } from '../../types/iobroker';
 import { useSetState } from '../../hooks/useStates';
-import { ColoredId } from '../../utils/coloredId';
+import ModalTitle from '../ui/ModalTitle';
 import { getTypeColor } from '../../utils/typeColor';
 import { getRoleColor } from '../../utils/roleColor';
 import { validateNumberRange } from '../../utils/validation';
@@ -213,8 +213,12 @@ export default function ValueEditModal({ id, state, obj, onClose, language = 'en
     >
         <div className="px-5 py-3 border-b border-gray-200 dark:border-gray-700 grid grid-cols-[1fr_auto_1fr] items-center gap-2">
           <div className="min-w-0">
-            <h3 id="value-edit-title" className="text-sm font-semibold text-gray-900 dark:text-gray-100">{isEn ? 'Edit value' : 'Wert ändern'}</h3>
-            <ColoredId id={id} className="text-xs font-mono" />
+            <ModalTitle
+              titleId="value-edit-title"
+              icon={<PenLine size={15} className="text-blue-500 shrink-0" />}
+              title={isEn ? 'Edit value:' : 'Wert ändern:'}
+              id={id}
+            />
             <p className="text-[11px] text-gray-500 dark:text-gray-400">
               {isEn ? 'Type' : 'Typ'}: <span className={`font-mono font-semibold ${getTypeColor(valType || '')}`}>{valType || '—'}</span>
               {obj?.common?.role && <span className="ml-2">· {isEn ? 'Role' : 'Rolle'}: <span className={`font-mono font-semibold ${getRoleColor(obj.common.role)}`}>{obj.common.role}</span></span>}

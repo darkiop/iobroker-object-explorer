@@ -1,10 +1,11 @@
 import { useState, useRef, useMemo } from 'react';
-import { X, Plus } from 'lucide-react';
+import { X, Plus, SlidersHorizontal, LineChart } from 'lucide-react';
 import HistoryChart from '../history/HistoryChart';
 import type { ExtraSeries } from '../history/HistoryChart';
 import type { IoBrokerObject } from '../../types/iobroker';
 import { hasHistory } from '../../api/iobroker';
 import Modal from '../ui/Modal';
+import ModalTitle from '../ui/ModalTitle';
 
 interface Props {
   stateId: string;
@@ -14,6 +15,10 @@ interface Props {
   language?: 'en' | 'de';
   dateFormat?: 'de' | 'us' | 'iso';
   initialExtraSeries?: ExtraSeries[];
+  /** Opens the object editor on the Custom tab for `stateId`. Button is hidden
+   *  when omitted — call sites that stack this modal on top of another dialog
+   *  (DbOverviewModal, DpValuesModal) would push the editor behind that dialog. */
+  onOpenCustom?: (id: string) => void;
   /** Tailwind z-index class — raise it when opened from a modal that already sits above z-50. */
   zClass?: string;
 }
@@ -24,7 +29,7 @@ function getObjectName(obj: IoBrokerObject | undefined): string {
   return obj.common.name.de || obj.common.name.en || Object.values(obj.common.name)[0] || '';
 }
 
-export default function HistoryModal({ stateId, unit, onClose, objects, language = 'en', dateFormat = 'de', initialExtraSeries, zClass = 'z-50' }: Props) {
+export default function HistoryModal({ stateId, unit, onClose, objects, language = 'en', dateFormat = 'de', initialExtraSeries, onOpenCustom, zClass = 'z-50' }: Props) {
   const isEn = language === 'en';
   const [extraSeries, setExtraSeries] = useState<ExtraSeries[]>(initialExtraSeries ?? []);
   const [addInput, setAddInput] = useState('');
@@ -108,9 +113,13 @@ export default function HistoryModal({ stateId, unit, onClose, objects, language
         <div className="flex items-center gap-2 px-5 py-3 border-b border-gray-200 dark:border-gray-700 shrink-0 flex-wrap">
           {/* Primary ID + extra series chips */}
           <div className="flex items-center gap-1.5 flex-wrap flex-1 min-w-0">
-            <span id="history-modal-title" className="text-sm font-mono text-gray-700 dark:text-gray-200 truncate max-w-xs" title={stateId}>
-              {stateId}
-            </span>
+            <ModalTitle
+              titleId="history-modal-title"
+              icon={<LineChart size={15} className="text-blue-500 shrink-0" />}
+              title={isEn ? 'History of:' : 'Verlauf von:'}
+              id={stateId}
+              className="max-w-sm pr-4"
+            />
             {extraSeries.map((s, i) => (
               <span
                 key={s.id}
@@ -181,6 +190,17 @@ export default function HistoryModal({ stateId, unit, onClose, objects, language
                 <Plus size={14} />
               </button>
             </div>
+          )}
+
+          {onOpenCustom && (
+            <button
+              onClick={() => onOpenCustom(stateId)}
+              className="flex items-center gap-1 px-2 py-1 rounded text-xs font-medium text-blue-600 dark:text-blue-400 hover:bg-blue-500/10 shrink-0"
+              title={isEn ? 'Open object editor on the Custom tab' : 'Objekt-Editor im Tab Custom öffnen'}
+            >
+              <SlidersHorizontal size={14} />
+              Custom
+            </button>
           )}
 
           <button

@@ -9,7 +9,7 @@ import MoveDatapointModal from '../modals/MoveDatapointModal';
 import type { IoBrokerObject, IoBrokerObjectCommon } from '../../types/iobroker';
 import { useToast } from '../../context/ToastContext';
 import { useAppSettingsContext } from '../../context/UIContext';
-import { ColoredId } from '../../utils/coloredId';
+import ModalTitle from '../ui/ModalTitle';
 import DetailsTab from '../tabs/DetailsTab';
 const HistoryTab = lazy(() => import('../tabs/HistoryTab'));
 import JsonTab from '../tabs/JsonTab';
@@ -381,13 +381,15 @@ export default function ObjectEditor({
       <div className="flex flex-col h-full min-h-0 min-w-0">
           {/* Header */}
           <div className="flex items-center justify-between px-5 py-3 border-b border-gray-200 dark:border-gray-700 shrink-0">
-            <span id="object-edit-title" className="font-semibold text-sm text-gray-700 dark:text-gray-200 truncate pr-4 flex items-center gap-1.5">
-              {obj.common?.write === false && (
-                <Lock size={13} className="text-red-500 dark:text-red-400 shrink-0" />
-              )}
-              {isEn ? 'Edit object:' : 'Objekt bearbeiten:'}{' '}
-              <ColoredId id={id} className="font-mono text-xs" />
-            </span>
+            <ModalTitle
+              titleId="object-edit-title"
+              icon={obj.common?.write === false
+                ? <Lock size={13} className="text-red-500 dark:text-red-400 shrink-0" />
+                : <PenLine size={15} className="text-blue-500 shrink-0" />}
+              title={isEn ? 'Edit object:' : 'Objekt bearbeiten:'}
+              id={id}
+              className="pr-4"
+            />
             <div className="flex items-center gap-1 shrink-0">
               {isWritable && (
                 <button

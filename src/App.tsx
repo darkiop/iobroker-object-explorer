@@ -155,7 +155,7 @@ function AppContent() {
 
   // ── Selection Context ────────────────────────────────────────────────────
   const {
-    setSelectedId, editorOpen, editorSurface,
+    setSelectedId, editorOpen, editorSurface, setEditorOpen, setEditInitialTab,
     historyModalId, setHistoryModalId, newDatapointInitialId, setNewDatapointInitialId,
     enumManagerOpen, setEnumManagerOpen, aliasReplaceInitialStr, setAliasReplaceInitialStr,
     autoAliasDeviceId, setAutoAliasDeviceId,
@@ -860,6 +860,12 @@ function AppContent() {
               language={appSettings.language}
               dateFormat={appSettings.dateFormat}
               onClose={() => setHistoryModalId(null)}
+              onOpenCustom={(id) => {
+                setHistoryModalId(null);
+                setSelectedId(id);
+                setEditInitialTab('custom');
+                setEditorOpen(true);
+              }}
             />
           </Suspense>
         )}
