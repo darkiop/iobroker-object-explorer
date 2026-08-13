@@ -124,3 +124,21 @@
 .catppuccin-mocha .dark\:focus\:ring-blue-500:focus { --tw-ring-color: #89b4fa !important; }
 .catppuccin-mocha .dark\:outline-blue-500 { outline-color: #89b4fa !important; }
 .catppuccin-mocha .dark\:caret-gray-100 { caret-color: #cdd6f4 !important; }
+
+/* -------------------------------------------------------
+   TEMPORARY — table + cells without background
+   Remove this block to restore the normal mocha table look.
+   ------------------------------------------------------- */
+.catppuccin-mocha :has(> table[role="grid"]),
+.catppuccin-mocha table[role="grid"],
+/*.catppuccin-mocha table[role="grid"] thead,*/
+.catppuccin-mocha table[role="grid"] thead tr,
+.catppuccin-mocha table[role="grid"] thead th,
+.catppuccin-mocha table[role="grid"] thead td,
+.catppuccin-mocha table[role="grid"] tbody {
+  background-color: transparent !important;
+}
+/* group separator rows: every cell paints its own bg-white/dark:bg-gray-800/60 */
+.catppuccin-mocha table[role="grid"] tbody tr.group\/sep > td {
+  background-color: transparent !important;
+}
