@@ -1,0 +1,121 @@
+/* ============================================================
+   Catppuccin Macchiato
+   Applied via .catppuccin-macchiato class on <html> alongside .dark
+   ============================================================ */
+
+/* Scrollbar */
+.catppuccin-macchiato ::-webkit-scrollbar-thumb { background: #5b6078; }
+.catppuccin-macchiato ::-webkit-scrollbar-thumb:hover { background: #6e738d; }
+.catppuccin-macchiato * { scrollbar-color: #5b6078 transparent; }
+
+/* --- Backgrounds (gray) --- */
+.catppuccin-macchiato .dark\:bg-gray-900  { background-color: #24273a !important; }
+.catppuccin-macchiato .dark\:bg-gray-800  { background-color: #1e2030 !important; }
+.catppuccin-macchiato .dark\:bg-gray-700  { background-color: #363a4f !important; }
+.catppuccin-macchiato .dark\:bg-gray-600  { background-color: #494d64 !important; }
+.catppuccin-macchiato .dark\:bg-gray-500  { background-color: #5b6078 !important; }
+.catppuccin-macchiato .dark\:bg-gray-300  { background-color: #939ab7 !important; }
+
+.catppuccin-macchiato .dark\:bg-gray-800\/20 { background-color: rgb(30 32 48 / 0.2) !important; }
+.catppuccin-macchiato .dark\:bg-gray-800\/30 { background-color: rgb(30 32 48 / 0.3) !important; }
+.catppuccin-macchiato .dark\:bg-gray-800\/40 { background-color: rgb(30 32 48 / 0.4) !important; }
+.catppuccin-macchiato .dark\:bg-gray-800\/50 { background-color: rgb(30 32 48 / 0.5) !important; }
+.catppuccin-macchiato .dark\:bg-gray-800\/60 { background-color: rgb(30 32 48 / 0.6) !important; }
+.catppuccin-macchiato .dark\:bg-gray-800\/70 { background-color: rgb(30 32 48 / 0.7) !important; }
+.catppuccin-macchiato .dark\:bg-gray-700\/50 { background-color: rgb(54 58 79 / 0.5) !important; }
+.catppuccin-macchiato .dark\:bg-gray-700\/60 { background-color: rgb(54 58 79 / 0.6) !important; }
+.catppuccin-macchiato .dark\:bg-gray-700\/70 { background-color: rgb(54 58 79 / 0.7) !important; }
+.catppuccin-macchiato .dark\:bg-gray-500\/40 { background-color: rgb(91 96 120 / 0.4) !important; }
+
+/* --- Hover backgrounds --- */
+.catppuccin-macchiato .dark\:hover\:bg-gray-600:hover  { background-color: #494d64 !important; }
+.catppuccin-macchiato .dark\:hover\:bg-gray-700:hover  { background-color: #363a4f !important; }
+.catppuccin-macchiato .dark\:hover\:bg-gray-800:hover  { background-color: #1e2030 !important; }
+.catppuccin-macchiato .dark\:hover\:bg-gray-600\/60:hover  { background-color: rgb(73 77 100 / 0.6) !important; }
+.catppuccin-macchiato .dark\:hover\:bg-gray-700\/50:hover  { background-color: rgb(54 58 79 / 0.5) !important; }
+.catppuccin-macchiato .dark\:hover\:bg-gray-700\/60:hover  { background-color: rgb(54 58 79 / 0.6) !important; }
+.catppuccin-macchiato .group\/sep:hover .dark\:group-hover\/sep\:bg-gray-700\/60 { background-color: rgb(54 58 79 / 0.6) !important; }
+.catppuccin-macchiato .dark\:hover\:bg-gray-700\/80:hover  { background-color: rgb(54 58 79 / 0.8) !important; }
+.catppuccin-macchiato .dark\:hover\:bg-gray-800\/40:hover  { background-color: rgb(30 32 48 / 0.4) !important; }
+.catppuccin-macchiato .dark\:hover\:bg-gray-800\/50:hover  { background-color: rgb(30 32 48 / 0.5) !important; }
+
+/* --- Text --- */
+.catppuccin-macchiato .dark\:text-gray-100 { color: #cad3f5 !important; }
+.catppuccin-macchiato .dark\:text-gray-200 { color: #b8c0e0 !important; }
+.catppuccin-macchiato .dark\:text-gray-300 { color: #a5adcb !important; }
+.catppuccin-macchiato .dark\:text-gray-400 { color: #8087a2 !important; }
+.catppuccin-macchiato .dark\:text-gray-500 { color: #6e738d !important; }
+.catppuccin-macchiato .dark\:text-gray-600 { color: #5b6078 !important; }
+.catppuccin-macchiato .dark\:text-gray-700 { color: #494d64 !important; }
+
+/* --- Hover text --- */
+.catppuccin-macchiato .dark\:hover\:text-gray-200:hover { color: #b8c0e0 !important; }
+.catppuccin-macchiato .dark\:hover\:text-gray-300:hover { color: #a5adcb !important; }
+.catppuccin-macchiato .dark\:hover\:text-gray-400:hover { color: #8087a2 !important; }
+.catppuccin-macchiato .dark\:hover\:text-white:hover { color: #cad3f5 !important; }
+
+/* --- Borders --- */
+.catppuccin-macchiato .dark\:border-gray-900 { border-color: #24273a !important; }
+.catppuccin-macchiato .dark\:border-gray-800 { border-color: #1e2030 !important; }
+.catppuccin-macchiato .dark\:border-gray-700 { border-color: #363a4f !important; }
+.catppuccin-macchiato .dark\:border-gray-600 { border-color: #494d64 !important; }
+.catppuccin-macchiato .dark\:border-gray-500 { border-color: #5b6078 !important; }
+
+.catppuccin-macchiato .dark\:border-gray-800\/60 { border-color: rgb(30 32 48 / 0.6) !important; }
+.catppuccin-macchiato .dark\:border-gray-700\/60 { border-color: rgb(54 58 79 / 0.6) !important; }
+.catppuccin-macchiato .dark\:border-gray-600\/50 { border-color: rgb(73 77 100 / 0.5) !important; }
+.catppuccin-macchiato .dark\:border-gray-600\/60 { border-color: rgb(73 77 100 / 0.6) !important; }
+.catppuccin-macchiato .dark\:border-gray-600\/70 { border-color: rgb(73 77 100 / 0.7) !important; }
+
+/* --- Hover border --- */
+.catppuccin-macchiato .dark\:hover\:border-gray-600:hover { border-color: #494d64 !important; }
+
+/* --- Placeholder --- */
+.catppuccin-macchiato .dark\:placeholder-gray-400::placeholder { color: #8087a2 !important; }
+.catppuccin-macchiato .dark\:placeholder-gray-500::placeholder { color: #6e738d !important; }
+.catppuccin-macchiato .dark\:placeholder-gray-600::placeholder { color: #5b6078 !important; }
+
+/* --- Divide --- */
+.catppuccin-macchiato .dark\:divide-gray-700 > * + * { border-color: #363a4f !important; }
+.catppuccin-macchiato .dark\:divide-gray-800 > * + * { border-color: #1e2030 !important; }
+
+/* -------------------------------------------------------
+   Blue → Macchiato Blue/Lavender accent overrides
+   ------------------------------------------------------- */
+.catppuccin-macchiato .dark\:text-blue-100 { color: #e5e9ff !important; }
+.catppuccin-macchiato .dark\:text-blue-200 { color: #c6ceff !important; }
+.catppuccin-macchiato .dark\:text-blue-300 { color: #b7bdf8 !important; }
+.catppuccin-macchiato .dark\:text-blue-400 { color: #b7bdf8 !important; }
+.catppuccin-macchiato .dark\:text-blue-500 { color: #8aadf4 !important; }
+
+.catppuccin-macchiato .dark\:hover\:text-blue-200:hover { color: #c6ceff !important; }
+.catppuccin-macchiato .dark\:hover\:text-blue-300:hover { color: #b7bdf8 !important; }
+.catppuccin-macchiato .dark\:hover\:text-blue-400:hover { color: #b7bdf8 !important; }
+
+.catppuccin-macchiato .dark\:bg-blue-400\/25  { background-color: rgb(183 189 248 / 0.25) !important; }
+.catppuccin-macchiato .dark\:bg-blue-500      { background-color: #8aadf4 !important; }
+.catppuccin-macchiato .dark\:bg-blue-500\/10  { background-color: rgb(183 189 248 / 0.1) !important; }
+.catppuccin-macchiato .dark\:bg-blue-500\/20  { background-color: rgb(183 189 248 / 0.2) !important; }
+.catppuccin-macchiato .dark\:bg-blue-900\/20  { background-color: rgb(138 173 244 / 0.15) !important; }
+.catppuccin-macchiato .dark\:bg-blue-900\/30  { background-color: rgb(138 173 244 / 0.2) !important; }
+.catppuccin-macchiato .dark\:bg-blue-900\/40  { background-color: rgb(138 173 244 / 0.25) !important; }
+
+.catppuccin-macchiato .dark\:hover\:bg-blue-500\/10:hover { background-color: rgb(183 189 248 / 0.1) !important; }
+.catppuccin-macchiato .dark\:hover\:bg-blue-500\/20:hover { background-color: rgb(183 189 248 / 0.2) !important; }
+.catppuccin-macchiato .dark\:hover\:bg-blue-500\/30:hover { background-color: rgb(183 189 248 / 0.3) !important; }
+.catppuccin-macchiato .dark\:hover\:bg-blue-800\/60:hover { background-color: rgb(138 173 244 / 0.35) !important; }
+.catppuccin-macchiato .dark\:hover\:bg-blue-900\/20:hover { background-color: rgb(138 173 244 / 0.15) !important; }
+.catppuccin-macchiato .dark\:hover\:bg-blue-900\/30:hover { background-color: rgb(138 173 244 / 0.2) !important; }
+
+.catppuccin-macchiato .dark\:border-blue-500     { border-color: #8aadf4 !important; }
+.catppuccin-macchiato .dark\:border-blue-500\/30 { border-color: rgb(183 189 248 / 0.3) !important; }
+.catppuccin-macchiato .dark\:border-blue-600     { border-color: #739cf0 !important; }
+.catppuccin-macchiato .dark\:border-blue-800     { border-color: #5a78b8 !important; }
+
+.catppuccin-macchiato .dark\:hover\:border-blue-600\/70:hover { border-color: rgb(115 156 240 / 0.7) !important; }
+
+/* --- focus:ring-blue — map to Macchiato Lavender --- */
+.catppuccin-macchiato .dark\:focus\:border-blue-500:focus { border-color: #8aadf4 !important; }
+.catppuccin-macchiato .dark\:focus\:ring-blue-500:focus { --tw-ring-color: #8aadf4 !important; }
+.catppuccin-macchiato .dark\:outline-blue-500 { outline-color: #8aadf4 !important; }
+.catppuccin-macchiato .dark\:caret-gray-100 { caret-color: #cad3f5 !important; }
