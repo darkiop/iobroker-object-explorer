@@ -537,7 +537,7 @@ function StateTree({ stateIds, allObjects, historyIds, smartIds, onCreateAtPath,
   ] as const;
   return (
     <>
-    <div className="oe-fs-scope flex flex-col h-full overflow-hidden">
+    <div className="oe-fs-scope oe-tree-icons flex flex-col h-full overflow-hidden">
       <div className="px-3 pt-2 pb-5 shrink-0">
         <div className="flex gap-1">
           <button

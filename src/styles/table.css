@@ -50,6 +50,19 @@
   --oe-icon-xl: calc(var(--oe-fs, 0.75rem) * 1.375);  /* was size={16}/17 → 16.5px */
 }
 
+/* Tree surface reuses the same .oe-fs-scope svg rule below, but its icons must
+   track --oe-tree-fs, not the table's --oe-fs. Overriding the four icon vars on
+   the tree root (.oe-tree-icons) cascades the tree-local values into that rule.
+   Factors calibrated to the tree's normal base (--oe-tree-fs = 0.875rem = 14px)
+   so the default view stays pixel-identical: action icons→12px, sm→~11px,
+   structural→~14.5px. */
+.oe-tree-icons {
+  --oe-icon:    calc(var(--oe-tree-fs, 0.875rem) * 0.857);  /* size={12} → 12px  */
+  --oe-icon-sm: calc(var(--oe-tree-fs, 0.875rem) * 0.786);  /* size={11} → 11px  */
+  --oe-icon-lg: calc(var(--oe-tree-fs, 0.875rem) * 1.036);  /* size={14}/15 → ~14.5px */
+  --oe-icon-xl: calc(var(--oe-tree-fs, 0.875rem) * 1.18);   /* size={16}/17 → ~16.5px */
+}
+
 /* Icons inside a scaling surface follow their text. size={..} stays on each
    call site as the no-CSS fallback (tests, first paint). Scoped to .oe-fs-scope
    so no SVG elsewhere in the app is touched. */
