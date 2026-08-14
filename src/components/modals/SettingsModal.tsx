@@ -356,11 +356,11 @@ export default function SettingsModal({ namespaceSuggestions = [] }: { namespace
 
               <div className="border-t border-gray-200 dark:border-gray-700" />
 
-              {/* ── Table ── */}
+              {/* ── Font sizes ── */}
               <div className="flex flex-col gap-3">
-                <SettingsGroupLabel isEn={isEn} en="Table" de="Tabelle" />
+                <SettingsGroupLabel isEn={isEn} en="Font sizes" de="Schriftgrößen" />
                 <div className="flex flex-col gap-1.5">
-                  <span className="text-xs font-medium text-gray-500 dark:text-gray-400">{isEn ? 'Font size' : 'Schriftgröße'}</span>
+                  <span className="text-xs font-medium text-gray-500 dark:text-gray-400">{isEn ? 'Table' : 'Tabelle'}</span>
                   <div className="flex gap-1.5">
                     {(['small', 'normal', 'large', 'xl'] as UiFontSize[]).map((s) => (
                       <button key={s} type="button" onClick={() => setSettingsDraft((prev) => ({ ...prev, tableFontSize: s }))}
@@ -370,6 +370,24 @@ export default function SettingsModal({ namespaceSuggestions = [] }: { namespace
                     ))}
                   </div>
                 </div>
+                <div className="flex flex-col gap-1.5">
+                  <span className="text-xs font-medium text-gray-500 dark:text-gray-400">{isEn ? 'Sidebar tree' : 'Seitenbaum'}</span>
+                  <div className="flex gap-1.5">
+                    {(['small', 'normal', 'large', 'xl'] as UiFontSize[]).map((s) => (
+                      <button key={s} type="button" onClick={() => setSettingsDraft((prev) => ({ ...prev, treeFontSize: s }))}
+                        className={`flex-1 py-1 text-xs rounded border transition-colors ${settingsDraft.treeFontSize === s ? 'bg-blue-500 border-blue-500 text-white' : 'border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'}`}>
+                        {s === 'small' ? (isEn ? 'S' : 'K') : s === 'large' ? (isEn ? 'L' : 'G') : s === 'xl' ? 'XL' : 'M'}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <div className="border-t border-gray-200 dark:border-gray-700" />
+
+              {/* ── Table ── */}
+              <div className="flex flex-col gap-3">
+                <SettingsGroupLabel isEn={isEn} en="Table" de="Tabelle" />
                 <div className="flex flex-col gap-1.5">
                   <span className="text-xs font-medium text-gray-500 dark:text-gray-400">{isEn ? 'Row height' : 'Zeilenhöhe'}</span>
                   <div className="flex gap-1.5">
@@ -453,17 +471,6 @@ export default function SettingsModal({ namespaceSuggestions = [] }: { namespace
               {/* ── Tree ── */}
               <div className="flex flex-col gap-3">
                 <SettingsGroupLabel isEn={isEn} en="Sidebar tree" de="Seitenbaum" />
-                <div className="flex flex-col gap-1.5">
-                  <span className="text-xs font-medium text-gray-500 dark:text-gray-400">{isEn ? 'Font size' : 'Schriftgröße'}</span>
-                  <div className="flex gap-1.5">
-                    {(['small', 'normal', 'large', 'xl'] as UiFontSize[]).map((s) => (
-                      <button key={s} type="button" onClick={() => setSettingsDraft((prev) => ({ ...prev, treeFontSize: s }))}
-                        className={`flex-1 py-1 text-xs rounded border transition-colors ${settingsDraft.treeFontSize === s ? 'bg-blue-500 border-blue-500 text-white' : 'border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'}`}>
-                        {s === 'small' ? (isEn ? 'S' : 'K') : s === 'large' ? (isEn ? 'L' : 'G') : s === 'xl' ? 'XL' : 'M'}
-                      </button>
-                    ))}
-                  </div>
-                </div>
                 <div className="flex flex-col gap-1">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-medium text-gray-500 dark:text-gray-400">{isEn ? 'Count badge' : 'Anzahl-Badge'}</span>
