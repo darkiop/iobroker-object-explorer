@@ -41,11 +41,13 @@
   --oe-fs-s:   calc(var(--oe-fs, 0.75rem) * 0.917);  /* was text-[11px] */
   --oe-fs-lg:  calc(var(--oe-fs, 0.75rem) * 1.167);  /* was text-sm     */
 
-  /* Icon buckets, table surface. Default bucket ~ size={12}. */
-  --oe-icon:    calc(var(--oe-fs, 0.75rem) * 1.15);
-  --oe-icon-sm: calc(var(--oe-fs, 0.75rem) * 0.95);
-  --oe-icon-lg: calc(var(--oe-fs, 0.75rem) * 1.35);
-  --oe-icon-xl: calc(var(--oe-fs, 0.75rem) * 1.55);
+  /* Icon buckets, table surface. Factors chosen so that at normal (--oe-fs =
+     0.75rem = 12px) each bucket renders at its original hardcoded px, keeping the
+     default view pixel-identical: default→12px, sm→~10.5px, lg→~14.5px, xl→~16.5px. */
+  --oe-icon:    calc(var(--oe-fs, 0.75rem) * 1);      /* was size={12}/13 → 12px */
+  --oe-icon-sm: calc(var(--oe-fs, 0.75rem) * 0.875);  /* was size={10}/11 → 10.5px */
+  --oe-icon-lg: calc(var(--oe-fs, 0.75rem) * 1.2);    /* was size={14}/15 → 14.4px */
+  --oe-icon-xl: calc(var(--oe-fs, 0.75rem) * 1.375);  /* was size={16}/17 → 16.5px */
 }
 
 /* Icons inside a scaling surface follow their text. size={..} stays on each
