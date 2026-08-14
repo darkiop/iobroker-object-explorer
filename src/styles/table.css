@@ -52,7 +52,10 @@
 
 /* Tree surface reuses the same .oe-fs-scope svg rule below, but its icons must
    track --oe-tree-fs, not the table's --oe-fs. Overriding the four icon vars on
-   the tree root (.oe-tree-icons) cascades the tree-local values into that rule.
+   the node-list container (.oe-tree-icons, a sibling of the toolbar) cascades
+   the tree-local values into that rule; the toolbar sits outside this container
+   and is therefore unaffected. --oe-tree-fs itself resolves from <html>
+   (stamped in UIContext), so node TEXT scales regardless of .oe-fs-scope scope.
    Factors calibrated to the tree's normal base (--oe-tree-fs = 0.875rem = 14px)
    so the default view stays pixel-identical: action icons→12px, sm→~11px,
    structural→~14.5px. */

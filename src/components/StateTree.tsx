@@ -537,7 +537,7 @@ function StateTree({ stateIds, allObjects, historyIds, smartIds, onCreateAtPath,
   ] as const;
   return (
     <>
-    <div className="oe-fs-scope oe-tree-icons flex flex-col h-full overflow-hidden">
+    <div className="flex flex-col h-full overflow-hidden">
       <div className="px-3 pt-2 pb-5 shrink-0">
         <div className="flex gap-1">
           <button
@@ -584,7 +584,7 @@ function StateTree({ stateIds, allObjects, historyIds, smartIds, onCreateAtPath,
           ))}
         </div>
       </div>
-      <div className="overflow-y-auto px-2 flex-1">
+      <div className="oe-fs-scope oe-tree-icons overflow-y-auto px-2 flex-1">
         {filteredIds.length === 0 ? (
           <div className="text-gray-400 dark:text-gray-500 text-sm p-4">
             {stateIds.length === 0
