@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useCallback, useMemo, type ReactNode } from 'react';
+import { createContext, useContext, useState, useCallback, useMemo, useEffect, type ReactNode } from 'react';
 import { DEFAULT_COLS, ALL_COLUMNS } from '../components/statelist/StateListColumns';
 import type { SortKey, DateFormatSetting } from '../components/statelist/StateListColumns';
 import { clearScriptUsedIdsCache, getScriptUsedIds } from '../api/iobroker';
@@ -20,6 +20,16 @@ export const ROW_PADDING_Y: Record<UiRowHeight, string> = {
   normal: '0.5rem',
   comfortable: '0.75rem',
   spacious: '1rem',
+};
+
+/** Estimate-only pixel nudge per font-size step, added to the row-height
+ *  estimate so the scrollbar stays steady when tableFontSize changes.
+ *  measureElement remains the source of truth once rows are on screen. */
+export const FONT_ROW_BONUS_PX: Record<UiFontSize, number> = {
+  small: -2,
+  normal: 0,
+  large: 2,
+  xl: 5,
 };
 
 export interface AppSettings {
@@ -370,6 +380,14 @@ export function UIContextProvider({ children }: { children: ReactNode }) {
   const [confirmScriptRefresh, setConfirmScriptRefresh] = useState(false);
 
   const openSettings = useCallback(() => setSettingsOpen(true), []);
+
+  // Stamp the font-size settings on <html> so the CSS ladder in styles/table.css
+  // reaches even the Editable-cell dropdowns, which portal onto document.body and
+  // so escape any cascade rooted at the StateList scroll container.
+  useEffect(() => {
+    document.documentElement.setAttribute('data-table-fontsize', appSettings.tableFontSize);
+    document.documentElement.setAttribute('data-tree-fontsize', appSettings.treeFontSize);
+  }, [appSettings.tableFontSize, appSettings.treeFontSize]);
 
   const persistSettings = useCallback((next: AppSettings) => {
     setAppSettings(next);

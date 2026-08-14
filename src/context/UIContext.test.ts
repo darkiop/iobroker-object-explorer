@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { getDefaultAppSettings, normalizeQuickPattern, loadAppSettings, clampDrawerWidth, DRAWER_WIDTH_DEFAULT } from './UIContext'
+import { getDefaultAppSettings, normalizeQuickPattern, loadAppSettings, clampDrawerWidth, DRAWER_WIDTH_DEFAULT, FONT_ROW_BONUS_PX } from './UIContext'
 
 const LS_KEY = 'iobroker-app-settings'
 
@@ -134,6 +134,15 @@ describe('loadAppSettings', () => {
     expect(s.language).toBe('de')
     expect(s.dateFormat).toBe(settings.dateFormat)
     expect(s.pageSize).toBe(settings.pageSize)
+  })
+})
+
+describe('FONT_ROW_BONUS_PX', () => {
+  it('is zero at normal and grows with the step', () => {
+    expect(FONT_ROW_BONUS_PX.normal).toBe(0)
+    expect(FONT_ROW_BONUS_PX.small).toBeLessThan(0)
+    expect(FONT_ROW_BONUS_PX.large).toBeGreaterThan(0)
+    expect(FONT_ROW_BONUS_PX.xl).toBeGreaterThan(FONT_ROW_BONUS_PX.large)
   })
 })
 
