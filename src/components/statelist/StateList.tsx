@@ -38,7 +38,7 @@ import EditableFunctionCell from '../cells/EditableFunctionCell';
 import EditableNameCell from '../cells/EditableNameCell';
 import { getObjectName, nextArrowSelection, ancestorPrefixesToExpand, getSepRowHighlight, buildDisplayItems, navigationOrder, virtualSpacers, type DisplayItem } from './StateListUtils';
 import { DEL_COL_WIDTH, VIRTUAL_OVERSCAN, REFIT_MIN_DELTA_PX, REFIT_DEBOUNCE_MS } from './StateListConstants';
-import { ROW_HEIGHT_PX } from '../../context/UIContext';
+import { ROW_HEIGHT_PX, FONT_ROW_BONUS_PX } from '../../context/UIContext';
 import { useColumnResize, LS_WIDTHS_KEY } from '../../hooks/useColumnResize';
 import { useBatchEdit } from '../../hooks/useBatchEdit';
 
@@ -747,7 +747,7 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
   const rowVirtualizer = useVirtualizer({
     count: activeDisplayItems.length,
     getScrollElement: () => containerRef.current,
-    estimateSize: () => ROW_HEIGHT_PX[appSettings.rowHeight],
+    estimateSize: () => ROW_HEIGHT_PX[appSettings.rowHeight] + FONT_ROW_BONUS_PX[appSettings.tableFontSize],
     overscan: VIRTUAL_OVERSCAN,
     // The <thead> is sticky but still takes its space at the top of the scroll
     // container, so row 0 does not start at scroll offset 0. Without scrollMargin
@@ -762,15 +762,16 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
     getItemKey,
   });
 
-  // Row-height setting changed: every cached measurement describes the old padding,
-  // so drop them all and let the rows re-measure. Skipped on the first pass, where
-  // there is nothing cached yet.
-  const lastRowHeightRef = useRef(appSettings.rowHeight);
+  // Row-height OR font-size changed: every cached measurement describes the old
+  // padding/font, so drop them all and let the rows re-measure. Skipped on the
+  // first pass, where there is nothing cached yet.
+  const lastRowSizingRef = useRef(`${appSettings.rowHeight}|${appSettings.tableFontSize}`);
   useEffect(() => {
-    if (lastRowHeightRef.current === appSettings.rowHeight) return;
-    lastRowHeightRef.current = appSettings.rowHeight;
+    const key = `${appSettings.rowHeight}|${appSettings.tableFontSize}`;
+    if (lastRowSizingRef.current === key) return;
+    lastRowSizingRef.current = key;
     rowVirtualizer.measure();
-  }, [appSettings.rowHeight, rowVirtualizer]);
+  }, [appSettings.rowHeight, appSettings.tableFontSize, rowVirtualizer]);
 
   const virtualItems = rowVirtualizer.getVirtualItems();
   const totalVirtualSize = rowVirtualizer.getTotalSize();
@@ -1043,9 +1044,9 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
         batchCanApply={batchCanApply}
         onApply={handleBatchApply}
       />
-      <div ref={containerRef} onKeyDown={handleContainerKeyDown} tabIndex={0} className="overflow-x-auto overflow-y-auto scrollbar-gutter-stable flex-1 outline-none bg-white dark:bg-gray-900" data-table-fontsize={tableFontSize}>
-        <table role="grid" aria-label={isEn ? 'ioBroker objects' : 'ioBroker-Objekte'} className="text-xs text-left table-fixed" style={{ width: totalWidth }}>
-          <thead ref={theadRef} className="text-xs text-gray-500 dark:text-gray-400 uppercase bg-white dark:bg-gray-800 sticky top-0 z-10">
+      <div ref={containerRef} onKeyDown={handleContainerKeyDown} tabIndex={0} className="oe-fs-scope overflow-x-auto overflow-y-auto scrollbar-gutter-stable flex-1 outline-none bg-white dark:bg-gray-900" data-table-fontsize={tableFontSize}>
+        <table role="grid" aria-label={isEn ? 'ioBroker objects' : 'ioBroker-Objekte'} className="text-(length:--oe-fs) text-left table-fixed" style={{ width: totalWidth }}>
+          <thead ref={theadRef} className="text-(length:--oe-fs) text-gray-500 dark:text-gray-400 uppercase bg-white dark:bg-gray-800 sticky top-0 z-10">
             <tr>
               {show('checkbox') && (
                 <th style={{ width: w('checkbox'), minWidth: w('checkbox') }} className="text-center align-middle">
@@ -1066,12 +1067,12 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
               )}
               {show('id')      && <SortHeader label="ID" sortKey="id" activeKey={sortKey} dir={sortDir} onSort={handleSort} width={w('id')} onResizeStart={handleResizeStart} onAutoFit={handleAutoFit} onHide={handleHideCol} />}
               {show('name')    && <SortHeader label="Name" sortKey="name" activeKey={sortKey} dir={sortDir} onSort={handleSort} width={w('name')} onResizeStart={handleResizeStart} onAutoFit={handleAutoFit} onHide={handleHideCol} />}
-              {show('write')   && <th style={{ width: colWidths['write'],   minWidth: colWidths['write']   }} className="text-center align-middle group/hdr relative"><Tooltip content={isEn ? 'Read only' : 'Schreibschutz'}><Lock size={12} className="mx-auto text-gray-400 dark:text-gray-500" /></Tooltip><button className="absolute inset-y-0 right-0 opacity-0 group-hover/hdr:opacity-100 px-0.5 text-gray-400 hover:text-red-400 transition-opacity" onClick={() => handleHideCol('write')} tabIndex={-1}><Minus size={10} /></button></th>}
-              {show('history') && <th style={{ width: colWidths['history'], minWidth: colWidths['history'] }} className="text-center align-middle group/hdr relative"><Tooltip content="History"><History size={12} className="mx-auto text-gray-400 dark:text-gray-500" /></Tooltip><button className="absolute inset-y-0 right-0 opacity-0 group-hover/hdr:opacity-100 px-0.5 text-gray-400 hover:text-red-400 transition-opacity" onClick={() => handleHideCol('history')} tabIndex={-1}><Minus size={10} /></button></th>}
-              {show('custom')  && <th style={{ width: colWidths['custom'],  minWidth: colWidths['custom']  }} className="text-center align-middle group/hdr relative"><Tooltip content="Custom"><Wrench size={12} className="mx-auto text-gray-400 dark:text-gray-500" /></Tooltip><button className="absolute inset-y-0 right-0 opacity-0 group-hover/hdr:opacity-100 px-0.5 text-gray-400 hover:text-red-400 transition-opacity" onClick={() => handleHideCol('custom')} tabIndex={-1}><Minus size={10} /></button></th>}
-              {show('smart')   && <th style={{ width: colWidths['smart'],   minWidth: colWidths['smart']   }} className="text-center align-middle group/hdr relative"><Tooltip content="SmartName"><Mic2 size={12} className="mx-auto text-gray-400 dark:text-gray-500" /></Tooltip><button className="absolute inset-y-0 right-0 opacity-0 group-hover/hdr:opacity-100 px-0.5 text-gray-400 hover:text-red-400 transition-opacity" onClick={() => handleHideCol('smart')} tabIndex={-1}><Minus size={10} /></button></th>}
-              {show('alias')   && <th style={{ width: colWidths['alias'],           minWidth: colWidths['alias']           }} className="text-center align-middle group/hdr relative"><Tooltip content="Alias"><Link2 size={12} className="mx-auto text-gray-400 dark:text-gray-500" /></Tooltip><button className="absolute inset-y-0 right-0 opacity-0 group-hover/hdr:opacity-100 px-0.5 text-gray-400 hover:text-red-400 transition-opacity" onClick={() => handleHideCol('alias')} tabIndex={-1}><Minus size={10} /></button></th>}
-              {show('scripts') && <th style={{ width: colWidths['scripts'], minWidth: colWidths['scripts'] }} className="text-center align-middle group/hdr relative"><Tooltip content={isEn ? 'Scripts' : 'Skripte'}><FileCode2 size={12} className="mx-auto text-gray-400 dark:text-gray-500" /></Tooltip><button className="absolute inset-y-0 right-0 opacity-0 group-hover/hdr:opacity-100 px-0.5 text-gray-400 hover:text-red-400 transition-opacity" onClick={() => handleHideCol('scripts')} tabIndex={-1}><Minus size={10} /></button></th>}
+              {show('write')   && <th style={{ width: colWidths['write'],   minWidth: colWidths['write']   }} className="text-center align-middle group/hdr relative"><Tooltip content={isEn ? 'Read only' : 'Schreibschutz'}><Lock size={12} className="mx-auto text-gray-400 dark:text-gray-500" /></Tooltip><button className="absolute inset-y-0 right-0 opacity-0 group-hover/hdr:opacity-100 px-0.5 text-gray-400 hover:text-red-400 transition-opacity" onClick={() => handleHideCol('write')} tabIndex={-1}><Minus size={10} className="oe-i-sm" /></button></th>}
+              {show('history') && <th style={{ width: colWidths['history'], minWidth: colWidths['history'] }} className="text-center align-middle group/hdr relative"><Tooltip content="History"><History size={12} className="mx-auto text-gray-400 dark:text-gray-500" /></Tooltip><button className="absolute inset-y-0 right-0 opacity-0 group-hover/hdr:opacity-100 px-0.5 text-gray-400 hover:text-red-400 transition-opacity" onClick={() => handleHideCol('history')} tabIndex={-1}><Minus size={10} className="oe-i-sm" /></button></th>}
+              {show('custom')  && <th style={{ width: colWidths['custom'],  minWidth: colWidths['custom']  }} className="text-center align-middle group/hdr relative"><Tooltip content="Custom"><Wrench size={12} className="mx-auto text-gray-400 dark:text-gray-500" /></Tooltip><button className="absolute inset-y-0 right-0 opacity-0 group-hover/hdr:opacity-100 px-0.5 text-gray-400 hover:text-red-400 transition-opacity" onClick={() => handleHideCol('custom')} tabIndex={-1}><Minus size={10} className="oe-i-sm" /></button></th>}
+              {show('smart')   && <th style={{ width: colWidths['smart'],   minWidth: colWidths['smart']   }} className="text-center align-middle group/hdr relative"><Tooltip content="SmartName"><Mic2 size={12} className="mx-auto text-gray-400 dark:text-gray-500" /></Tooltip><button className="absolute inset-y-0 right-0 opacity-0 group-hover/hdr:opacity-100 px-0.5 text-gray-400 hover:text-red-400 transition-opacity" onClick={() => handleHideCol('smart')} tabIndex={-1}><Minus size={10} className="oe-i-sm" /></button></th>}
+              {show('alias')   && <th style={{ width: colWidths['alias'],           minWidth: colWidths['alias']           }} className="text-center align-middle group/hdr relative"><Tooltip content="Alias"><Link2 size={12} className="mx-auto text-gray-400 dark:text-gray-500" /></Tooltip><button className="absolute inset-y-0 right-0 opacity-0 group-hover/hdr:opacity-100 px-0.5 text-gray-400 hover:text-red-400 transition-opacity" onClick={() => handleHideCol('alias')} tabIndex={-1}><Minus size={10} className="oe-i-sm" /></button></th>}
+              {show('scripts') && <th style={{ width: colWidths['scripts'], minWidth: colWidths['scripts'] }} className="text-center align-middle group/hdr relative"><Tooltip content={isEn ? 'Scripts' : 'Skripte'}><FileCode2 size={12} className="mx-auto text-gray-400 dark:text-gray-500" /></Tooltip><button className="absolute inset-y-0 right-0 opacity-0 group-hover/hdr:opacity-100 px-0.5 text-gray-400 hover:text-red-400 transition-opacity" onClick={() => handleHideCol('scripts')} tabIndex={-1}><Minus size={10} className="oe-i-sm" /></button></th>}
               {show('room')     && <SortHeader label={isEn ? 'Room' : 'Raum'} sortKey="room" activeKey={sortKey} dir={sortDir} onSort={handleSort} width={w('room')} onResizeStart={handleResizeStart} onAutoFit={handleAutoFit} onHide={handleHideCol} />}
               {show('function') && <SortHeader label={isEn ? 'Function' : 'Funktion'} sortKey="function" activeKey={sortKey} dir={sortDir} onSort={handleSort} width={w('function')} onResizeStart={handleResizeStart} onAutoFit={handleAutoFit} onHide={handleHideCol} />}
               {show('type')    && <SortHeader label={isEn ? 'Type' : 'Typ'} sortKey="type" activeKey={sortKey} dir={sortDir} onSort={handleSort} width={w('type')} onResizeStart={handleResizeStart} onAutoFit={handleAutoFit} onHide={handleHideCol} />}
@@ -1103,16 +1104,16 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
 
                 if (isIconToggle) {
                   const icon = key === 'write'
-                    ? <Lock size={11} />
+                    ? <Lock size={11} className="oe-i-sm" />
                     : key === 'history'
-                    ? <History size={11} />
+                    ? <History size={11} className="oe-i-sm" />
                     : key === 'custom'
-                    ? <Wrench size={11} />
+                    ? <Wrench size={11} className="oe-i-sm" />
                     : key === 'alias'
-                    ? <Link2 size={11} />
+                    ? <Link2 size={11} className="oe-i-sm" />
                     : key === 'scripts'
-                    ? <FileCode2 size={11} />
-                    : <Mic2 size={11} />;
+                    ? <FileCode2 size={11} className="oe-i-sm" />
+                    : <Mic2 size={11} className="oe-i-sm" />;
                   const activeClass = key === 'write'
                     ? 'text-gray-500 dark:text-gray-300 bg-gray-300/60 dark:bg-gray-500/40'
                     : key === 'history'
@@ -1199,7 +1200,7 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
                               onChange={(e) => setDraftAndDebounce({ ...colFiltersDraft, [key]: e.target.value })}
                               onKeyDown={(e) => { if (e.key === 'Escape' && colFiltersDraft[key]?.trim()) { e.stopPropagation(); setDraftAndPropagate({ ...colFiltersDraft, [key]: '' }); } }}
                               placeholder="Filter..."
-                              className={`w-full h-7 py-0 text-xs rounded border bg-gray-50/70 dark:bg-gray-800/70 text-gray-700 dark:text-gray-200 placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none focus:ring-1 focus:ring-blue-400 dark:focus:ring-blue-500 ${
+                              className={`w-full h-7 py-0 text-(length:--oe-fs) rounded border bg-gray-50/70 dark:bg-gray-800/70 text-gray-700 dark:text-gray-200 placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none focus:ring-1 focus:ring-blue-400 dark:focus:ring-blue-500 ${
                                 colFiltersDraft[key]?.trim()
                                   ? 'pl-1.5 pr-5 border-blue-400 dark:border-blue-500'
                                   : 'px-1.5 border-gray-300 dark:border-gray-600'
@@ -1404,36 +1405,36 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
                     <td colSpan={Math.max(1, (_sepNameBeforeType ? (_sepMainSpanWithName || 1) : (_sepMainSpan || rowColSpan + 1)) - 1)} className={`py-1.5 ${sepCellBg} border-y border-gray-200/80 dark:border-gray-700/60 transition-colors`} style={{ paddingLeft: 12 + item.depth * 10, paddingRight: 12 }}>
                       <div className="flex items-center gap-2">
                         {(collapsedPrefixes === null || collapsedPrefixes.has(item.prefix) || collapsingPrefixes.has(item.prefix))
-                          ? <ChevronRight size={14} className="text-gray-400 dark:text-gray-500 shrink-0" />
-                          : <ChevronDown size={14} className="text-gray-400 dark:text-gray-500 shrink-0" />
+                          ? <ChevronRight size={14} className="oe-i-lg text-gray-400 dark:text-gray-500 shrink-0" />
+                          : <ChevronDown size={14} className="oe-i-lg text-gray-400 dark:text-gray-500 shrink-0" />
                         }
                         {allObjects[item.prefix]?.type === 'device'
-                          ? <Cpu size={14} className="text-sky-500/80 shrink-0" />
+                          ? <Cpu size={14} className="oe-i-lg text-sky-500/80 shrink-0" />
                           : allObjects[item.prefix]?.type === 'channel'
-                            ? <Layers size={14} className="text-indigo-500/80 shrink-0" />
-                            : <FolderOpen size={14} className={`shrink-0 ${allObjects[item.prefix] || item.prefix.split('.').length <= 2 ? 'text-yellow-500/80' : 'text-yellow-500/40'}`} />
+                            ? <Layers size={14} className="oe-i-lg text-indigo-500/80 shrink-0" />
+                            : <FolderOpen size={14} className={`oe-i-lg shrink-0 ${allObjects[item.prefix] || item.prefix.split('.').length <= 2 ? 'text-yellow-500/80' : 'text-yellow-500/40'}`} />
                         }
                         {item.prefix
-                          ? <Tooltip content={!allObjects[item.prefix] && item.prefix.split('.').length > 2 ? (language === 'en' ? 'Virtual folder (no ioBroker object)' : 'Virtueller Ordner (kein ioBroker-Objekt)') : undefined}><span><ColoredId id={shortenGroupPaths && item.parentPrefix ? item.prefix.slice(item.parentPrefix.length + 1) : item.prefix} className={`text-sm font-mono font-bold ${!allObjects[item.prefix] && item.prefix.split('.').length > 2 ? 'opacity-50 italic' : ''}`} /></span></Tooltip>
-                          : <span className="text-sm text-gray-400 dark:text-gray-500 font-mono font-bold italic">root</span>
+                          ? <Tooltip content={!allObjects[item.prefix] && item.prefix.split('.').length > 2 ? (language === 'en' ? 'Virtual folder (no ioBroker object)' : 'Virtueller Ordner (kein ioBroker-Objekt)') : undefined}><span><ColoredId id={shortenGroupPaths && item.parentPrefix ? item.prefix.slice(item.parentPrefix.length + 1) : item.prefix} className={`text-(length:--oe-fs-lg) font-mono font-bold ${!allObjects[item.prefix] && item.prefix.split('.').length > 2 ? 'opacity-50 italic' : ''}`} /></span></Tooltip>
+                          : <span className="text-(length:--oe-fs-lg) text-gray-400 dark:text-gray-500 font-mono font-bold italic">root</span>
                         }
                         {!_sepNameBeforeType && item.prefix && allObjects[item.prefix]?.common?.name && (() => {
                           const n = allObjects[item.prefix].common.name;
                           const label = typeof n === 'string' ? n : (isEn ? (n.en || n.de || '') : (n.de || n.en || ''));
-                          return label ? <Tooltip content={label}><span className="text-xs text-gray-500 dark:text-gray-400 truncate">{label}</span></Tooltip> : null;
+                          return label ? <Tooltip content={label}><span className="text-(length:--oe-fs) text-gray-500 dark:text-gray-400 truncate">{label}</span></Tooltip> : null;
                         })()}
                         {sepCountMap.get(item.prefix) != null && (
-                          <span className="text-xs text-gray-400 dark:text-gray-500 font-mono shrink-0">({sepCountMap.get(item.prefix)})</span>
+                          <span className="text-(length:--oe-fs) text-gray-400 dark:text-gray-500 font-mono shrink-0">({sepCountMap.get(item.prefix)})</span>
                         )}
                         {hasHiddenSelection && (
                           <span className="flex items-center gap-1 shrink-0">
                             {hasCheckedInside && (
-                              <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-blue-500/15 text-blue-600 dark:bg-blue-500/20 dark:text-blue-400">
+                              <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-(length:--oe-fs-xs) font-medium bg-blue-500/15 text-blue-600 dark:bg-blue-500/20 dark:text-blue-400">
                                 {[...checkedIds].filter((id) => id.startsWith(item.prefix + '.') || id === item.prefix).length} ✓
                               </span>
                             )}
                             {hasFocusedInside && !hasCheckedInside && (
-                              <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-amber-500/15 text-amber-600 dark:bg-amber-500/20 dark:text-amber-400">
+                              <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-(length:--oe-fs-xs) font-medium bg-amber-500/15 text-amber-600 dark:bg-amber-500/20 dark:text-amber-400">
                                 ↵
                               </span>
                             )}
@@ -1498,8 +1499,8 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
                         : undefined;
                       return <>
                         {sepObj
-                          ? <EditableNameCell key="name" id={item.prefix} name={label} showDesc={false} textClassName="text-xs text-gray-600 dark:text-gray-300" tdClassName={`${sepCellBg} border-y border-gray-200/80 dark:border-gray-700/60 transition-colors`} language={language} />
-                          : <td key="name" style={{ width: nw, minWidth: nw }} className={`px-3 py-1.5 ${sepCellBg} border-y border-gray-200/80 dark:border-gray-700/60 transition-colors text-xs align-middle text-gray-600 dark:text-gray-300`}>
+                          ? <EditableNameCell key="name" id={item.prefix} name={label} showDesc={false} textClassName="text-(length:--oe-fs) text-gray-600 dark:text-gray-300" tdClassName={`${sepCellBg} border-y border-gray-200/80 dark:border-gray-700/60 transition-colors`} language={language} />
+                          : <td key="name" style={{ width: nw, minWidth: nw }} className={`px-3 py-1.5 ${sepCellBg} border-y border-gray-200/80 dark:border-gray-700/60 transition-colors text-(length:--oe-fs) align-middle text-gray-600 dark:text-gray-300`}>
                               <Tooltip content={label || undefined}>
                                 <div className="flex items-center gap-1.5 truncate">
                                   {iconUrl && <img src={iconUrl} alt="" className="w-4 h-4 shrink-0 object-contain" onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }} />}
@@ -1532,11 +1533,11 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
                                 onSelectRoom={handleSelectRoom}
                                 language={language}
                                 cellStyle={{ width: w, minWidth: w }}
-                                cellClassName={`${sepCellClass} text-xs overflow-hidden align-middle group/room`}
+                                cellClassName={`${sepCellClass} text-(length:--oe-fs) overflow-hidden align-middle group/room`}
                               />
                             );
                           }
-                          return <td key="room" style={{ width: w, minWidth: w }} className={`${sepCellClass} text-xs align-middle`} />;
+                          return <td key="room" style={{ width: w, minWidth: w }} className={`${sepCellClass} text-(length:--oe-fs) align-middle`} />;
                         }
                         if (k === 'function') {
                           const fnEnumId = Object.keys(sepObj?.enums ?? {}).find((e) => e.startsWith('enum.functions.')) ?? null;
@@ -1552,15 +1553,15 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
                                 onSelectFunction={handleSelectFunction}
                                 language={language}
                                 cellStyle={{ width: w, minWidth: w }}
-                                cellClassName={`${sepCellClass} text-xs overflow-hidden align-middle group/fn`}
+                                cellClassName={`${sepCellClass} text-(length:--oe-fs) overflow-hidden align-middle group/fn`}
                               />
                             );
                           }
-                          return <td key="function" style={{ width: w, minWidth: w }} className={`${sepCellClass} text-xs align-middle`} />;
+                          return <td key="function" style={{ width: w, minWidth: w }} className={`${sepCellClass} text-(length:--oe-fs) align-middle`} />;
                         }
                         if (k === 'type') {
                           const t = item.prefix.split('.').length > 2 ? (sepObj?.type ?? 'folder') : sepObj?.type;
-                          return <td key="type" style={{ width: w, minWidth: w }} className={`${sepCellClass} text-xs font-mono align-middle`}>{t && <span className={`font-semibold ${getTypeColor(t)}`}>{t}</span>}</td>;
+                          return <td key="type" style={{ width: w, minWidth: w }} className={`${sepCellClass} text-(length:--oe-fs) font-mono align-middle`}>{t && <span className={`font-semibold ${getTypeColor(t)}`}>{t}</span>}</td>;
                         }
                         if (k === 'role') {
                           const r = sepObj?.common?.role;
@@ -1577,14 +1578,14 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
                                 suggestions={roles}
                                 language={language}
                                 cellStyle={{ width: w, minWidth: w }}
-                                cellClassName={`${sepCellClass} text-xs font-mono overflow-hidden align-middle group/role`}
+                                cellClassName={`${sepCellClass} text-(length:--oe-fs) font-mono overflow-hidden align-middle group/role`}
                               />
                             );
                           }
-                          return <td key="role" style={{ width: w, minWidth: w }} className={`${sepCellClass} text-xs font-mono align-middle`} />;
+                          return <td key="role" style={{ width: w, minWidth: w }} className={`${sepCellClass} text-(length:--oe-fs) font-mono align-middle`} />;
                         }
                         // Column between two content columns — no content, but the cell has to be there.
-                        return <td key={k} style={{ width: w, minWidth: w }} className={`${sepCellClass} text-xs align-middle`} />;
+                        return <td key={k} style={{ width: w, minWidth: w }} className={`${sepCellClass} text-(length:--oe-fs) align-middle`} />;
                       });
                     })()}
                     {_sepDetailCols.length > 0 && (

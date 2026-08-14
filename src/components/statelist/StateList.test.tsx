@@ -281,6 +281,16 @@ describe('StateList — virtualizer measurement', () => {
   });
 });
 
+describe('StateList — font-size ladder', () => {
+  it('marks the scroll container for the CSS ladder and icon scope', () => {
+    renderList();
+    const container = tableContainer();
+    // No @testing-library/jest-dom in this project — plain DOM assertions only.
+    expect(container.classList.contains('oe-fs-scope')).toBe(true);
+    expect(container.getAttribute('data-table-fontsize')).toBe('normal');
+  });
+});
+
 // B-21: the refit hung off a sidebar-toggle counter, so closing the drawer with
 // the sidebar already collapsed changed the container width without anything
 // refitting — the columns kept their old pixel widths and the freed space
