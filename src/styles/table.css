@@ -17,10 +17,41 @@
   pointer-events: none;
 }
 
-/* Table font size overrides */
-[data-table-fontsize="small"] td,
-[data-table-fontsize="small"] th { font-size: 0.65rem !important; }
-[data-table-fontsize="large"] td,
-[data-table-fontsize="large"] th { font-size: 0.875rem !important; }
-[data-table-fontsize="xl"] td,
-[data-table-fontsize="xl"] th { font-size: 1.05rem !important; }
+/* Font-size ladder. One base size per step drives every derived role and the
+   icon buckets, so a badge/chip/separator/icon stays proportional at every step.
+   normal = 0.75rem = the old text-xs, so the default view is pixel-identical to
+   before. Keyed on <html> (stamped in UIContext) so the Editable-cell dropdowns,
+   which portal onto body, inherit the same values. No !important: the relative
+   utilities below no longer fight a fixed size. */
+[data-table-fontsize="small"]  { --oe-fs: 0.65rem; }
+[data-table-fontsize="normal"] { --oe-fs: 0.75rem; }
+[data-table-fontsize="large"]  { --oe-fs: 0.875rem; }
+[data-table-fontsize="xl"]     { --oe-fs: 1.05rem; }
+
+[data-tree-fontsize="small"]  { --oe-tree-fs: 0.75rem; }
+[data-tree-fontsize="normal"] { --oe-tree-fs: 0.875rem; }
+[data-tree-fontsize="large"]  { --oe-tree-fs: 1rem; }
+[data-tree-fontsize="xl"]     { --oe-tree-fs: 1.125rem; }
+
+:root {
+  /* Derived text roles, table surface. Fallback 0.75rem so a missing attribute
+     (tests, first paint) degrades to today's default, never to 0. */
+  --oe-fs-2xs: calc(var(--oe-fs, 0.75rem) * 0.667);  /* was text-[8px]  */
+  --oe-fs-xs:  calc(var(--oe-fs, 0.75rem) * 0.833);  /* was text-[10px] */
+  --oe-fs-s:   calc(var(--oe-fs, 0.75rem) * 0.917);  /* was text-[11px] */
+  --oe-fs-lg:  calc(var(--oe-fs, 0.75rem) * 1.167);  /* was text-sm     */
+
+  /* Icon buckets, table surface. Default bucket ~ size={12}. */
+  --oe-icon:    calc(var(--oe-fs, 0.75rem) * 1.15);
+  --oe-icon-sm: calc(var(--oe-fs, 0.75rem) * 0.95);
+  --oe-icon-lg: calc(var(--oe-fs, 0.75rem) * 1.35);
+  --oe-icon-xl: calc(var(--oe-fs, 0.75rem) * 1.55);
+}
+
+/* Icons inside a scaling surface follow their text. size={..} stays on each
+   call site as the no-CSS fallback (tests, first paint). Scoped to .oe-fs-scope
+   so no SVG elsewhere in the app is touched. */
+.oe-fs-scope svg         { width: var(--oe-icon);    height: var(--oe-icon);    }
+.oe-fs-scope svg.oe-i-sm { width: var(--oe-icon-sm); height: var(--oe-icon-sm); }
+.oe-fs-scope svg.oe-i-lg { width: var(--oe-icon-lg); height: var(--oe-icon-lg); }
+.oe-fs-scope svg.oe-i-xl { width: var(--oe-icon-xl); height: var(--oe-icon-xl); }
