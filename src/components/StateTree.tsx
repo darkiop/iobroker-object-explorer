@@ -47,7 +47,6 @@ const TreeNodeComponent = memo(function TreeNodeComponent({
   onOpenAliasReplace,
   onAutoCreateAlias,
   onAddToTreeFilter,
-  nodeFontClass = 'text-sm',
   treeCountMode = 'objects' as 'off' | 'states' | 'objects' | 'both',
   onDropAlias,
   openInDrawer,
@@ -73,7 +72,6 @@ const TreeNodeComponent = memo(function TreeNodeComponent({
   onOpenAliasReplace?: (initialStr?: string) => void;
   onAutoCreateAlias?: (deviceId: string) => void;
   onAddToTreeFilter: (path: string) => void;
-  nodeFontClass?: string;
   treeCountMode?: 'off' | 'states' | 'objects' | 'both';
   onDropAlias?: (sourceId: string, targetPath: string) => void;
   openInDrawer: (id: string) => void;
@@ -210,7 +208,6 @@ const TreeNodeComponent = memo(function TreeNodeComponent({
             pattern={pattern}
             language={language}
             onAddToTreeFilter={onAddToTreeFilter}
-            nodeFontClass={nodeFontClass}
             treeCountMode={treeCountMode}
             onDropAlias={onDropAlias}
             openInDrawer={openInDrawer}
@@ -281,7 +278,7 @@ const TreeNodeComponent = memo(function TreeNodeComponent({
 
       <div
         ref={dropDivRef}
-        className={`group/row flex items-center gap-1.5 px-2 py-1 cursor-pointer rounded ${nodeFontClass} ${
+        className={`group/row flex items-center gap-1.5 px-2 py-1 cursor-pointer rounded text-(length:--oe-tree-fs) ${
           isDragOver
             ? 'bg-emerald-500/20 ring-1 ring-inset ring-emerald-500/50 text-emerald-700 dark:text-emerald-300'
             : selectedId === node.fullPath
@@ -303,7 +300,7 @@ const TreeNodeComponent = memo(function TreeNodeComponent({
             onClick={(e) => { e.stopPropagation(); setExpanded(!expanded); }}
             className="shrink-0 p-1 -ml-1 rounded hover:bg-gray-300/60 text-gray-400 hover:text-gray-600 dark:hover:bg-gray-600/60 dark:text-gray-500 dark:hover:text-gray-300 transition-colors"
           >
-            {expanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+            {expanded ? <ChevronDown size={14} className="oe-i-lg" /> : <ChevronRight size={14} className="oe-i-lg" />}
           </button>
         ) : isFolder ? (
           <span className="w-5 shrink-0" />
@@ -312,28 +309,28 @@ const TreeNodeComponent = memo(function TreeNodeComponent({
         )}
         {isFolder ? (
           isTopJavascript ? (
-            <FileCode2 size={15} className="text-amber-500/90 shrink-0" />
+            <FileCode2 size={15} className="oe-i-lg text-amber-500/90 shrink-0" />
           ) : isTopAlias ? (
-            <Link2 size={15} className="text-emerald-500/90 shrink-0" />
+            <Link2 size={15} className="oe-i-lg text-emerald-500/90 shrink-0" />
           ) : isTopUserdata ? (
-            <UserRound size={15} className="text-indigo-500/90 shrink-0" />
+            <UserRound size={15} className="oe-i-lg text-indigo-500/90 shrink-0" />
           ) : isTopSystem ? (
-            <ShieldAlert size={15} className="text-red-500/90 shrink-0" />
+            <ShieldAlert size={15} className="oe-i-lg text-red-500/90 shrink-0" />
           ) : objectType === 'device' ? (
-            <Cpu size={15} className="text-sky-500/80 shrink-0" />
+            <Cpu size={15} className="oe-i-lg text-sky-500/80 shrink-0" />
           ) : objectType === 'channel' ? (
-            <Layers size={15} className="text-indigo-500/80 shrink-0" />
+            <Layers size={15} className="oe-i-lg text-indigo-500/80 shrink-0" />
           ) : node.fullPath.split('.').length === 2 ? (
-            <HardDrive size={15} className="text-amber-500/80 shrink-0" />
+            <HardDrive size={15} className="oe-i-lg text-amber-500/80 shrink-0" />
           ) : (
             isExpandableFolder && expanded
-              ? <FolderOpen size={15} className="text-yellow-500/80 shrink-0" />
-              : <Folder size={15} className="text-yellow-600/70 shrink-0" />
+              ? <FolderOpen size={15} className="oe-i-lg text-yellow-500/80 shrink-0" />
+              : <Folder size={15} className="oe-i-lg text-yellow-600/70 shrink-0" />
           )
         ) : isHistoryEnabled ? (
-          <Database size={14} className="text-blue-400/80 shrink-0" />
+          <Database size={14} className="oe-i-lg text-blue-400/80 shrink-0" />
         ) : (
-          <FileText size={14} className="text-green-400/80 shrink-0" />
+          <FileText size={14} className="oe-i-lg text-green-400/80 shrink-0" />
         )}
         <span className={`truncate tracking-wide ${node.isLeaf ? (isHistoryEnabled ? 'text-blue-500 dark:text-blue-400' : 'text-green-600 dark:text-green-400') : (isHighlightedNamespace ? '' : 'text-gray-600 dark:text-gray-400')}`}>
           {node.name}
@@ -350,7 +347,7 @@ const TreeNodeComponent = memo(function TreeNodeComponent({
           </span>
         )}
         {isSmartEnabled && (
-          <span title={isEn ? 'SmartName set' : 'SmartName vorhanden'}><Mic2 size={11} className="shrink-0 text-violet-500 dark:text-violet-400" /></span>
+          <span title={isEn ? 'SmartName set' : 'SmartName vorhanden'}><Mic2 size={11} className="oe-i-sm shrink-0 text-violet-500 dark:text-violet-400" /></span>
         )}
         {isFolder && (
           <button
@@ -367,7 +364,7 @@ const TreeNodeComponent = memo(function TreeNodeComponent({
             className="shrink-0 opacity-0 group-hover/row:opacity-100 text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300 rounded p-1 transition-all"
             title={isEn ? `New datapoint under: ${node.fullPath}` : `Neuer Datenpunkt unter: ${node.fullPath}`}
           >
-            <Plus size={14} />
+            <Plus size={14} className="oe-i-lg" />
           </button>
         )}
         <button
@@ -410,7 +407,7 @@ const TreeNodeComponent = memo(function TreeNodeComponent({
             }`}
             title={isEn ? `Show in table: ${node.fullPath}` : `In Tabelle anzeigen: ${node.fullPath}`}
           >
-            <Search size={14} />
+            <Search size={14} className="oe-i-lg" />
           </button>
         )}
         <button
@@ -446,7 +443,6 @@ const TreeNodeComponent = memo(function TreeNodeComponent({
             onOpenAliasReplace={onOpenAliasReplace}
             onAutoCreateAlias={onAutoCreateAlias}
             onAddToTreeFilter={onAddToTreeFilter}
-            nodeFontClass={nodeFontClass}
             treeCountMode={treeCountMode}
             onDropAlias={onDropAlias}
             openInDrawer={openInDrawer}
@@ -477,7 +473,6 @@ const TreeNodeComponent = memo(function TreeNodeComponent({
     prev.onOpenAliasReplace !== next.onOpenAliasReplace ||
     prev.onAutoCreateAlias !== next.onAutoCreateAlias ||
     prev.onAddToTreeFilter !== next.onAddToTreeFilter ||
-    prev.nodeFontClass !== next.nodeFontClass ||
     prev.treeCountMode !== next.treeCountMode ||
     prev.onDropAlias !== next.onDropAlias ||
     prev.openInDrawer !== next.openInDrawer
@@ -501,9 +496,7 @@ function StateTree({ stateIds, allObjects, historyIds, smartIds, onCreateAtPath,
 
   const language = appSettings.language;
   const isEn = language === 'en';
-  const treeFontSize = appSettings.treeFontSize;
   const treeCountMode = appSettings.treeCountMode;
-  const nodeFontClass = treeFontSize === 'small' ? 'text-xs' : treeFontSize === 'large' ? 'text-base' : treeFontSize === 'xl' ? 'text-lg' : 'text-sm';
   const onOpenAliasReplace = useCallback((initialStr?: string) => {
     setAliasReplaceInitialStr(initialStr ?? null);
   }, [setAliasReplaceInitialStr]);
@@ -544,7 +537,7 @@ function StateTree({ stateIds, allObjects, historyIds, smartIds, onCreateAtPath,
   ] as const;
   return (
     <>
-    <div className="flex flex-col h-full overflow-hidden">
+    <div className="oe-fs-scope flex flex-col h-full overflow-hidden">
       <div className="px-3 pt-2 pb-5 shrink-0">
         <div className="flex gap-1">
           <button
@@ -623,7 +616,6 @@ function StateTree({ stateIds, allObjects, historyIds, smartIds, onCreateAtPath,
               onOpenAliasReplace={onOpenAliasReplace}
               onAutoCreateAlias={onAutoCreateAlias}
               onAddToTreeFilter={setTreeSearch}
-              nodeFontClass={nodeFontClass}
               treeCountMode={treeCountMode}
               onDropAlias={onDropAlias}
               openInDrawer={openInDrawer}
