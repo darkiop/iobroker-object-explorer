@@ -20,7 +20,7 @@ const EditableNameCell = React.memo(function EditableNameCell({ id, name, desc, 
         <div className="flex items-center gap-1.5">
           <div className="min-w-0 flex-1 overflow-hidden">
             <Tooltip content={name}><div className={`truncate ${textClassName}`}>{name}</div></Tooltip>
-            {showDesc && desc && <Tooltip content={desc}><div className="truncate text-[10px] italic text-gray-400 dark:text-gray-500 leading-tight mt-1">{desc}</div></Tooltip>}
+            {showDesc && desc && <Tooltip content={desc}><div className="truncate text-(length:--oe-fs-xs) italic text-gray-400 dark:text-gray-500 leading-tight mt-1">{desc}</div></Tooltip>}
           </div>
           {!locked && (
             <Tooltip content={isEn ? 'Edit name' : 'Name bearbeiten'}>
@@ -69,7 +69,7 @@ const EditableNameCell = React.memo(function EditableNameCell({ id, name, desc, 
           }}
           autoFocus
           disabled={extend.isPending}
-          className="flex-1 min-w-0 bg-white text-gray-800 text-sm rounded px-2 py-0.5 border border-gray-300 focus:border-blue-500 focus:outline-none disabled:opacity-50 dark:bg-gray-700 dark:text-gray-200 dark:border-gray-600"
+          className="flex-1 min-w-0 bg-white text-gray-800 text-(length:--oe-fs-lg) rounded px-2 py-0.5 border border-gray-300 focus:border-blue-500 focus:outline-none disabled:opacity-50 dark:bg-gray-700 dark:text-gray-200 dark:border-gray-600"
         />
         <button
           onClick={() => {
@@ -79,14 +79,14 @@ const EditableNameCell = React.memo(function EditableNameCell({ id, name, desc, 
           disabled={extend.isPending}
           className="text-green-500 hover:text-green-600 dark:text-green-400 dark:hover:text-green-300 shrink-0 disabled:opacity-50"
         >
-          <Check size={14} />
+          <Check size={14} className="oe-i-lg" />
         </button>
         <button
           onClick={() => setEditing(false)}
           disabled={extend.isPending}
           className="text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300 shrink-0 disabled:opacity-50"
         >
-          <X size={14} />
+          <X size={14} className="oe-i-lg" />
         </button>
       </div>
     </td>

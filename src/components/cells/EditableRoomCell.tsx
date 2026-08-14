@@ -70,7 +70,7 @@ const EditableRoomCell = React.memo(function EditableRoomCell({ id, currentRoomE
       ref={cellRef}
       data-col="room"
       style={cellStyle}
-      className={cellClassName ?? "px-3 py-(--row-py) text-gray-500 dark:text-gray-400 text-xs overflow-hidden group/room"}
+      className={cellClassName ?? "px-3 py-(--row-py) text-gray-500 dark:text-gray-400 text-(length:--oe-fs) overflow-hidden group/room"}
       onClick={locked ? undefined : (e) => { e.stopPropagation(); openEdit(); }}
     >
       <Tooltip content={locked ? (roomName || undefined) : (
@@ -97,13 +97,13 @@ const EditableRoomCell = React.memo(function EditableRoomCell({ id, currentRoomE
           <div className="fixed inset-0 z-9998" onMouseDown={close} />
           <div
             style={{ position: 'fixed', top: cellRect.bottom + 2, left: cellRect.left, zIndex: 9999, minWidth: 160 }}
-            className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 rounded shadow-lg overflow-hidden"
+            className="oe-fs-scope bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 rounded shadow-lg overflow-hidden"
             onMouseDown={(e) => e.stopPropagation()}
           >
             <ul className="max-h-56 overflow-y-auto py-1">
               <li
                 onMouseDown={(e) => { e.preventDefault(); select(null); }}
-                className={`px-3 py-1.5 text-xs cursor-pointer flex items-center gap-1.5 ${
+                className={`px-3 py-1.5 text-(length:--oe-fs) cursor-pointer flex items-center gap-1.5 ${
                   !currentRoomEnumId
                     ? 'bg-blue-600 text-white'
                     : 'text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 italic'
@@ -115,7 +115,7 @@ const EditableRoomCell = React.memo(function EditableRoomCell({ id, currentRoomE
                 <li
                   key={room.id}
                   onMouseDown={(e) => { e.preventDefault(); select(room.id); }}
-                  className={`px-3 py-1.5 text-xs cursor-pointer ${
+                  className={`px-3 py-1.5 text-(length:--oe-fs) cursor-pointer ${
                     currentRoomEnumId === room.id
                       ? 'bg-blue-600 text-white'
                       : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'
@@ -125,7 +125,7 @@ const EditableRoomCell = React.memo(function EditableRoomCell({ id, currentRoomE
                 </li>
               ))}
               {roomEnums.length === 0 && (
-                <li className="px-3 py-1.5 text-xs text-gray-400 dark:text-gray-500 italic">{isEn ? 'Loading…' : 'Lädt…'}</li>
+                <li className="px-3 py-1.5 text-(length:--oe-fs) text-gray-400 dark:text-gray-500 italic">{isEn ? 'Loading…' : 'Lädt…'}</li>
               )}
             </ul>
           </div>

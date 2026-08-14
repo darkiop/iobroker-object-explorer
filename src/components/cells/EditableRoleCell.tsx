@@ -47,7 +47,7 @@ const EditableRoleCell = React.memo(function EditableRoleCell({ id, role, objTyp
       ref={cellRef}
       data-col="role"
       style={cellStyle}
-      className={cellClassName ?? "px-3 py-(--row-py) text-gray-500 dark:text-gray-400 text-xs font-mono overflow-hidden group/role"}
+      className={cellClassName ?? "px-3 py-(--row-py) text-gray-500 dark:text-gray-400 text-(length:--oe-fs) font-mono overflow-hidden group/role"}
       onClick={locked ? undefined : (e) => { e.stopPropagation(); openEdit(); }}
     >
       <div className="flex items-center gap-1.5">
@@ -68,7 +68,7 @@ const EditableRoleCell = React.memo(function EditableRoleCell({ id, role, objTyp
           <div className="fixed inset-0 z-9998" onMouseDown={close} />
           <div
             style={{ position: 'fixed', top: cellRect.bottom + 2, left: cellRect.left, zIndex: 9999, minWidth: Math.max(180, cellRect.width) }}
-            className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 rounded shadow-lg overflow-hidden"
+            className="oe-fs-scope bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 rounded shadow-lg overflow-hidden"
             onMouseDown={(e) => e.stopPropagation()}
           >
             <div className="p-1.5 border-b border-gray-200 dark:border-gray-700">
@@ -88,14 +88,14 @@ const EditableRoleCell = React.memo(function EditableRoleCell({ id, role, objTyp
                   else if (e.key === 'Escape') close();
                 }}
                 placeholder={isEn ? 'Filter…' : 'Filtern…'}
-                className="w-full bg-gray-50 dark:bg-gray-700 text-xs rounded px-2 py-1 border border-gray-300 dark:border-gray-600 focus:outline-none focus:border-blue-400 dark:focus:border-blue-500 text-gray-700 dark:text-gray-200 placeholder-gray-400 dark:placeholder-gray-500"
+                className="w-full bg-gray-50 dark:bg-gray-700 text-(length:--oe-fs) rounded px-2 py-1 border border-gray-300 dark:border-gray-600 focus:outline-none focus:border-blue-400 dark:focus:border-blue-500 text-gray-700 dark:text-gray-200 placeholder-gray-400 dark:placeholder-gray-500"
               />
             </div>
             <ul className="max-h-48 overflow-y-auto py-1">
               {filtered.length === 0 && filter.trim() && (
                 <li
                   onMouseDown={(e) => { e.preventDefault(); commit(filter.trim()); }}
-                  className="px-3 py-1.5 text-xs cursor-pointer text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 italic"
+                  className="px-3 py-1.5 text-(length:--oe-fs) cursor-pointer text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 italic"
                 >
                   {isEn ? `Use "${filter.trim()}"` : `„${filter.trim()}" verwenden`}
                 </li>
@@ -105,7 +105,7 @@ const EditableRoleCell = React.memo(function EditableRoleCell({ id, role, objTyp
                   key={s}
                   onMouseDown={(e) => { e.preventDefault(); commit(s); }}
                   onMouseEnter={() => setActiveIndex(i)}
-                  className={`px-3 py-1.5 text-xs font-mono cursor-pointer ${
+                  className={`px-3 py-1.5 text-(length:--oe-fs) font-mono cursor-pointer ${
                     i === activeIndex || (activeIndex < 0 && s === role)
                       ? 'bg-blue-600 text-white'
                       : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'

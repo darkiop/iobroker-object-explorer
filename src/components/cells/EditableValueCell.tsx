@@ -60,8 +60,8 @@ const EditableValueCell = React.memo(function EditableValueCell({
   const prev = prevValRef.current;
   if (isNumber && prev !== undefined && prev !== val) {
     trendIcon = (val as number) > (prev as number)
-      ? <ArrowUp size={10} className="text-green-500 dark:text-green-400 shrink-0" />
-      : <ArrowDown size={10} className="text-red-400 dark:text-red-400 shrink-0" />;
+      ? <ArrowUp size={10} className="oe-i-sm text-green-500 dark:text-green-400 shrink-0" />
+      : <ArrowDown size={10} className="oe-i-sm text-red-400 dark:text-red-400 shrink-0" />;
   }
   prevValRef.current = val;
 
@@ -107,7 +107,7 @@ const EditableValueCell = React.memo(function EditableValueCell({
           )}
           {isReadOnly && (
             <Tooltip content={isEn ? 'Read only' : 'Schreibgeschützt'}>
-              <Lock size={11} className="text-red-500 dark:text-red-400 shrink-0" />
+              <Lock size={11} className="oe-i-sm text-red-500 dark:text-red-400 shrink-0" />
             </Tooltip>
           )}
           {state && (
@@ -135,7 +135,7 @@ const EditableValueCell = React.memo(function EditableValueCell({
   return (
     <td
       data-col="value"
-      className="px-3 py-(--row-py) text-xs text-left font-mono overflow-hidden whitespace-nowrap group/value"
+      className="px-3 py-(--row-py) text-(length:--oe-fs) text-left font-mono overflow-hidden whitespace-nowrap group/value"
       onClick={locked ? (e) => e.stopPropagation() : (e) => { e.stopPropagation(); onOpen(id); }}
     >
       <div className={`flex items-center justify-start gap-1 ${valueColor}`}>
@@ -146,12 +146,12 @@ const EditableValueCell = React.memo(function EditableValueCell({
         )}
         {isReadOnly && (
           <Tooltip content={isEn ? 'Read only' : 'Schreibgeschützt'}>
-            <Lock size={10} className="text-red-500 dark:text-red-400 shrink-0" />
+            <Lock size={10} className="oe-i-sm text-red-500 dark:text-red-400 shrink-0" />
           </Tooltip>
         )}
         {trendIcon}
-        {thresholdStatus === 'exceeded' && <AlertTriangle size={10} aria-label={isEn ? 'Value exceeded limit' : 'Grenzwert überschritten'} />}
-        {thresholdStatus === 'warn' && <AlertTriangle size={10} aria-label={isEn ? 'Value near limit' : 'Wert nahe am Grenzwert'} />}
+        {thresholdStatus === 'exceeded' && <AlertTriangle size={10} className="oe-i-sm" aria-label={isEn ? 'Value exceeded limit' : 'Grenzwert überschritten'} />}
+        {thresholdStatus === 'warn' && <AlertTriangle size={10} className="oe-i-sm" aria-label={isEn ? 'Value near limit' : 'Wert nahe am Grenzwert'} />}
         {state ? (() => {
           const v = formatValue(val);
           if (roleMatches(role, 'url') && typeof val === 'string') {

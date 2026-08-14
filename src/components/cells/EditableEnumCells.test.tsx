@@ -84,3 +84,12 @@ describe('EditableFunctionCell — forced edit while locked', () => {
     expect(screen.queryByText('Light')).toBeNull();
   });
 });
+
+describe('EditableRoomCell — font-size ladder', () => {
+  it('renders the font-size var class, not a hardcoded text-xs', () => {
+    const { container } = render(<RoomHost locked />);
+    const cell = container.querySelector('[class*="group/room"]') as HTMLElement;
+    expect(cell.className).toContain('text-(length:--oe-fs)');
+    expect(cell.className).not.toMatch(/\btext-xs\b/);
+  });
+});
