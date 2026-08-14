@@ -250,7 +250,7 @@ const StateRow = React.memo(function StateRow({
         </td>
       )}
       {show('id') && (
-        <td data-col="id" className="py-(--row-py) font-mono text-sm text-gray-500 dark:text-gray-400 overflow-hidden group/id relative" style={{ paddingLeft: depth === 0 ? 12 : 12 + (depth - 1) * 10 + 32 }}>
+        <td data-col="id" className="py-(--row-py) font-mono text-(length:--oe-fs-lg) text-gray-500 dark:text-gray-400 overflow-hidden group/id relative" style={{ paddingLeft: depth === 0 ? 12 : 12 + (depth - 1) * 10 + 32 }}>
           <div className="flex flex-col gap-0.5 min-w-0 pr-24">
             <div className="flex items-center gap-1.5 min-w-0">
               {showObjectTypeIcons && obj?.type === 'device'  && <Tooltip content={isEn ? 'Device' : 'Gerät'}><Cpu       size={12} className="text-sky-500/80 shrink-0" /></Tooltip>}
@@ -277,7 +277,7 @@ const StateRow = React.memo(function StateRow({
               </Tooltip>
             </div>
             {!!onNavigateTo && !hideAliasSubRows && (
-              <div className={`text-[10px] leading-4 text-gray-400 dark:text-gray-500 truncate ${!(ownTarget || (aliasIds && aliasIds.length > 0)) ? 'invisible' : ''}`}>
+              <div className={`text-(length:--oe-fs-xs) leading-4 text-gray-400 dark:text-gray-500 truncate ${!(ownTarget || (aliasIds && aliasIds.length > 0)) ? 'invisible' : ''}`}>
                 {ownTarget && (
                   <>
                     <span className="mr-1">{isEn ? 'Source:' : 'Quelle:'}</span>
@@ -340,7 +340,7 @@ const StateRow = React.memo(function StateRow({
                 >
                   <Link2 size={13} />
                   {aliasIds && aliasIds.length > 1 && (
-                    <span className="absolute -top-1.5 -right-2 text-[8px] font-bold leading-none bg-amber-500 text-white rounded-full min-w-[13px] h-[13px] flex items-center justify-center px-0.5">
+                    <span className="absolute -top-1.5 -right-2 text-(length:--oe-fs-2xs) font-bold leading-none bg-amber-500 text-white rounded-full min-w-[13px] h-[13px] flex items-center justify-center px-0.5">
                       {aliasIds.length}
                     </span>
                   )}
@@ -409,7 +409,7 @@ const StateRow = React.memo(function StateRow({
                   onClick={(e) => { e.currentTarget.blur(); e.stopPropagation(); onHistoryClick(id); }}
                   className="p-0.5 rounded text-purple-600 dark:text-purple-400 hover:bg-purple-500/15 dark:hover:bg-purple-500/20 transition-colors"
                 >
-                  <History size={15} />
+                  <History size={15} className="oe-i-lg" />
                 </button>
               </Tooltip>
             )}
@@ -450,7 +450,7 @@ const StateRow = React.memo(function StateRow({
                   className="p-0.5 rounded hover:bg-orange-500/15 dark:hover:bg-orange-500/20 transition-colors"
                   onClick={(e) => { e.stopPropagation(); onSmartNameClick?.(id); }}
                 >
-                  <Mic2 size={15} className="text-orange-500 dark:text-orange-400" />
+                  <Mic2 size={15} className="oe-i-lg text-orange-500 dark:text-orange-400" />
                 </button>
               )}
             </div>
@@ -466,7 +466,7 @@ const StateRow = React.memo(function StateRow({
                   onClick={(e) => { e.currentTarget.blur(); e.stopPropagation(); onAliasClick?.(id); }}
                   className="relative p-0.5 rounded text-red-500 dark:text-red-400 hover:bg-red-500/15 dark:hover:bg-red-500/20 transition-colors"
                 >
-                  <Link2 size={15} />
+                  <Link2 size={15} className="oe-i-lg" />
                 </button>
               </Tooltip>
             )}
@@ -480,9 +480,9 @@ const StateRow = React.memo(function StateRow({
                   }}
                   className="relative p-0.5 rounded text-amber-500 dark:text-amber-400 hover:bg-amber-500/15 dark:hover:bg-amber-500/20 transition-colors"
                 >
-                  <Link2 size={15} />
+                  <Link2 size={15} className="oe-i-lg" />
                   {aliasIds && aliasIds.length > 1 && (
-                    <span className="absolute -top-1.5 -right-2 text-[8px] font-bold leading-none bg-amber-500 text-white rounded-full min-w-[13px] h-[13px] flex items-center justify-center px-0.5">
+                    <span className="absolute -top-1.5 -right-2 text-(length:--oe-fs-2xs) font-bold leading-none bg-amber-500 text-white rounded-full min-w-[13px] h-[13px] flex items-center justify-center px-0.5">
                       {aliasIds.length}
                     </span>
                   )}
@@ -501,7 +501,7 @@ const StateRow = React.memo(function StateRow({
                   onClick={(e) => { e.currentTarget.blur(); e.stopPropagation(); onScriptsClick?.(id); }}
                   className="p-0.5 rounded text-green-600 dark:text-green-500 hover:bg-green-500/15 dark:hover:bg-green-500/20 transition-colors"
                 >
-                  <FileCode2 size={15} />
+                  <FileCode2 size={15} className="oe-i-lg" />
                 </button>
               </Tooltip>
             )}
@@ -552,7 +552,7 @@ const StateRow = React.memo(function StateRow({
         </td>
       )}
       {show('ts') && (
-        <td data-col="ts" className="px-3 py-(--row-py) text-gray-400 dark:text-gray-500 text-xs font-mono overflow-hidden">
+        <td data-col="ts" className="px-3 py-(--row-py) text-gray-400 dark:text-gray-500 text-(length:--oe-fs) font-mono overflow-hidden">
           <span className="truncate block">{state ? formatTimestamp(state.ts, dateFormat) : ''}</span>
         </td>
       )}
