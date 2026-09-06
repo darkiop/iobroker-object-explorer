@@ -23,7 +23,7 @@ const DATE_FORMAT_OPTIONS: { value: DateFormatSetting; label: string }[] = [
   { value: 'iso', label: 'YYYY-MM-DD HH:mm:ss' },
 ];
 
-function DateFormatDropdown({ value, onChange }: { value: DateFormatSetting; onChange: (next: DateFormatSetting) => void }) {
+function DateFormatDropdown({ value, onChange, defaultValue, isEn }: { value: DateFormatSetting; onChange: (next: DateFormatSetting) => void; defaultValue?: DateFormatSetting; isEn?: boolean }) {
   const [open, setOpen] = useState(false);
   const selected = DATE_FORMAT_OPTIONS.find((opt) => opt.value === value) ?? DATE_FORMAT_OPTIONS[0];
 
@@ -54,7 +54,7 @@ function DateFormatDropdown({ value, onChange }: { value: DateFormatSetting; onC
                     : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'
                 }`}
               >
-                <span className="font-mono">{opt.label}</span>
+                <span className="font-mono">{opt.label}{opt.value === defaultValue ? (isEn ? ' (Default)' : ' (Standard)') : ''}</span>
                 {active && <Check size={12} />}
               </button>
             );
@@ -81,7 +81,7 @@ export default function SettingsModal({ namespaceSuggestions = [] }: { namespace
   const resetLsCmd = findCommand('reset-ls');
   const handleResetLs = () => { setSettingsOpen(false); if (resetLsCmd) dispatch(resetLsCmd); };
 
-  const [settingsTab, setSettingsTab] = useState<'connections' | 'display' | 'columns' | 'database' | 'filters' | 'namespaces'>('connections');
+  const [settingsTab, setSettingsTab] = useState<'connections' | 'general' | 'display' | 'columns' | 'statetree' | 'database' | 'filters' | 'namespaces'>('connections');
   const [settingsDraft, setSettingsDraft] = useState<AppSettings>(() => initDraftFromSettings(appSettings));
   const [newQuickFilter, setNewQuickFilter] = useState('');
   const [newStripPrefix, setNewStripPrefix] = useState('');
@@ -106,6 +106,7 @@ export default function SettingsModal({ namespaceSuggestions = [] }: { namespace
   const [newConnHost, setNewConnHost] = useState('');
 
   const isEn = appSettings.language === 'en';
+  const defaults = getDefaultAppSettings();
 
   const applySettings = useCallback((next: AppSettings) => {
     persistSettings(next);
@@ -249,11 +250,13 @@ export default function SettingsModal({ namespaceSuggestions = [] }: { namespace
         </div>
         {/* Tab bar */}
         <div className="flex border-b border-gray-200 dark:border-gray-700 px-4">
-          {(['connections', 'display', 'columns', 'database', 'filters', 'namespaces'] as const).map((tab) => {
+          {(['connections', 'general', 'display', 'columns', 'statetree', 'database', 'filters', 'namespaces'] as const).map((tab) => {
             const label = {
               connections: isEn ? 'Connections'   : 'Verbindungen',
+              general:     isEn ? 'General'       : 'Allgemein',
               display:     isEn ? 'Display'       : 'Anzeige',
-              columns:     isEn ? 'Table'         : 'Tabelle',
+              columns:     isEn ? 'StateList'     : 'StateList',
+              statetree:   isEn ? 'StateTree'     : 'StateTree',
               database:    isEn ? 'Database'      : 'Datenbank',
               filters:     isEn ? 'Quick Filters' : 'Schnellfilter',
               namespaces:  isEn ? 'Namespaces'    : 'Namespaces',
@@ -274,8 +277,8 @@ export default function SettingsModal({ namespaceSuggestions = [] }: { namespace
           })}
         </div>
         <div className="p-4 flex flex-col gap-4 h-[65vh] overflow-y-auto">
-          {/* Tab: Anzeige */}
-          {settingsTab === 'display' && (
+          {/* Tab: Allgemein */}
+          {settingsTab === 'general' && (
             <div className="flex flex-col gap-5">
 
               {/* ── Appearance ── */}
@@ -315,42 +318,8 @@ export default function SettingsModal({ namespaceSuggestions = [] }: { namespace
                   </div>
                   <div className="flex flex-col gap-1.5">
                     <span className="text-xs font-medium text-gray-500 dark:text-gray-400">{isEn ? 'Date format' : 'Datumsformat'}</span>
-                    <DateFormatDropdown value={settingsDraft.dateFormat} onChange={(dateFormat) => setSettingsDraft((prev) => ({ ...prev, dateFormat }))} />
+                    <DateFormatDropdown value={settingsDraft.dateFormat} onChange={(dateFormat) => setSettingsDraft((prev) => ({ ...prev, dateFormat }))} defaultValue={defaults.dateFormat} isEn={isEn} />
                   </div>
-                </div>
-              </div>
-
-              <div className="border-t border-gray-200 dark:border-gray-700" />
-
-              {/* ── Header & toolbar ── */}
-              <div className="flex flex-col gap-3">
-                <SettingsGroupLabel isEn={isEn} en="Header & toolbar" de="Kopfzeile & Toolbar" />
-                <div className="flex flex-col gap-1">
-                  <SettingsToggleRow isEn={isEn} labelEn="Toolbar button labels" labelDe="Beschriftungen in der Toolbar"
-                    value={settingsDraft.toolbarLabels} onToggle={() => setSettingsDraft((prev) => ({ ...prev, toolbarLabels: !prev.toolbarLabels }))} />
-                  <p className="text-[11px] text-gray-400 dark:text-gray-500 leading-relaxed pl-1">
-                    {isEn
-                      ? 'Shows text next to the icons in the toolbar buttons; off shows icons only.'
-                      : 'Zeigt Text neben den Icons der Toolbar-Buttons an; aus zeigt nur die Icons.'}
-                  </p>
-                </div>
-                <div className="flex flex-col gap-1">
-                  <SettingsToggleRow isEn={isEn} labelEn="Expert mode button in header" labelDe="Expertenmodus-Button in der Kopfzeile"
-                    value={settingsDraft.showExpertButton} onToggle={() => setSettingsDraft((prev) => ({ ...prev, showExpertButton: !prev.showExpertButton }))} />
-                  <p className="text-[11px] text-gray-400 dark:text-gray-500 leading-relaxed pl-1">
-                    {isEn
-                      ? 'Shows the wrench icon that toggles expert mode. Off by default — expert mode can still be toggled here.'
-                      : 'Zeigt das Schraubenschlüssel-Icon zum Umschalten des Expertenmodus. Standardmäßig aus — der Expertenmodus lässt sich weiterhin hier umschalten.'}
-                  </p>
-                </div>
-                <div className="flex flex-col gap-1">
-                  <SettingsToggleRow isEn={isEn} labelEn="ioBroker Admin link in header" labelDe="ioBroker-Admin-Link in der Kopfzeile"
-                    value={settingsDraft.showAdminLink} onToggle={() => setSettingsDraft((prev) => ({ ...prev, showAdminLink: !prev.showAdminLink }))} />
-                  <p className="text-[11px] text-gray-400 dark:text-gray-500 leading-relaxed pl-1">
-                    {isEn
-                      ? 'Shows the external-link icon that opens ioBroker Admin on the configured admin port.'
-                      : 'Zeigt das Link-Icon, das ioBroker Admin auf dem konfigurierten Admin-Port öffnet.'}
-                  </p>
                 </div>
               </div>
 
@@ -364,8 +333,9 @@ export default function SettingsModal({ namespaceSuggestions = [] }: { namespace
                   <div className="flex gap-1.5">
                     {(['small', 'normal', 'large', 'xl'] as UiFontSize[]).map((s) => (
                       <button key={s} type="button" onClick={() => setSettingsDraft((prev) => ({ ...prev, tableFontSize: s }))}
-                        className={`flex-1 py-1 text-xs rounded border transition-colors ${settingsDraft.tableFontSize === s ? 'bg-blue-500 border-blue-500 text-white' : 'border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'}`}>
+                        className={`relative flex-1 py-1 text-xs rounded border transition-colors ${settingsDraft.tableFontSize === s ? 'bg-blue-500 border-blue-500 text-white' : 'border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'}`}>
                         {s === 'small' ? (isEn ? 'S' : 'K') : s === 'large' ? (isEn ? 'L' : 'G') : s === 'xl' ? 'XL' : 'M'}
+                        <DefaultDot show={s === defaults.tableFontSize} isEn={isEn} />
                       </button>
                     ))}
                   </div>
@@ -375,117 +345,49 @@ export default function SettingsModal({ namespaceSuggestions = [] }: { namespace
                   <div className="flex gap-1.5">
                     {(['small', 'normal', 'large', 'xl'] as UiFontSize[]).map((s) => (
                       <button key={s} type="button" onClick={() => setSettingsDraft((prev) => ({ ...prev, treeFontSize: s }))}
-                        className={`flex-1 py-1 text-xs rounded border transition-colors ${settingsDraft.treeFontSize === s ? 'bg-blue-500 border-blue-500 text-white' : 'border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'}`}>
+                        className={`relative flex-1 py-1 text-xs rounded border transition-colors ${settingsDraft.treeFontSize === s ? 'bg-blue-500 border-blue-500 text-white' : 'border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'}`}>
                         {s === 'small' ? (isEn ? 'S' : 'K') : s === 'large' ? (isEn ? 'L' : 'G') : s === 'xl' ? 'XL' : 'M'}
+                        <DefaultDot show={s === defaults.treeFontSize} isEn={isEn} />
                       </button>
                     ))}
                   </div>
                 </div>
               </div>
 
-              <div className="border-t border-gray-200 dark:border-gray-700" />
+            </div>
+          )}
+          {/* Tab: Anzeige */}
+          {settingsTab === 'display' && (
+            <div className="flex flex-col gap-5">
 
-              {/* ── Table ── */}
+              {/* ── Header & toolbar ── */}
               <div className="flex flex-col gap-3">
-                <SettingsGroupLabel isEn={isEn} en="Table" de="Tabelle" />
-                <div className="flex flex-col gap-1.5">
-                  <span className="text-xs font-medium text-gray-500 dark:text-gray-400">{isEn ? 'Row height' : 'Zeilenhöhe'}</span>
-                  <div className="flex gap-1.5">
-                    {(['compact', 'normal', 'comfortable', 'spacious'] as UiRowHeight[]).map((r) => (
-                      <button key={r} type="button" onClick={() => setSettingsDraft((prev) => ({ ...prev, rowHeight: r }))}
-                        className={`flex-1 py-1 text-xs rounded border transition-colors ${settingsDraft.rowHeight === r ? 'bg-blue-500 border-blue-500 text-white' : 'border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'}`}>
-                        {r === 'compact' ? (isEn ? 'S' : 'K') : r === 'comfortable' ? (isEn ? 'L' : 'G') : r === 'spacious' ? 'XL' : 'M'}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                <div className="grid grid-cols-2 gap-x-4 gap-y-3">
-                  <div className="flex flex-col gap-1">
-                    <SettingsToggleRow isEn={isEn} labelEn="Group table by path" labelDe="Tabelle nach Pfad gruppieren"
-                      value={settingsDraft.groupByPath} onToggle={() => setSettingsDraft((prev) => ({ ...prev, groupByPath: !prev.groupByPath }))} />
-                    <p className="text-[11px] text-gray-400 dark:text-gray-500 leading-relaxed">
-                      {isEn
-                        ? 'Collapses rows into collapsible groups by their ID path (e.g. adapter instance) instead of one flat list.'
-                        : 'Fasst Zeilen anhand ihres ID-Pfads (z. B. Adapter-Instanz) zu auf-/zuklappbaren Gruppen zusammen, statt einer flachen Liste.'}
-                    </p>
-                  </div>
-                  <div className="flex flex-col gap-1">
-                    <SettingsToggleRow isEn={isEn} labelEn="Description below name" labelDe="Beschreibung unter Name"
-                      value={settingsDraft.showDesc} onToggle={() => setSettingsDraft((prev) => ({ ...prev, showDesc: !prev.showDesc }))} />
-                    <p className="text-[11px] text-gray-400 dark:text-gray-500 leading-relaxed">
-                      {isEn
-                        ? "Shows the object's description as a small second line under its name in the table."
-                        : 'Zeigt die Beschreibung des Objekts als kleine zweite Zeile unter seinem Namen in der Tabelle an.'}
-                    </p>
-                  </div>
-                  <div className="flex flex-col gap-1">
-                    <SettingsToggleRow isEn={isEn} labelEn="Show object icons in Name column" labelDe="Objekt-Icons in der Name-Spalte anzeigen"
-                      value={settingsDraft.showObjectIcons} onToggle={() => setSettingsDraft((prev) => ({ ...prev, showObjectIcons: !prev.showObjectIcons }))} />
-                    <p className="text-[11px] text-gray-400 dark:text-gray-500 leading-relaxed">
-                      {isEn
-                        ? "Shows the adapter/object icon (from the object's common.icon) in front of the name."
-                        : 'Zeigt das Adapter-/Objekt-Icon (aus common.icon des Objekts) vor dem Namen an.'}
-                    </p>
-                  </div>
-                  <div className="flex flex-col gap-1">
-                    <SettingsToggleRow isEn={isEn} labelEn="Show type icons" labelDe="Typ-Icons anzeigen"
-                      value={settingsDraft.showObjectTypeIcons} onToggle={() => setSettingsDraft((prev) => ({ ...prev, showObjectTypeIcons: !prev.showObjectTypeIcons }))} />
-                    <p className="text-[11px] text-gray-400 dark:text-gray-500 leading-relaxed">
-                      {isEn
-                        ? 'Shows a small icon indicating the object type (state, channel, device, …) next to the name.'
-                        : 'Zeigt ein kleines Icon für den Objekttyp (State, Channel, Device, …) neben dem Namen an.'}
-                    </p>
-                  </div>
-                  <div className="flex flex-col gap-1">
-                    <SettingsToggleRow isEn={isEn} labelEn="Animate group expand/collapse" labelDe="Gruppen-Aufklappen animieren"
-                      value={settingsDraft.animateGroupExpand} onToggle={() => setSettingsDraft((prev) => ({ ...prev, animateGroupExpand: !prev.animateGroupExpand }))} />
-                    <p className="text-[11px] text-gray-400 dark:text-gray-500 leading-relaxed">
-                      {isEn
-                        ? 'Plays a smooth slide animation when expanding or collapsing path groups; off applies the change instantly.'
-                        : 'Spielt beim Auf-/Zuklappen von Pfadgruppen eine sanfte Schiebe-Animation ab; aus wendet die Änderung sofort an.'}
-                    </p>
-                  </div>
-                  <div className="flex flex-col gap-1">
-                    <SettingsToggleRow isEn={isEn} labelEn="Hide alias source/target lines" labelDe="Alias-Quell-/Zielzeilen ausblenden"
-                      value={settingsDraft.hideAliasSubRows ?? false} onToggle={() => setSettingsDraft((prev) => ({ ...prev, hideAliasSubRows: !prev.hideAliasSubRows }))} />
-                    <p className="text-[11px] text-gray-400 dark:text-gray-500 leading-relaxed">
-                      {isEn
-                        ? "Hides the extra sub-rows that show an alias's source/target datapoint beneath the alias row."
-                        : 'Blendet die zusätzlichen Unterzeilen aus, die das Quell-/Ziel-Datenpunkt eines Alias unter dessen Zeile anzeigen.'}
-                    </p>
-                  </div>
-                  <div className="flex flex-col gap-1">
-                    <SettingsToggleRow isEn={isEn} labelEn="Show unit in Value column" labelDe="Einheit in der Wert-Spalte anzeigen"
-                      value={settingsDraft.showUnitInValue ?? false} onToggle={() => setSettingsDraft((prev) => ({ ...prev, showUnitInValue: !prev.showUnitInValue }))} />
-                    <p className="text-[11px] text-gray-400 dark:text-gray-500 leading-relaxed">
-                      {isEn
-                        ? 'Appends the unit (e.g. "°C", "W") directly after the value in the Value column — useful when the Unit column is hidden.'
-                        : 'Hängt die Einheit (z. B. „°C", „W") direkt hinter den Wert in der Wert-Spalte — nützlich wenn die Einheit-Spalte ausgeblendet ist.'}
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              <div className="border-t border-gray-200 dark:border-gray-700" />
-
-              {/* ── Tree ── */}
-              <div className="flex flex-col gap-3">
-                <SettingsGroupLabel isEn={isEn} en="Sidebar tree" de="Seitenbaum" />
+                <SettingsGroupLabel isEn={isEn} en="Header & toolbar" de="Kopfzeile & Toolbar" />
                 <div className="flex flex-col gap-1">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-medium text-gray-500 dark:text-gray-400">{isEn ? 'Count badge' : 'Anzahl-Badge'}</span>
-                    <select value={settingsDraft.treeCountMode} onChange={(e) => setSettingsDraft((prev) => ({ ...prev, treeCountMode: e.target.value as 'off'|'states'|'objects'|'both' }))}
-                      className="h-7 px-2 text-xs rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 focus:outline-none focus:ring-1 focus:ring-blue-400">
-                      <option value="off">{isEn ? 'Off' : 'Aus'}</option>
-                      <option value="objects">{isEn ? 'Objects only' : 'Nur Objekte'}</option>
-                      <option value="states">{isEn ? 'States only' : 'Nur States'}</option>
-                      <option value="both">{isEn ? 'Both (States / Objects)' : 'Beides (States / Objekte)'}</option>
-                    </select>
-                  </div>
+                  <SettingsToggleRow isEn={isEn} labelEn="Toolbar button labels" labelDe="Beschriftungen in der Toolbar"
+                    value={settingsDraft.toolbarLabels} onToggle={() => setSettingsDraft((prev) => ({ ...prev, toolbarLabels: !prev.toolbarLabels }))} defaultValue={defaults.toolbarLabels} />
                   <p className="text-[11px] text-gray-400 dark:text-gray-500 leading-relaxed pl-1">
                     {isEn
-                      ? 'Shows a small badge next to each tree node with the number of states and/or objects nested beneath it.'
-                      : 'Zeigt neben jedem Baumknoten ein kleines Badge mit der Anzahl der darunter liegenden States und/oder Objekte an.'}
+                      ? 'Shows text next to the icons in the toolbar buttons; off shows icons only.'
+                      : 'Zeigt Text neben den Icons der Toolbar-Buttons an; aus zeigt nur die Icons.'}
+                  </p>
+                </div>
+                <div className="flex flex-col gap-1">
+                  <SettingsToggleRow isEn={isEn} labelEn="Expert mode button in header" labelDe="Expertenmodus-Button in der Kopfzeile"
+                    value={settingsDraft.showExpertButton} onToggle={() => setSettingsDraft((prev) => ({ ...prev, showExpertButton: !prev.showExpertButton }))} defaultValue={defaults.showExpertButton} />
+                  <p className="text-[11px] text-gray-400 dark:text-gray-500 leading-relaxed pl-1">
+                    {isEn
+                      ? 'Shows the wrench icon that toggles expert mode. Off by default — expert mode can still be toggled here.'
+                      : 'Zeigt das Schraubenschlüssel-Icon zum Umschalten des Expertenmodus. Standardmäßig aus — der Expertenmodus lässt sich weiterhin hier umschalten.'}
+                  </p>
+                </div>
+                <div className="flex flex-col gap-1">
+                  <SettingsToggleRow isEn={isEn} labelEn="ioBroker Admin link in header" labelDe="ioBroker-Admin-Link in der Kopfzeile"
+                    value={settingsDraft.showAdminLink} onToggle={() => setSettingsDraft((prev) => ({ ...prev, showAdminLink: !prev.showAdminLink }))} defaultValue={defaults.showAdminLink} />
+                  <p className="text-[11px] text-gray-400 dark:text-gray-500 leading-relaxed pl-1">
+                    {isEn
+                      ? 'Shows the external-link icon that opens ioBroker Admin on the configured admin port.'
+                      : 'Zeigt das Link-Icon, das ioBroker Admin auf dem konfigurierten Admin-Port öffnet.'}
                   </p>
                 </div>
               </div>
@@ -497,7 +399,7 @@ export default function SettingsModal({ namespaceSuggestions = [] }: { namespace
                 <SettingsGroupLabel isEn={isEn} en="Behaviour" de="Verhalten" />
                 <div className="flex flex-col gap-1">
                   <SettingsToggleRow isEn={isEn} labelEn="Open the object editor as a dialog" labelDe="Objekt-Editor als Dialog öffnen"
-                    value={settingsDraft.editorAsModal} onToggle={() => setSettingsDraft((prev) => ({ ...prev, editorAsModal: !prev.editorAsModal }))} />
+                    value={settingsDraft.editorAsModal} onToggle={() => setSettingsDraft((prev) => ({ ...prev, editorAsModal: !prev.editorAsModal }))} defaultValue={defaults.editorAsModal} />
                   <p className="text-[11px] text-gray-400 dark:text-gray-500 leading-relaxed pl-1">
                     {isEn
                       ? 'Off puts the editor in a resizable column on the right and keeps the table visible; on restores the full-screen dialog.'
@@ -506,7 +408,7 @@ export default function SettingsModal({ namespaceSuggestions = [] }: { namespace
                 </div>
                 <div className="flex flex-col gap-1">
                   <SettingsToggleRow isEn={isEn} labelEn="Drag & drop to create aliases" labelDe="Drag & Drop für Aliase"
-                    value={settingsDraft.dragDropEnabled ?? false} onToggle={() => setSettingsDraft((prev) => ({ ...prev, dragDropEnabled: !prev.dragDropEnabled }))} />
+                    value={settingsDraft.dragDropEnabled ?? false} onToggle={() => setSettingsDraft((prev) => ({ ...prev, dragDropEnabled: !prev.dragDropEnabled }))} defaultValue={defaults.dragDropEnabled} />
                   <p className="text-[11px] text-gray-400 dark:text-gray-500 leading-relaxed pl-1">
                     {isEn
                       ? 'Lets you drag a StateList row onto an alias.0.* tree node to create an alias. Only active in dual-pane view. Off by default — the native draggable attribute can add a slight delay to row clicks.'
@@ -515,7 +417,7 @@ export default function SettingsModal({ namespaceSuggestions = [] }: { namespace
                 </div>
                 <div className="flex flex-col gap-1">
                   <SettingsToggleRow isEn={isEn} labelEn="Default to alias.0.* filter on startup" labelDe="Standardmäßig alias.0.*-Filter beim Start"
-                    value={settingsDraft.defaultAliasFilterOnStartup ?? true} onToggle={() => setSettingsDraft((prev) => ({ ...prev, defaultAliasFilterOnStartup: !prev.defaultAliasFilterOnStartup }))} />
+                    value={settingsDraft.defaultAliasFilterOnStartup ?? true} onToggle={() => setSettingsDraft((prev) => ({ ...prev, defaultAliasFilterOnStartup: !prev.defaultAliasFilterOnStartup }))} defaultValue={defaults.defaultAliasFilterOnStartup} />
                   <p className="text-[11px] text-gray-400 dark:text-gray-500 leading-relaxed pl-1">
                     {isEn
                       ? 'When there is no saved search pattern yet, the app starts with the pattern set to alias.0.* instead of *. Turn off to start with * (all objects).'
@@ -529,6 +431,94 @@ export default function SettingsModal({ namespaceSuggestions = [] }: { namespace
           {/* Tab: Spalten */}
           {settingsTab === 'columns' && (
             <div className="flex flex-col gap-5">
+
+              {/* ── Row height ── */}
+              <div className="flex flex-col gap-3">
+                <SettingsGroupLabel isEn={isEn} en="Row height" de="Zeilenhöhe" />
+                <div className="flex gap-1.5">
+                  {(['compact', 'normal', 'comfortable', 'spacious'] as UiRowHeight[]).map((r) => (
+                    <button key={r} type="button" onClick={() => setSettingsDraft((prev) => ({ ...prev, rowHeight: r }))}
+                      className={`relative flex-1 py-1 text-xs rounded border transition-colors ${settingsDraft.rowHeight === r ? 'bg-blue-500 border-blue-500 text-white' : 'border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'}`}>
+                      {r === 'compact' ? (isEn ? 'S' : 'K') : r === 'comfortable' ? (isEn ? 'L' : 'G') : r === 'spacious' ? 'XL' : 'M'}
+                      <DefaultDot show={r === defaults.rowHeight} isEn={isEn} />
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="border-t border-gray-200 dark:border-gray-700" />
+
+              {/* ── Table ── */}
+              <div className="flex flex-col gap-3">
+                <SettingsGroupLabel isEn={isEn} en="Table" de="Tabelle" />
+                <div className="grid grid-cols-2 gap-x-4 gap-y-3">
+                  <div className="flex flex-col gap-1">
+                    <SettingsToggleRow isEn={isEn} labelEn="Group table by path" labelDe="Tabelle nach Pfad gruppieren"
+                      value={settingsDraft.groupByPath} onToggle={() => setSettingsDraft((prev) => ({ ...prev, groupByPath: !prev.groupByPath }))} defaultValue={defaults.groupByPath} />
+                    <p className="text-[11px] text-gray-400 dark:text-gray-500 leading-relaxed">
+                      {isEn
+                        ? 'Collapses rows into collapsible groups by their ID path (e.g. adapter instance) instead of one flat list.'
+                        : 'Fasst Zeilen anhand ihres ID-Pfads (z. B. Adapter-Instanz) zu auf-/zuklappbaren Gruppen zusammen, statt einer flachen Liste.'}
+                    </p>
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <SettingsToggleRow isEn={isEn} labelEn="Description below name" labelDe="Beschreibung unter Name"
+                      value={settingsDraft.showDesc} onToggle={() => setSettingsDraft((prev) => ({ ...prev, showDesc: !prev.showDesc }))} defaultValue={defaults.showDesc} />
+                    <p className="text-[11px] text-gray-400 dark:text-gray-500 leading-relaxed">
+                      {isEn
+                        ? "Shows the object's description as a small second line under its name in the table."
+                        : 'Zeigt die Beschreibung des Objekts als kleine zweite Zeile unter seinem Namen in der Tabelle an.'}
+                    </p>
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <SettingsToggleRow isEn={isEn} labelEn="Show object icons in Name column" labelDe="Objekt-Icons in der Name-Spalte anzeigen"
+                      value={settingsDraft.showObjectIcons} onToggle={() => setSettingsDraft((prev) => ({ ...prev, showObjectIcons: !prev.showObjectIcons }))} defaultValue={defaults.showObjectIcons} />
+                    <p className="text-[11px] text-gray-400 dark:text-gray-500 leading-relaxed">
+                      {isEn
+                        ? "Shows the adapter/object icon (from the object's common.icon) in front of the name."
+                        : 'Zeigt das Adapter-/Objekt-Icon (aus common.icon des Objekts) vor dem Namen an.'}
+                    </p>
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <SettingsToggleRow isEn={isEn} labelEn="Show type icons" labelDe="Typ-Icons anzeigen"
+                      value={settingsDraft.showObjectTypeIcons} onToggle={() => setSettingsDraft((prev) => ({ ...prev, showObjectTypeIcons: !prev.showObjectTypeIcons }))} defaultValue={defaults.showObjectTypeIcons} />
+                    <p className="text-[11px] text-gray-400 dark:text-gray-500 leading-relaxed">
+                      {isEn
+                        ? 'Shows a small icon indicating the object type (state, channel, device, …) next to the name.'
+                        : 'Zeigt ein kleines Icon für den Objekttyp (State, Channel, Device, …) neben dem Namen an.'}
+                    </p>
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <SettingsToggleRow isEn={isEn} labelEn="Animate group expand/collapse" labelDe="Gruppen-Aufklappen animieren"
+                      value={settingsDraft.animateGroupExpand} onToggle={() => setSettingsDraft((prev) => ({ ...prev, animateGroupExpand: !prev.animateGroupExpand }))} defaultValue={defaults.animateGroupExpand} />
+                    <p className="text-[11px] text-gray-400 dark:text-gray-500 leading-relaxed">
+                      {isEn
+                        ? 'Plays a smooth slide animation when expanding or collapsing path groups; off applies the change instantly.'
+                        : 'Spielt beim Auf-/Zuklappen von Pfadgruppen eine sanfte Schiebe-Animation ab; aus wendet die Änderung sofort an.'}
+                    </p>
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <SettingsToggleRow isEn={isEn} labelEn="Hide alias source/target lines" labelDe="Alias-Quell-/Zielzeilen ausblenden"
+                      value={settingsDraft.hideAliasSubRows ?? false} onToggle={() => setSettingsDraft((prev) => ({ ...prev, hideAliasSubRows: !prev.hideAliasSubRows }))} defaultValue={defaults.hideAliasSubRows} />
+                    <p className="text-[11px] text-gray-400 dark:text-gray-500 leading-relaxed">
+                      {isEn
+                        ? "Hides the extra sub-rows that show an alias's source/target datapoint beneath the alias row."
+                        : 'Blendet die zusätzlichen Unterzeilen aus, die das Quell-/Ziel-Datenpunkt eines Alias unter dessen Zeile anzeigen.'}
+                    </p>
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <SettingsToggleRow isEn={isEn} labelEn="Show unit in Value column" labelDe="Einheit in der Wert-Spalte anzeigen"
+                      value={settingsDraft.showUnitInValue ?? false} onToggle={() => setSettingsDraft((prev) => ({ ...prev, showUnitInValue: !prev.showUnitInValue }))} defaultValue={defaults.showUnitInValue} />
+                    <p className="text-[11px] text-gray-400 dark:text-gray-500 leading-relaxed">
+                      {isEn
+                        ? 'Appends the unit (e.g. "°C", "W") directly after the value in the Value column — useful when the Unit column is hidden.'
+                        : 'Hängt die Einheit (z. B. „°C", „W") direkt hinter den Wert in der Wert-Spalte — nützlich wenn die Einheit-Spalte ausgeblendet ist.'}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="border-t border-gray-200 dark:border-gray-700" />
 
               {/* ── Visible columns ── */}
               <div className="flex flex-col gap-3">
@@ -640,6 +630,37 @@ export default function SettingsModal({ namespaceSuggestions = [] }: { namespace
             </div>
           )}
 
+          {/* Tab: StateTree */}
+          {settingsTab === 'statetree' && (
+            <div className="flex flex-col gap-5">
+
+              {/* ── Tree ── */}
+              <div className="flex flex-col gap-3">
+                <SettingsGroupLabel isEn={isEn} en="Sidebar tree" de="Seitenbaum" />
+                <div className="flex flex-col gap-1">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-medium text-gray-500 dark:text-gray-400">{isEn ? 'Count badge' : 'Anzahl-Badge'}</span>
+                    <select value={settingsDraft.treeCountMode} onChange={(e) => setSettingsDraft((prev) => ({ ...prev, treeCountMode: e.target.value as 'off'|'states'|'objects'|'both' }))}
+                      className="h-7 px-2 text-xs rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 focus:outline-none focus:ring-1 focus:ring-blue-400">
+                      {(() => { const suffix = (v: string) => (v === defaults.treeCountMode ? (isEn ? ' (Default)' : ' (Standard)') : ''); return (<>
+                      <option value="off">{(isEn ? 'Off' : 'Aus') + suffix('off')}</option>
+                      <option value="objects">{(isEn ? 'Objects only' : 'Nur Objekte') + suffix('objects')}</option>
+                      <option value="states">{(isEn ? 'States only' : 'Nur States') + suffix('states')}</option>
+                      <option value="both">{(isEn ? 'Both (States / Objects)' : 'Beides (States / Objekte)') + suffix('both')}</option>
+                      </>); })()}
+                    </select>
+                  </div>
+                  <p className="text-[11px] text-gray-400 dark:text-gray-500 leading-relaxed pl-1">
+                    {isEn
+                      ? 'Shows a small badge next to each tree node with the number of states and/or objects nested beneath it.'
+                      : 'Zeigt neben jedem Baumknoten ein kleines Badge mit der Anzahl der darunter liegenden States und/oder Objekte an.'}
+                  </p>
+                </div>
+              </div>
+
+            </div>
+          )}
+
           {/* Tab: Datenbank */}
           {settingsTab === 'database' && (
             <div className="flex flex-col gap-5">
@@ -649,7 +670,7 @@ export default function SettingsModal({ namespaceSuggestions = [] }: { namespace
                 <SettingsGroupLabel isEn={isEn} en="Deletion safety" de="Löschsicherheit" />
                 <div className="flex flex-col gap-1">
                   <SettingsToggleRow isEn={isEn} labelEn="Back up database values before deleting" labelDe="DB-Werte vor dem Löschen sichern"
-                    value={settingsDraft.dbBackupBeforeDelete ?? true} onToggle={() => setSettingsDraft((prev) => ({ ...prev, dbBackupBeforeDelete: !prev.dbBackupBeforeDelete }))} />
+                    value={settingsDraft.dbBackupBeforeDelete ?? true} onToggle={() => setSettingsDraft((prev) => ({ ...prev, dbBackupBeforeDelete: !prev.dbBackupBeforeDelete }))} defaultValue={defaults.dbBackupBeforeDelete} />
                   <p className="text-[11px] text-gray-400 dark:text-gray-500 leading-relaxed pl-1">
                     {isEn
                       ? 'Downloads a JSON dump of the affected rows before delete-all, 3-month purge, dedupe, orphan delete and single-row delete. If the export fails, nothing is deleted. Independent of the trash bin below.'
@@ -658,7 +679,7 @@ export default function SettingsModal({ namespaceSuggestions = [] }: { namespace
                 </div>
                 <div className="flex flex-col gap-1">
                   <SettingsToggleRow isEn={isEn} labelEn="Keep deleted data in the trash" labelDe="Gelöschte Daten im Papierkorb behalten"
-                    value={settingsDraft.trashEnabled ?? true} onToggle={() => setSettingsDraft((prev) => ({ ...prev, trashEnabled: !prev.trashEnabled }))} />
+                    value={settingsDraft.trashEnabled ?? true} onToggle={() => setSettingsDraft((prev) => ({ ...prev, trashEnabled: !prev.trashEnabled }))} defaultValue={defaults.trashEnabled} />
                   <p className="text-[11px] text-gray-400 dark:text-gray-500 leading-relaxed pl-1">
                     {isEn
                       ? 'Deleted objects and deleted history rows are kept in the browser (IndexedDB) and can be restored from the trash. If the trash write fails, nothing is deleted.'
@@ -694,7 +715,7 @@ export default function SettingsModal({ namespaceSuggestions = [] }: { namespace
                 <SettingsGroupLabel isEn={isEn} en="Database dialogs" de="Datenbank-Dialoge" />
                 <div className="flex flex-col gap-1">
                   <SettingsToggleRow isEn={isEn} labelEn="Show database warning banner" labelDe="DB-Warnhinweis anzeigen"
-                    value={settingsDraft.showDbWarning ?? true} onToggle={() => setSettingsDraft((prev) => ({ ...prev, showDbWarning: !prev.showDbWarning }))} />
+                    value={settingsDraft.showDbWarning ?? true} onToggle={() => setSettingsDraft((prev) => ({ ...prev, showDbWarning: !prev.showDbWarning }))} defaultValue={defaults.showDbWarning} />
                   <p className="text-[11px] text-gray-400 dark:text-gray-500 leading-relaxed pl-1">
                     {isEn
                       ? 'Red banner at the top of the database modals reminding that changes act directly on the database. Can also be dismissed with its X.'
@@ -932,14 +953,17 @@ export default function SettingsModal({ namespaceSuggestions = [] }: { namespace
 
                               {/* Realtime transport */}
                               <div className="flex flex-col gap-1">
-                                <span className="text-xs font-medium text-gray-500 dark:text-gray-400">{isEn ? 'Realtime transport' : 'Echtzeit-Übertragung'}</span>
+                                <div className="flex items-center gap-2">
+                                  <span className="text-xs font-medium text-gray-500 dark:text-gray-400">{isEn ? 'Realtime transport' : 'Echtzeit-Übertragung'}</span>
+                                  <DefaultTag isEn={isEn} value="Socket.IO" />
+                                </div>
                                 <select
                                   value={editingConn.realtimeTransport}
                                   onChange={(e) => setEditingConn((prev) => prev ? { ...prev, realtimeTransport: e.target.value as 'longpolling' | 'socketio' } : prev)}
                                   className="px-2 py-1.5 text-xs rounded border bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border-gray-300 dark:border-gray-600 focus:outline-none focus:ring-1 focus:ring-blue-400"
                                 >
                                   <option value="longpolling">{isEn ? 'Long polling (REST only, always available)' : 'Long Polling (nur REST, immer verfügbar)'}</option>
-                                  <option value="socketio">{isEn ? 'Socket.IO (default — requires socketio adapter)' : 'Socket.IO (Standard — benötigt socketio-Adapter)'}</option>
+                                  <option value="socketio">{isEn ? 'Socket.IO (requires socketio adapter)' : 'Socket.IO (benötigt socketio-Adapter)'}</option>
                                 </select>
                               </div>
 
@@ -977,7 +1001,10 @@ export default function SettingsModal({ namespaceSuggestions = [] }: { namespace
 
                               {/* Admin port */}
                               <div className="flex flex-col gap-1">
-                                <span className="text-xs font-medium text-gray-500 dark:text-gray-400">{isEn ? 'Admin UI port (ioBroker Admin)' : 'Admin-Port (ioBroker Admin)'}</span>
+                                <div className="flex items-center gap-2">
+                                  <span className="text-xs font-medium text-gray-500 dark:text-gray-400">{isEn ? 'Admin UI port (ioBroker Admin)' : 'Admin-Port (ioBroker Admin)'}</span>
+                                  <DefaultTag isEn={isEn} value={String(defaults.adminPort)} />
+                                </div>
                                 <input
                                   type="number"
                                   min={1}
@@ -1103,11 +1130,13 @@ export default function SettingsModal({ namespaceSuggestions = [] }: { namespace
                     <span className="text-xs font-medium text-gray-500 dark:text-gray-400">{isEn ? 'Auto-refresh objects' : 'Objekte auto-aktualisieren'}</span>
                     <select value={settingsDraft.objectsRefreshInterval} onChange={(e) => setSettingsDraft((prev) => ({ ...prev, objectsRefreshInterval: e.target.value as 'off'|'30s'|'1m'|'5m'|'10m' }))}
                       className="h-7 px-2 text-xs rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 focus:outline-none focus:ring-1 focus:ring-blue-400">
-                      <option value="off">{isEn ? 'Off' : 'Aus'}</option>
-                      <option value="30s">30s</option>
-                      <option value="1m">1m</option>
-                      <option value="5m">5m</option>
-                      <option value="10m">10m</option>
+                      {(() => { const suffix = (v: string) => (v === defaults.objectsRefreshInterval ? (isEn ? ' (Default)' : ' (Standard)') : ''); return (<>
+                      <option value="off">{(isEn ? 'Off' : 'Aus') + suffix('off')}</option>
+                      <option value="30s">{'30s' + suffix('30s')}</option>
+                      <option value="1m">{'1m' + suffix('1m')}</option>
+                      <option value="5m">{'5m' + suffix('5m')}</option>
+                      <option value="10m">{'10m' + suffix('10m')}</option>
+                      </>); })()}
                     </select>
                   </div>
                   <p className="text-[11px] text-gray-400 dark:text-gray-500 leading-relaxed pl-1">
@@ -1123,11 +1152,13 @@ export default function SettingsModal({ namespaceSuggestions = [] }: { namespace
                     </span>
                     <select value={settingsDraft.objectsCacheReloads} onChange={(e) => setSettingsDraft((prev) => ({ ...prev, objectsCacheReloads: e.target.value as 'off'|'5'|'10'|'20'|'50' }))}
                       className="h-7 px-2 text-xs rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 focus:outline-none focus:ring-1 focus:ring-blue-400">
-                      <option value="off">{isEn ? 'Off (always fresh)' : 'Aus (immer frisch)'}</option>
-                      <option value="5">{isEn ? '5 loads' : '5 Ladevorgänge'}</option>
-                      <option value="10">{isEn ? '10 loads' : '10 Ladevorgänge'}</option>
-                      <option value="20">{isEn ? '20 loads' : '20 Ladevorgänge'}</option>
-                      <option value="50">{isEn ? '50 loads' : '50 Ladevorgänge'}</option>
+                      {(() => { const suffix = (v: string) => (v === defaults.objectsCacheReloads ? (isEn ? ' (Default)' : ' (Standard)') : ''); return (<>
+                      <option value="off">{(isEn ? 'Off (always fresh)' : 'Aus (immer frisch)') + suffix('off')}</option>
+                      <option value="5">{(isEn ? '5 loads' : '5 Ladevorgänge') + suffix('5')}</option>
+                      <option value="10">{(isEn ? '10 loads' : '10 Ladevorgänge') + suffix('10')}</option>
+                      <option value="20">{(isEn ? '20 loads' : '20 Ladevorgänge') + suffix('20')}</option>
+                      <option value="50">{(isEn ? '50 loads' : '50 Ladevorgänge') + suffix('50')}</option>
+                      </>); })()}
                     </select>
                   </div>
                   <p className="text-[11px] text-gray-400 dark:text-gray-500 leading-relaxed pl-1">
@@ -1143,11 +1174,13 @@ export default function SettingsModal({ namespaceSuggestions = [] }: { namespace
                     </span>
                     <select value={settingsDraft.objectsCacheTTL} onChange={(e) => setSettingsDraft((prev) => ({ ...prev, objectsCacheTTL: e.target.value as 'off'|'1h'|'6h'|'24h'|'7d' }))}
                       className="h-7 px-2 text-xs rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 focus:outline-none focus:ring-1 focus:ring-blue-400">
-                      <option value="off">{isEn ? 'Off (no limit)' : 'Aus (kein Limit)'}</option>
-                      <option value="1h">{isEn ? '1 hour' : '1 Stunde'}</option>
-                      <option value="6h">{isEn ? '6 hours' : '6 Stunden'}</option>
-                      <option value="24h">{isEn ? '24 hours' : '24 Stunden'}</option>
-                      <option value="7d">{isEn ? '7 days' : '7 Tage'}</option>
+                      {(() => { const suffix = (v: string) => (v === defaults.objectsCacheTTL ? (isEn ? ' (Default)' : ' (Standard)') : ''); return (<>
+                      <option value="off">{(isEn ? 'Off (no limit)' : 'Aus (kein Limit)') + suffix('off')}</option>
+                      <option value="1h">{(isEn ? '1 hour' : '1 Stunde') + suffix('1h')}</option>
+                      <option value="6h">{(isEn ? '6 hours' : '6 Stunden') + suffix('6h')}</option>
+                      <option value="24h">{(isEn ? '24 hours' : '24 Stunden') + suffix('24h')}</option>
+                      <option value="7d">{(isEn ? '7 days' : '7 Tage') + suffix('7d')}</option>
+                      </>); })()}
                     </select>
                   </div>
                   <p className="text-[11px] text-gray-400 dark:text-gray-500 leading-relaxed pl-1">
@@ -1158,7 +1191,7 @@ export default function SettingsModal({ namespaceSuggestions = [] }: { namespace
                 </div>
                 <div className="flex flex-col gap-1">
                   <SettingsToggleRow isEn={isEn} labelEn="Fetch state values for visible rows only" labelDe="State-Werte nur für sichtbare Zeilen laden"
-                    value={settingsDraft.loadOnlyVisibleStateValues} onToggle={() => setSettingsDraft((prev) => ({ ...prev, loadOnlyVisibleStateValues: !prev.loadOnlyVisibleStateValues }))} />
+                    value={settingsDraft.loadOnlyVisibleStateValues} onToggle={() => setSettingsDraft((prev) => ({ ...prev, loadOnlyVisibleStateValues: !prev.loadOnlyVisibleStateValues }))} defaultValue={defaults.loadOnlyVisibleStateValues} />
                   <p className="text-[11px] text-gray-400 dark:text-gray-500 leading-relaxed pl-1">
                     {isEn
                       ? 'Reduces request size on large result sets by only fetching values for rows scrolled into view (reported by the table virtualizer), instead of every matching row. Rows scrolled into view briefly show as loading. Off by default — fetches values for all rows.'
@@ -1170,7 +1203,7 @@ export default function SettingsModal({ namespaceSuggestions = [] }: { namespace
                     <span className="text-xs font-medium text-gray-500 dark:text-gray-400">{isEn ? 'Value fetch limit' : 'Wert-Abruf-Limit'}</span>
                     <select value={settingsDraft.pageSize} onChange={(e) => setSettingsDraft((prev) => ({ ...prev, pageSize: parseInt(e.target.value, 10) }))}
                       className="h-7 px-2 text-xs rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 focus:outline-none focus:ring-1 focus:ring-blue-400">
-                      {PAGE_SIZE_OPTIONS.map((n) => <option key={n} value={n}>{n}</option>)}
+                      {PAGE_SIZE_OPTIONS.map((n) => <option key={n} value={n}>{n}{n === defaults.pageSize ? (isEn ? ' (Default)' : ' (Standard)') : ''}</option>)}
                     </select>
                   </div>
                   <p className="text-[11px] text-gray-400 dark:text-gray-500 leading-relaxed pl-1">
@@ -1377,16 +1410,56 @@ function SettingsGroupLabel({ isEn, en, de }: { isEn: boolean; en: string; de: s
   );
 }
 
-function SettingsToggleRow({ isEn, labelEn, labelDe, value, onToggle }: {
-  isEn: boolean; labelEn: string; labelDe: string; value: boolean; onToggle: () => void;
-}) {
+// Small corner dot marking the option that is the shipped default. bg-current so
+// it stays legible on both the selected (filled) and unselected button states.
+function DefaultDot({ show, isEn }: { show: boolean; isEn: boolean }) {
+  if (!show) return null;
+  const title = isEn ? 'Default' : 'Standard';
   return (
-    <div className="flex items-center justify-between">
+    <span
+      title={title}
+      aria-label={title}
+      className="absolute top-1 right-1 w-1 h-1 rounded-full bg-current opacity-60"
+    />
+  );
+}
+
+// Inline pill naming the shipped default value, for controls whose default is a
+// concrete value (a port, a transport) rather than an on/off state.
+function DefaultTag({ isEn, value }: { isEn: boolean; value: string }) {
+  const label = isEn ? 'Default' : 'Standard';
+  return (
+    <span
+      title={`${label}: ${value}`}
+      className="inline-flex items-center px-1.5 py-0.5 rounded-full bg-gray-100 dark:bg-gray-700/50 text-[9px] font-medium uppercase tracking-wide text-gray-400 dark:text-gray-500 whitespace-nowrap"
+    >
+      {label}: {value}
+    </span>
+  );
+}
+
+function SettingsToggleRow({ isEn, labelEn, labelDe, value, onToggle, defaultValue }: {
+  isEn: boolean; labelEn: string; labelDe: string; value: boolean; onToggle: () => void; defaultValue?: boolean;
+}) {
+  const onOff = (v: boolean) => (v ? (isEn ? 'on' : 'an') : (isEn ? 'off' : 'aus'));
+  return (
+    <div className="flex items-center justify-between gap-2">
       <span className="text-xs font-medium text-gray-500 dark:text-gray-400">{isEn ? labelEn : labelDe}</span>
-      <button type="button" onClick={onToggle}
-        className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors ${value ? 'bg-blue-500' : 'bg-gray-300 dark:bg-gray-600'}`}>
-        <span className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow transition-transform ${value ? 'translate-x-5' : 'translate-x-0.5'}`} />
-      </button>
+      <div className="flex items-center gap-2 shrink-0">
+        {defaultValue !== undefined && (
+          <span
+            title={`${isEn ? 'Default' : 'Standard'}: ${onOff(defaultValue)}`}
+            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-gray-100 dark:bg-gray-700/50 text-[9px] font-medium uppercase tracking-wide text-gray-400 dark:text-gray-500 whitespace-nowrap"
+          >
+            {isEn ? 'Default' : 'Standard'}
+            <span className={`w-1.5 h-1.5 rounded-full ${defaultValue ? 'bg-blue-500' : 'bg-gray-300 dark:bg-gray-500'}`} />
+          </span>
+        )}
+        <button type="button" onClick={onToggle}
+          className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors ${value ? 'bg-blue-500' : 'bg-gray-300 dark:bg-gray-600'}`}>
+          <span className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow transition-transform ${value ? 'translate-x-5' : 'translate-x-0.5'}`} />
+        </button>
+      </div>
     </div>
   );
 }
