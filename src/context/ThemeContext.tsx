@@ -21,12 +21,14 @@ function applyTheme(theme: Theme) {
   if (theme === 'catppuccin-mocha') { cl.add('dark'); cl.add('catppuccin-mocha'); }
 }
 
+export const DEFAULT_THEME: Theme = 'catppuccin-mocha';
+
 function migrateTheme(raw: string | null): Theme {
   if (raw === 'obsidian') return 'catppuccin-mocha';
   if (raw === 'catppuccin') return 'catppuccin-frappe';
   const valid: Theme[] = ['light', 'dark', 'abyss', 'catppuccin-frappe', 'catppuccin-macchiato', 'catppuccin-mocha'];
   if (valid.includes(raw as Theme)) return raw as Theme;
-  return 'catppuccin-mocha';
+  return DEFAULT_THEME;
 }
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {

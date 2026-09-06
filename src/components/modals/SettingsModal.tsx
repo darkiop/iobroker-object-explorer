@@ -11,7 +11,7 @@ import { clearObjectsCache, getConnections, setConnections, getActiveConnectionI
 import type { SavedConnection } from '../../api/iobroker';
 import io from 'socket.io-client';
 import { getSocketUrl } from '../../hooks/useSocketIO';
-import { useTheme } from '../../context/ThemeContext';
+import { useTheme, DEFAULT_THEME } from '../../context/ThemeContext';
 import type { Theme } from '../../context/ThemeContext';
 import Modal from '../ui/Modal';
 
@@ -23,7 +23,7 @@ const DATE_FORMAT_OPTIONS: { value: DateFormatSetting; label: string }[] = [
   { value: 'iso', label: 'YYYY-MM-DD HH:mm:ss' },
 ];
 
-function DateFormatDropdown({ value, onChange, defaultValue, isEn }: { value: DateFormatSetting; onChange: (next: DateFormatSetting) => void; defaultValue?: DateFormatSetting; isEn?: boolean }) {
+function DateFormatDropdown({ value, onChange }: { value: DateFormatSetting; onChange: (next: DateFormatSetting) => void }) {
   const [open, setOpen] = useState(false);
   const selected = DATE_FORMAT_OPTIONS.find((opt) => opt.value === value) ?? DATE_FORMAT_OPTIONS[0];
 
@@ -54,7 +54,7 @@ function DateFormatDropdown({ value, onChange, defaultValue, isEn }: { value: Da
                     : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'
                 }`}
               >
-                <span className="font-mono">{opt.label}{opt.value === defaultValue ? (isEn ? ' (Default)' : ' (Standard)') : ''}</span>
+                <span className="font-mono">{opt.label}</span>
                 {active && <Check size={12} />}
               </button>
             );
@@ -299,7 +299,7 @@ export default function SettingsModal({ namespaceSuggestions = [] }: { namespace
                         key={value}
                         type="button"
                         onClick={() => setTheme(value)}
-                        className={`flex-1 flex flex-col items-center gap-1.5 py-2 px-3 rounded border-2 transition-colors ${
+                        className={`relative flex-1 flex flex-col items-center gap-1.5 py-2 px-3 rounded border-2 transition-colors ${
                           theme === value
                             ? 'border-blue-500 ring-1 ring-blue-400/50'
                             : 'border-gray-200 dark:border-gray-700 hover:border-gray-400 dark:hover:border-gray-500'
@@ -307,18 +307,25 @@ export default function SettingsModal({ namespaceSuggestions = [] }: { namespace
                       >
                         <span className={`w-full h-6 rounded text-[10px] flex items-center justify-center font-medium border ${preview}`}>Aa</span>
                         <span className="text-xs text-gray-700 dark:text-gray-300">{isEn ? labelEn : labelDe}</span>
+                        <DefaultDot show={value === DEFAULT_THEME} isEn={isEn} />
                       </button>
                     ))}
                   </div>
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div className="flex flex-col gap-1.5">
-                    <span className="text-xs font-medium text-gray-500 dark:text-gray-400">{isEn ? 'Language' : 'Sprache'}</span>
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-medium text-gray-500 dark:text-gray-400">{isEn ? 'Language' : 'Sprache'}</span>
+                      <DefaultTag isEn={isEn} value={defaults.language === 'en' ? 'English' : 'Deutsch'} />
+                    </div>
                     <LanguageDropdown value={settingsDraft.language} onChange={handleLanguageChangeDraft} fullWidth />
                   </div>
                   <div className="flex flex-col gap-1.5">
-                    <span className="text-xs font-medium text-gray-500 dark:text-gray-400">{isEn ? 'Date format' : 'Datumsformat'}</span>
-                    <DateFormatDropdown value={settingsDraft.dateFormat} onChange={(dateFormat) => setSettingsDraft((prev) => ({ ...prev, dateFormat }))} defaultValue={defaults.dateFormat} isEn={isEn} />
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-medium text-gray-500 dark:text-gray-400">{isEn ? 'Date format' : 'Datumsformat'}</span>
+                      <DefaultTag isEn={isEn} value={DATE_FORMAT_OPTIONS.find((o) => o.value === defaults.dateFormat)?.label ?? ''} />
+                    </div>
+                    <DateFormatDropdown value={settingsDraft.dateFormat} onChange={(dateFormat) => setSettingsDraft((prev) => ({ ...prev, dateFormat }))} />
                   </div>
                 </div>
               </div>
@@ -639,15 +646,16 @@ export default function SettingsModal({ namespaceSuggestions = [] }: { namespace
                 <SettingsGroupLabel isEn={isEn} en="Sidebar tree" de="Seitenbaum" />
                 <div className="flex flex-col gap-1">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-medium text-gray-500 dark:text-gray-400">{isEn ? 'Count badge' : 'Anzahl-Badge'}</span>
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-medium text-gray-500 dark:text-gray-400">{isEn ? 'Count badge' : 'Anzahl-Badge'}</span>
+                      <DefaultTag isEn={isEn} value={isEn ? 'Objects only' : 'Nur Objekte'} />
+                    </div>
                     <select value={settingsDraft.treeCountMode} onChange={(e) => setSettingsDraft((prev) => ({ ...prev, treeCountMode: e.target.value as 'off'|'states'|'objects'|'both' }))}
                       className="h-7 px-2 text-xs rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 focus:outline-none focus:ring-1 focus:ring-blue-400">
-                      {(() => { const suffix = (v: string) => (v === defaults.treeCountMode ? (isEn ? ' (Default)' : ' (Standard)') : ''); return (<>
-                      <option value="off">{(isEn ? 'Off' : 'Aus') + suffix('off')}</option>
-                      <option value="objects">{(isEn ? 'Objects only' : 'Nur Objekte') + suffix('objects')}</option>
-                      <option value="states">{(isEn ? 'States only' : 'Nur States') + suffix('states')}</option>
-                      <option value="both">{(isEn ? 'Both (States / Objects)' : 'Beides (States / Objekte)') + suffix('both')}</option>
-                      </>); })()}
+                      <option value="off">{isEn ? 'Off' : 'Aus'}</option>
+                      <option value="objects">{isEn ? 'Objects only' : 'Nur Objekte'}</option>
+                      <option value="states">{isEn ? 'States only' : 'Nur States'}</option>
+                      <option value="both">{isEn ? 'Both (States / Objects)' : 'Beides (States / Objekte)'}</option>
                     </select>
                   </div>
                   <p className="text-[11px] text-gray-400 dark:text-gray-500 leading-relaxed pl-1">
@@ -1127,16 +1135,17 @@ export default function SettingsModal({ namespaceSuggestions = [] }: { namespace
                 <SettingsGroupLabel isEn={isEn} en="Data" de="Daten" />
                 <div className="flex flex-col gap-1">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-medium text-gray-500 dark:text-gray-400">{isEn ? 'Auto-refresh objects' : 'Objekte auto-aktualisieren'}</span>
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-medium text-gray-500 dark:text-gray-400">{isEn ? 'Auto-refresh objects' : 'Objekte auto-aktualisieren'}</span>
+                      <DefaultTag isEn={isEn} value={isEn ? 'Off' : 'Aus'} />
+                    </div>
                     <select value={settingsDraft.objectsRefreshInterval} onChange={(e) => setSettingsDraft((prev) => ({ ...prev, objectsRefreshInterval: e.target.value as 'off'|'30s'|'1m'|'5m'|'10m' }))}
                       className="h-7 px-2 text-xs rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 focus:outline-none focus:ring-1 focus:ring-blue-400">
-                      {(() => { const suffix = (v: string) => (v === defaults.objectsRefreshInterval ? (isEn ? ' (Default)' : ' (Standard)') : ''); return (<>
-                      <option value="off">{(isEn ? 'Off' : 'Aus') + suffix('off')}</option>
-                      <option value="30s">{'30s' + suffix('30s')}</option>
-                      <option value="1m">{'1m' + suffix('1m')}</option>
-                      <option value="5m">{'5m' + suffix('5m')}</option>
-                      <option value="10m">{'10m' + suffix('10m')}</option>
-                      </>); })()}
+                      <option value="off">{isEn ? 'Off' : 'Aus'}</option>
+                      <option value="30s">30s</option>
+                      <option value="1m">1m</option>
+                      <option value="5m">5m</option>
+                      <option value="10m">10m</option>
                     </select>
                   </div>
                   <p className="text-[11px] text-gray-400 dark:text-gray-500 leading-relaxed pl-1">
@@ -1147,18 +1156,19 @@ export default function SettingsModal({ namespaceSuggestions = [] }: { namespace
                 </div>
                 <div className="flex flex-col gap-1">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-medium text-gray-500 dark:text-gray-400">
-                      {isEn ? 'Reuse cache for up to' : 'Cache wiederverwenden für bis zu'}
-                    </span>
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-medium text-gray-500 dark:text-gray-400">
+                        {isEn ? 'Reuse cache for up to' : 'Cache wiederverwenden für bis zu'}
+                      </span>
+                      <DefaultTag isEn={isEn} value={isEn ? '10 loads' : '10 Ladevorgänge'} />
+                    </div>
                     <select value={settingsDraft.objectsCacheReloads} onChange={(e) => setSettingsDraft((prev) => ({ ...prev, objectsCacheReloads: e.target.value as 'off'|'5'|'10'|'20'|'50' }))}
                       className="h-7 px-2 text-xs rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 focus:outline-none focus:ring-1 focus:ring-blue-400">
-                      {(() => { const suffix = (v: string) => (v === defaults.objectsCacheReloads ? (isEn ? ' (Default)' : ' (Standard)') : ''); return (<>
-                      <option value="off">{(isEn ? 'Off (always fresh)' : 'Aus (immer frisch)') + suffix('off')}</option>
-                      <option value="5">{(isEn ? '5 loads' : '5 Ladevorgänge') + suffix('5')}</option>
-                      <option value="10">{(isEn ? '10 loads' : '10 Ladevorgänge') + suffix('10')}</option>
-                      <option value="20">{(isEn ? '20 loads' : '20 Ladevorgänge') + suffix('20')}</option>
-                      <option value="50">{(isEn ? '50 loads' : '50 Ladevorgänge') + suffix('50')}</option>
-                      </>); })()}
+                      <option value="off">{isEn ? 'Off (always fresh)' : 'Aus (immer frisch)'}</option>
+                      <option value="5">{isEn ? '5 loads' : '5 Ladevorgänge'}</option>
+                      <option value="10">{isEn ? '10 loads' : '10 Ladevorgänge'}</option>
+                      <option value="20">{isEn ? '20 loads' : '20 Ladevorgänge'}</option>
+                      <option value="50">{isEn ? '50 loads' : '50 Ladevorgänge'}</option>
                     </select>
                   </div>
                   <p className="text-[11px] text-gray-400 dark:text-gray-500 leading-relaxed pl-1">
@@ -1169,18 +1179,19 @@ export default function SettingsModal({ namespaceSuggestions = [] }: { namespace
                 </div>
                 <div className="flex flex-col gap-1">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-medium text-gray-500 dark:text-gray-400">
-                      {isEn ? 'Max. cache age' : 'Max. Cache-Alter'}
-                    </span>
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-medium text-gray-500 dark:text-gray-400">
+                        {isEn ? 'Max. cache age' : 'Max. Cache-Alter'}
+                      </span>
+                      <DefaultTag isEn={isEn} value={isEn ? '24 hours' : '24 Stunden'} />
+                    </div>
                     <select value={settingsDraft.objectsCacheTTL} onChange={(e) => setSettingsDraft((prev) => ({ ...prev, objectsCacheTTL: e.target.value as 'off'|'1h'|'6h'|'24h'|'7d' }))}
                       className="h-7 px-2 text-xs rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 focus:outline-none focus:ring-1 focus:ring-blue-400">
-                      {(() => { const suffix = (v: string) => (v === defaults.objectsCacheTTL ? (isEn ? ' (Default)' : ' (Standard)') : ''); return (<>
-                      <option value="off">{(isEn ? 'Off (no limit)' : 'Aus (kein Limit)') + suffix('off')}</option>
-                      <option value="1h">{(isEn ? '1 hour' : '1 Stunde') + suffix('1h')}</option>
-                      <option value="6h">{(isEn ? '6 hours' : '6 Stunden') + suffix('6h')}</option>
-                      <option value="24h">{(isEn ? '24 hours' : '24 Stunden') + suffix('24h')}</option>
-                      <option value="7d">{(isEn ? '7 days' : '7 Tage') + suffix('7d')}</option>
-                      </>); })()}
+                      <option value="off">{isEn ? 'Off (no limit)' : 'Aus (kein Limit)'}</option>
+                      <option value="1h">{isEn ? '1 hour' : '1 Stunde'}</option>
+                      <option value="6h">{isEn ? '6 hours' : '6 Stunden'}</option>
+                      <option value="24h">{isEn ? '24 hours' : '24 Stunden'}</option>
+                      <option value="7d">{isEn ? '7 days' : '7 Tage'}</option>
                     </select>
                   </div>
                   <p className="text-[11px] text-gray-400 dark:text-gray-500 leading-relaxed pl-1">
@@ -1200,10 +1211,13 @@ export default function SettingsModal({ namespaceSuggestions = [] }: { namespace
                 </div>
                 <div className="flex flex-col gap-1">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-medium text-gray-500 dark:text-gray-400">{isEn ? 'Value fetch limit' : 'Wert-Abruf-Limit'}</span>
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-medium text-gray-500 dark:text-gray-400">{isEn ? 'Value fetch limit' : 'Wert-Abruf-Limit'}</span>
+                      <DefaultTag isEn={isEn} value={String(defaults.pageSize)} />
+                    </div>
                     <select value={settingsDraft.pageSize} onChange={(e) => setSettingsDraft((prev) => ({ ...prev, pageSize: parseInt(e.target.value, 10) }))}
                       className="h-7 px-2 text-xs rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 focus:outline-none focus:ring-1 focus:ring-blue-400">
-                      {PAGE_SIZE_OPTIONS.map((n) => <option key={n} value={n}>{n}{n === defaults.pageSize ? (isEn ? ' (Default)' : ' (Standard)') : ''}</option>)}
+                      {PAGE_SIZE_OPTIONS.map((n) => <option key={n} value={n}>{n}</option>)}
                     </select>
                   </div>
                   <p className="text-[11px] text-gray-400 dark:text-gray-500 leading-relaxed pl-1">
@@ -1419,7 +1433,7 @@ function DefaultDot({ show, isEn }: { show: boolean; isEn: boolean }) {
     <span
       title={title}
       aria-label={title}
-      className="absolute top-1 right-1 w-1 h-1 rounded-full bg-current opacity-60"
+      className="absolute top-1 right-1 w-2 h-2 rounded-full bg-blue-400 ring-1 ring-white/80 shadow-[0_0_6px_1px] shadow-blue-400/70"
     />
   );
 }
