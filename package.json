@@ -1,8 +1,19 @@
 {
   "name": "iobroker-object-explorer",
   "private": true,
-  "version": "0.0.0",
+  "version": "1.0.0",
   "type": "module",
+  "description": "A fast React SPA for browsing and editing ioBroker objects and states via the REST API — virtualized table, hierarchical tree, object editor, alias tooling, history charts and SQL database analysis.",
+  "author": "darkiop",
+  "license": "MIT",
+  "homepage": "https://github.com/darkiop/iobroker-object-explorer#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/darkiop/iobroker-object-explorer.git"
+  },
+  "bugs": {
+    "url": "https://github.com/darkiop/iobroker-object-explorer/issues"
+  },
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
