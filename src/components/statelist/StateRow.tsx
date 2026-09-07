@@ -538,7 +538,6 @@ const StateRow = React.memo(function StateRow({
           locked={editLocked}
         />
       )}
-      {show('type') && <EditableTypeCell id={id} typeValue={obj?.common?.type || ''} objType={obj?.type} language={language} locked={editLocked} />}
       {show('role') && <EditableRoleCell id={id} role={obj?.common?.role || ''} objType={obj?.type} suggestions={roles} language={language} locked={editLocked} />}
       {show('value') && (obj?.type === 'folder' || obj?.type === 'device' || obj?.type === 'channel' ? <td data-col="value" /> : <EditableValueCell id={id} state={state} obj={obj} expertMode={expertMode} onOpen={onOpenValueModal} language={language} unitSuffix={showUnitInValue ? unit : undefined} showTypeInValue={showTypeInValue} showAckInValue={showAckInValue} locked={editLocked} />)}
       {show('unit') && (obj?.type === 'folder' || obj?.type === 'device' || obj?.type === 'channel' ? <td data-col="unit" /> : <EditableUnitCell id={id} unit={unit} suggestions={units} language={language} locked={editLocked} />)}
@@ -553,6 +552,7 @@ const StateRow = React.memo(function StateRow({
           ) : null}
         </td>
       )}
+      {show('type') && <EditableTypeCell id={id} typeValue={obj?.common?.type || ''} objType={obj?.type} language={language} locked={editLocked} />}
       {show('ts') && (
         <td data-col="ts" className="px-3 py-(--row-py) text-gray-400 dark:text-gray-500 text-(length:--oe-fs) font-mono overflow-hidden">
           <span className="truncate block">{state ? formatTimestamp(state.ts, dateFormat) : ''}</span>
