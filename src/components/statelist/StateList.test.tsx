@@ -73,7 +73,7 @@ import { PanelContextProvider, type PanelContextValue } from '../../context/Pane
 import { CommandProvider } from '../../context/CommandContext';
 import { FilterContextProvider } from '../../context/FilterContext';
 import { SelectionContextProvider, useSelectionContext } from '../../context/SelectionContext';
-import { UIContextProvider } from '../../context/UIContext';
+import { UIContextProvider, ROW_PADDING_Y } from '../../context/UIContext';
 import { ToastProvider } from '../../context/ToastContext';
 
 // ── Environment ────────────────────────────────────────────────────────────
@@ -248,6 +248,15 @@ describe('StateList — group separator row', () => {
     const { container: root } = renderList();
     fireEvent.click(pencilButton(root)!);
     expect(probe()).toBe('test|open');
+  });
+
+  // The row-height setting drives --row-py; the separator row used to hardcode
+  // py-1.5 and ignored it, so only value rows resized. It must carry the same
+  // --row-py the state rows get (default rowHeight = 'comfortable').
+  it('stamps --row-py on the separator row so row height applies to it too', () => {
+    const { container: root } = renderList();
+    const sep = root.querySelector('tbody tr.group\\/sep') as HTMLElement;
+    expect(sep.style.getPropertyValue('--row-py')).toBe(ROW_PADDING_Y.comfortable);
   });
 });
 

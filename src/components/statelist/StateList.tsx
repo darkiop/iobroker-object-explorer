@@ -38,7 +38,7 @@ import EditableFunctionCell from '../cells/EditableFunctionCell';
 import EditableNameCell from '../cells/EditableNameCell';
 import { getObjectName, nextArrowSelection, ancestorPrefixesToExpand, getSepRowHighlight, buildDisplayItems, navigationOrder, virtualSpacers, type DisplayItem } from './StateListUtils';
 import { DEL_COL_WIDTH, VIRTUAL_OVERSCAN, REFIT_MIN_DELTA_PX, REFIT_DEBOUNCE_MS } from './StateListConstants';
-import { ROW_HEIGHT_PX, FONT_ROW_BONUS_PX } from '../../context/UIContext';
+import { ROW_HEIGHT_PX, FONT_ROW_BONUS_PX, ROW_PADDING_Y } from '../../context/UIContext';
 import { useColumnResize, LS_WIDTHS_KEY } from '../../hooks/useColumnResize';
 import { useBatchEdit } from '../../hooks/useBatchEdit';
 
@@ -1286,6 +1286,7 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
                 return (
                   <tr key={`sep_${item.prefix}`}
                     data-index={rowIndex}
+                    style={{ '--row-py': ROW_PADDING_Y[appSettings.rowHeight] } as React.CSSProperties}
                     onDragOver={isSepDropTarget ? (e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; if (dropHoverPrefix !== item.prefix) setDropHoverPrefix(item.prefix); } : undefined}
                     onDragEnter={isSepDropTarget ? (e) => { e.preventDefault(); setDropHoverPrefix(item.prefix); } : undefined}
                     onDragLeave={isSepDropTarget ? (e) => { if (!(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node)) setDropHoverPrefix((p) => p === item.prefix ? null : p); } : undefined}
@@ -1375,7 +1376,7 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
                         }
                       }
                     }}>
-                    <td className={`py-1.5 ${sepCellBg} border-y border-gray-200/80 dark:border-gray-700/60 transition-colors text-center`} style={{ width: DEL_COL_WIDTH, minWidth: DEL_COL_WIDTH }}>
+                    <td className={`py-(--row-py) ${sepCellBg} border-y border-gray-200/80 dark:border-gray-700/60 transition-colors text-center`} style={{ width: DEL_COL_WIDTH, minWidth: DEL_COL_WIDTH }}>
                       {item.prefix && (() => {
                         const prefix = item.prefix;
                         const subtreeIds = ids.filter((id) => id === prefix || id.startsWith(prefix + '.'));
@@ -1402,7 +1403,7 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
                         );
                       })()}
                     </td>
-                    <td colSpan={Math.max(1, (_sepNameBeforeType ? (_sepMainSpanWithName || 1) : (_sepMainSpan || rowColSpan + 1)) - 1)} className={`py-1.5 ${sepCellBg} border-y border-gray-200/80 dark:border-gray-700/60 transition-colors`} style={{ paddingLeft: 12 + item.depth * 10, paddingRight: 12 }}>
+                    <td colSpan={Math.max(1, (_sepNameBeforeType ? (_sepMainSpanWithName || 1) : (_sepMainSpan || rowColSpan + 1)) - 1)} className={`py-(--row-py) ${sepCellBg} border-y border-gray-200/80 dark:border-gray-700/60 transition-colors`} style={{ paddingLeft: 12 + item.depth * 10, paddingRight: 12 }}>
                       <div className="flex items-center gap-2">
                         {(collapsedPrefixes === null || collapsedPrefixes.has(item.prefix) || collapsingPrefixes.has(item.prefix))
                           ? <ChevronRight size={14} className="oe-i-lg text-gray-400 dark:text-gray-500 shrink-0" />
@@ -1500,7 +1501,7 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
                       return <>
                         {sepObj
                           ? <EditableNameCell key="name" id={item.prefix} name={label} showDesc={false} textClassName="text-(length:--oe-fs) text-gray-600 dark:text-gray-300" tdClassName={`${sepCellBg} border-y border-gray-200/80 dark:border-gray-700/60 transition-colors`} language={language} />
-                          : <td key="name" style={{ width: nw, minWidth: nw }} className={`px-3 py-1.5 ${sepCellBg} border-y border-gray-200/80 dark:border-gray-700/60 transition-colors text-(length:--oe-fs) align-middle text-gray-600 dark:text-gray-300`}>
+                          : <td key="name" style={{ width: nw, minWidth: nw }} className={`px-3 py-(--row-py) ${sepCellBg} border-y border-gray-200/80 dark:border-gray-700/60 transition-colors text-(length:--oe-fs) align-middle text-gray-600 dark:text-gray-300`}>
                               <Tooltip content={label || undefined}>
                                 <div className="flex items-center gap-1.5 truncate">
                                   {iconUrl && <img src={iconUrl} alt="" className="w-4 h-4 shrink-0 object-contain" onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }} />}
@@ -1516,7 +1517,7 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
                       // allObjects only fills in after phase 2; fall back to the filtered map
                       // so type/role are not blank while the full map is still loading.
                       const sepObj = allObjects[item.prefix] ?? objects[item.prefix];
-                      const sepCellClass = `px-3 py-1.5 ${sepCellBg} border-y border-gray-200/80 dark:border-gray-700/60 transition-colors`;
+                      const sepCellClass = `px-3 py-(--row-py) ${sepCellBg} border-y border-gray-200/80 dark:border-gray-700/60 transition-colors`;
                       return _sepDetailCols.map((k) => {
                         const w = colWidths[k];
                         if (k === 'room') {
