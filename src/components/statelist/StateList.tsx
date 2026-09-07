@@ -105,7 +105,7 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
   const { appSettings, expertMode, scriptUsedIds, scriptsFetching, scriptLastUpdated, setScriptUsedIds, setConfirmScriptRefresh, handleToggleGroupByPath: _handleToggleGroupByPath, persistSettings } = useAppSettingsContext();
   const onToggleGroupByPath = onToggleGroupByPathOverride ?? _handleToggleGroupByPath;
 
-  const { language = 'en', dateFormat = 'de', visibleCols: settingsVisibleCols, toolbarLabels = true, tableFontSize = 'normal', showDesc = true, groupByPath: settingsGroupByPath = false, shortenGroupPaths = true, showObjectIcons = false, showObjectTypeIcons = true, customDefaultWidths, customMinWidths, customMaxWidths, animateGroupExpand = false, hideAliasSubRows = false, showUnitInValue = false } = appSettings;
+  const { language = 'en', dateFormat = 'de', visibleCols: settingsVisibleCols, toolbarLabels = true, tableFontSize = 'normal', showDesc = true, groupByPath: settingsGroupByPath = false, shortenGroupPaths = true, showObjectIcons = false, showObjectTypeIcons = true, customDefaultWidths, customMinWidths, customMaxWidths, animateGroupExpand = false, hideAliasSubRows = false, showUnitInValue = false, showAckInValue = true, showTypeInValue = true } = appSettings;
   const groupByPath = groupByPathOverride !== undefined ? groupByPathOverride : settingsGroupByPath;
   const onOpenEnumManager = React.useCallback(() => setEnumManagerOpen(true), [setEnumManagerOpen]);
   const onOpenAliasReplace = React.useCallback((initialStr?: string) => setAliasReplaceInitialStr(initialStr ?? null), [setAliasReplaceInitialStr]);
@@ -1648,6 +1648,8 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
                   showDesc={showDesc} showObjectTypeIcons={showObjectTypeIcons}
                   hideAliasSubRows={hideAliasSubRows}
                   showUnitInValue={showUnitInValue}
+                  showAckInValue={showAckInValue}
+                  showTypeInValue={showTypeInValue}
                   dragEnabled={dragEnabled}
                   onDropAlias={onDropAlias}
                   depth={item.depth}

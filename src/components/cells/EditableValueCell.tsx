@@ -16,7 +16,8 @@ const EditableValueCell = React.memo(function EditableValueCell({
   onOpen,
   language = 'en',
   unitSuffix,
-  showTypeIcon = true,
+  showTypeInValue = true,
+  showAckInValue = true,
   locked = false,
 }: {
   id: string;
@@ -26,7 +27,10 @@ const EditableValueCell = React.memo(function EditableValueCell({
   onOpen: (id: string) => void;
   language?: 'en' | 'de';
   unitSuffix?: string;
-  showTypeIcon?: boolean;
+  /** Show the object-type icon inside the Value cell (independent of showObjectTypeIcons). */
+  showTypeInValue?: boolean;
+  /** Show the ack indicator dot inside the Value cell (independent of the Ack column). */
+  showAckInValue?: boolean;
   /** True while the drawer is the open editing surface — suppresses the Edit
    *  value affordance (pencil, click-to-open). ValueEditModal is a separate
    *  dialog rather than an inline dropdown, but is locked too for consistency:
@@ -100,7 +104,7 @@ const EditableValueCell = React.memo(function EditableValueCell({
               </button>
             </Tooltip>
           )}
-          {showTypeIcon && obj?.common?.type && (
+          {showTypeInValue && obj?.common?.type && (
             <Tooltip content={obj.common.type}>
               <span className="inline-flex shrink-0"><TypeIcon type={obj.common.type} /></span>
             </Tooltip>
@@ -110,7 +114,7 @@ const EditableValueCell = React.memo(function EditableValueCell({
               <Lock size={11} className="oe-i-sm text-red-500 dark:text-red-400 shrink-0" />
             </Tooltip>
           )}
-          {state && (
+          {showAckInValue && state && (
             <Tooltip content={state.ack ? (isEn ? 'Acknowledged' : 'Bestätigt') : (isEn ? 'Not acknowledged' : 'Nicht bestätigt')}>
               <span
                 className={`inline-block w-2 h-2 rounded-full shrink-0 ${state.ack ? 'bg-green-500' : 'bg-yellow-500'}`}
@@ -139,7 +143,7 @@ const EditableValueCell = React.memo(function EditableValueCell({
       onClick={locked ? (e) => e.stopPropagation() : (e) => { e.stopPropagation(); onOpen(id); }}
     >
       <div className={`flex items-center justify-start gap-1 ${valueColor}`}>
-        {showTypeIcon && obj?.common?.type && (
+        {showTypeInValue && obj?.common?.type && (
           <Tooltip content={obj.common.type}>
             <span className="inline-flex shrink-0"><TypeIcon type={obj.common.type} /></span>
           </Tooltip>
@@ -167,7 +171,7 @@ const EditableValueCell = React.memo(function EditableValueCell({
           const truncated = display.length > 20 ? display.slice(0, 20) + '…' : display;
           return <Tooltip content={display}><span>{truncated}</span></Tooltip>;
         })() : <span className="text-gray-300 dark:text-gray-600">…</span>}
-        {state && (
+        {showAckInValue && state && (
           <Tooltip content={state.ack ? (isEn ? 'Acknowledged' : 'Bestätigt') : (isEn ? 'Not acknowledged' : 'Nicht bestätigt')}>
             <span
               className={`inline-block w-2 h-2 rounded-full shrink-0 ${state.ack ? 'bg-green-500' : 'bg-yellow-500'}`}

@@ -22,6 +22,9 @@ ioBroker objects and states over the REST API.
 ### Table
 - Virtualized, sortable, resizable, groupable table with per-column filters and column picker.
 - Threshold highlighting, value/room/function color coding, configurable font size and density.
+- Value column: toggle unit, ack indicator and object-type icon inside the cell
+  (`showUnitInValue`, `showAckInValue`, `showTypeInValue`), each independent of the
+  standalone Unit / Ack / Type column.
 - All layout state persisted to localStorage.
 
 ### Object Editor

@@ -69,6 +69,8 @@ export interface StateRowProps {
   showObjectTypeIcons?: boolean;
   hideAliasSubRows?: boolean;
   showUnitInValue?: boolean;
+  showAckInValue?: boolean;
+  showTypeInValue?: boolean;
   depth?: number;
   displayId?: string;
   animateEnter?: boolean;
@@ -103,7 +105,7 @@ const StateRow = React.memo(function StateRow({
   onSelect, onEditClick, onCheck, onContextMenu, onHistoryClick, onScriptsClick, onCustomClick, onAliasClick, onSmartNameClick, onNavigateTo, onDeleteClick, onEditJson,
   onSelectRoom, onSelectFunction, onOpenValueModal,
   roomEditForced, fnEditForced, onRoomEditEnd, onFnEditEnd,
-  dateFormat, language, expertMode, isFocused, showDesc = true, showObjectTypeIcons = true, hideAliasSubRows = false, showUnitInValue = false, scriptSources, depth = 0, displayId, animateEnter, animateExit, dragEnabled = false, onDropAlias, rowHeight = 'comfortable', rowIndex, measureRef,
+  dateFormat, language, expertMode, isFocused, showDesc = true, showObjectTypeIcons = true, hideAliasSubRows = false, showUnitInValue = false, showAckInValue = true, showTypeInValue = true, scriptSources, depth = 0, displayId, animateEnter, animateExit, dragEnabled = false, onDropAlias, rowHeight = 'comfortable', rowIndex, measureRef,
 }: StateRowProps) {
   const isEn = language === 'en';
   const trRef = useRef<HTMLTableRowElement | null>(null);
@@ -538,7 +540,7 @@ const StateRow = React.memo(function StateRow({
       )}
       {show('type') && <EditableTypeCell id={id} typeValue={obj?.common?.type || ''} objType={obj?.type} language={language} locked={editLocked} />}
       {show('role') && <EditableRoleCell id={id} role={obj?.common?.role || ''} objType={obj?.type} suggestions={roles} language={language} locked={editLocked} />}
-      {show('value') && (obj?.type === 'folder' || obj?.type === 'device' || obj?.type === 'channel' ? <td data-col="value" /> : <EditableValueCell id={id} state={state} obj={obj} expertMode={expertMode} onOpen={onOpenValueModal} language={language} unitSuffix={showUnitInValue ? unit : undefined} showTypeIcon={showObjectTypeIcons} locked={editLocked} />)}
+      {show('value') && (obj?.type === 'folder' || obj?.type === 'device' || obj?.type === 'channel' ? <td data-col="value" /> : <EditableValueCell id={id} state={state} obj={obj} expertMode={expertMode} onOpen={onOpenValueModal} language={language} unitSuffix={showUnitInValue ? unit : undefined} showTypeInValue={showTypeInValue} showAckInValue={showAckInValue} locked={editLocked} />)}
       {show('unit') && (obj?.type === 'folder' || obj?.type === 'device' || obj?.type === 'channel' ? <td data-col="unit" /> : <EditableUnitCell id={id} unit={unit} suggestions={units} language={language} locked={editLocked} />)}
       {show('ack') && (
         <td data-col="ack" className="px-3 py-(--row-py)">
@@ -618,6 +620,8 @@ const StateRow = React.memo(function StateRow({
     prev.showDesc === next.showDesc &&
     prev.showObjectTypeIcons === next.showObjectTypeIcons &&
     prev.showUnitInValue === next.showUnitInValue &&
+    prev.showAckInValue === next.showAckInValue &&
+    prev.showTypeInValue === next.showTypeInValue &&
     // The script column renders off this map, so a finished script scan has to
     // reach mounted rows.
     prev.scriptSources === next.scriptSources &&

@@ -91,6 +91,15 @@ export interface AppSettings {
   /** When on, the unit (common.unit) is appended to the value in the Value column
    *  so the unit is visible even when the Unit column is hidden. Off by default. */
   showUnitInValue: boolean;
+  /** When on, the ack indicator (green/yellow dot) is shown inside the Value column.
+   *  On by default (matches the pre-toggle behaviour where the dot was always shown).
+   *  Independent of the standalone Ack column. */
+  showAckInValue: boolean;
+  /** When on, the object-type icon is shown inside the Value column. On by default
+   *  (matches the pre-toggle behaviour, previously governed by showObjectTypeIcons).
+   *  Independent of both the standalone Type column and showObjectTypeIcons, which now
+   *  only governs the device/channel/folder icons in the ID column. */
+  showTypeInValue: boolean;
   /** When non-empty, only objects whose IDs start with one of these prefixes are fetched.
    *  Reduces data size for installs with large adapters you don't need to browse.
    *  Enums (rooms/functions) are always fetched regardless of this setting.
@@ -167,6 +176,8 @@ export function getDefaultAppSettings(): AppSettings {
     objectsCacheTTL: '24h',
     loadOnlyVisibleStateValues: false,
     showUnitInValue: true,
+    showAckInValue: true,
+    showTypeInValue: true,
     includeIdPrefixes: [],
     dragDropEnabled: false,
     drawerWidth: DRAWER_WIDTH_DEFAULT,
@@ -281,6 +292,8 @@ export function loadAppSettings(): AppSettings {
       objectsCacheTTL: (['off','1h','6h','24h','7d'] as const).includes(parsed.objectsCacheTTL as 'off'|'1h'|'6h'|'24h'|'7d') ? parsed.objectsCacheTTL as 'off'|'1h'|'6h'|'24h'|'7d' : '24h',
       loadOnlyVisibleStateValues: parsed.loadOnlyVisibleStateValues === true,
       showUnitInValue: parsed.showUnitInValue !== false,
+      showAckInValue: parsed.showAckInValue !== false,
+      showTypeInValue: parsed.showTypeInValue !== false,
       includeIdPrefixes: Array.isArray(parsed.includeIdPrefixes)
         ? parsed.includeIdPrefixes.filter((x): x is string => typeof x === 'string' && x.length > 0)
         : [],

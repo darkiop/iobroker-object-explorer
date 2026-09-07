@@ -155,6 +155,8 @@ export default function SettingsModal({ namespaceSuggestions = [] }: { namespace
       realtimeTransport: settingsDraft.realtimeTransport,
       socketHost: settingsDraft.socketHost.trim(),
       showUnitInValue: settingsDraft.showUnitInValue ?? false,
+      showAckInValue: settingsDraft.showAckInValue ?? true,
+      showTypeInValue: settingsDraft.showTypeInValue ?? true,
       includeIdPrefixes: settingsDraft.includeIdPrefixes ?? [],
       dragDropEnabled: settingsDraft.dragDropEnabled ?? false,
       drawerWidth: appSettings.drawerWidth,
@@ -520,6 +522,24 @@ export default function SettingsModal({ namespaceSuggestions = [] }: { namespace
                       {isEn
                         ? 'Appends the unit (e.g. "°C", "W") directly after the value in the Value column — useful when the Unit column is hidden.'
                         : 'Hängt die Einheit (z. B. „°C", „W") direkt hinter den Wert in der Wert-Spalte — nützlich wenn die Einheit-Spalte ausgeblendet ist.'}
+                    </p>
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <SettingsToggleRow isEn={isEn} labelEn="Show ack in Value column" labelDe="Ack in der Wert-Spalte anzeigen"
+                      value={settingsDraft.showAckInValue ?? true} onToggle={() => setSettingsDraft((prev) => ({ ...prev, showAckInValue: !(prev.showAckInValue ?? true) }))} defaultValue={defaults.showAckInValue} />
+                    <p className="text-[11px] text-gray-400 dark:text-gray-500 leading-relaxed">
+                      {isEn
+                        ? 'Shows the acknowledged indicator (green/yellow dot) inside the Value column — independent of the standalone Ack column.'
+                        : 'Zeigt den Ack-Indikator (grüner/gelber Punkt) in der Wert-Spalte — unabhängig von der separaten Ack-Spalte.'}
+                    </p>
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <SettingsToggleRow isEn={isEn} labelEn="Show type in Value column" labelDe="Typ in der Wert-Spalte anzeigen"
+                      value={settingsDraft.showTypeInValue ?? true} onToggle={() => setSettingsDraft((prev) => ({ ...prev, showTypeInValue: !(prev.showTypeInValue ?? true) }))} defaultValue={defaults.showTypeInValue} />
+                    <p className="text-[11px] text-gray-400 dark:text-gray-500 leading-relaxed">
+                      {isEn
+                        ? 'Shows the object-type icon inside the Value column — independent of the standalone Type column.'
+                        : 'Zeigt das Objekttyp-Icon in der Wert-Spalte — unabhängig von der separaten Typ-Spalte.'}
                     </p>
                   </div>
                 </div>

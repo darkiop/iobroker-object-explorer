@@ -252,7 +252,7 @@ Grenzen: Objekt zuerst wiederherstellen, dann die History — ohne Datenpunkt in
 
 - Connection: ioBroker host, Socket.io host/port, admin port, realtime transport
 - Display: language (DE/EN), date format (DE/US/ISO), font size (table + tree), row height, tree counter mode, description on/off, grouping by path, tree view mode, object icons, group-expand animation
-- Columns: pick visible columns, custom widths, show unit in the value column (`showUnitInValue`)
+- Columns: pick visible columns, custom widths, show unit / ack / type in the value column (`showUnitInValue`, `showAckInValue`, `showTypeInValue`) — each independent of the standalone Unit / Ack / Type column
 - Object editor as a dialog (`editorAsModal`, off by default): switches the editor from the resizable drawer to the pre-drawer full-screen dialog; takes effect the next time the editor opens. Has no visible effect with dual-pane view on — dual-pane forces the dialog either way
 - Filters: configurable quick-filter buttons, include script IDs, load only visible state values (`loadOnlyVisibleStateValues`), ID prefix filter (`includeIdPrefixes`), default alias filter on startup
 - Performance: object auto-refresh, cache settings (reloads + TTL)

@@ -48,6 +48,8 @@ interface RowOverrides {
   obj?: Omit<typeof baseObj, 'common'> & { common: typeof baseObj.common & { desc?: string; write?: boolean } };
   state?: Omit<typeof rowState, 'val'> & { val: unknown };
   visibleCols?: SortKey[];
+  showAckInValue?: boolean;
+  showTypeInValue?: boolean;
 }
 
 function rowTree(qc: QueryClient, overrides: RowOverrides = {}) {
@@ -70,6 +72,8 @@ function rowTree(qc: QueryClient, overrides: RowOverrides = {}) {
             aliasIds={undefined}
             ownTargetExists={false}
             visibleCols={overrides.visibleCols ?? visibleCols}
+            showAckInValue={overrides.showAckInValue}
+            showTypeInValue={overrides.showTypeInValue}
             colWidths={colWidths}
             roles={roles}
             units={emptyStrings}
@@ -262,6 +266,39 @@ describe('StateRow', () => {
 
       const tr = container.querySelector('tr') as HTMLTableRowElement;
       expect(tr.style.getPropertyValue('--row-py')).toBe(ROW_PADDING_Y.compact);
+    });
+  });
+
+  describe('Value column ack/type toggles', () => {
+    // rowState.ack === true, so the dot renders bg-green-500; baseObj.common.type
+    // is 'number', so the type icon (TypeIcon svg) renders — both only when the
+    // matching toggle is on. Independent of the standalone ack/type columns.
+    const valueCols: SortKey[] = ['value'];
+
+    function valueCell(container: HTMLElement) {
+      return container.querySelector('td[data-col="value"]') as HTMLElement;
+    }
+
+    it('shows the ack dot when showAckInValue is on', () => {
+      const { container } = renderRow({ visibleCols: valueCols, showAckInValue: true, showTypeInValue: false });
+      expect(valueCell(container).querySelector('.bg-green-500')).not.toBeNull();
+    });
+
+    it('hides the ack dot when showAckInValue is off', () => {
+      const { container } = renderRow({ visibleCols: valueCols, showAckInValue: false, showTypeInValue: false });
+      expect(valueCell(container).querySelector('.bg-green-500')).toBeNull();
+    });
+
+    // The Edit-value pencil also renders an svg, so target the type-icon's own
+    // `.inline-flex` wrapper rather than any svg in the cell.
+    it('shows the type icon when showTypeInValue is on', () => {
+      const { container } = renderRow({ visibleCols: valueCols, showAckInValue: false, showTypeInValue: true });
+      expect(valueCell(container).querySelector('.inline-flex svg')).not.toBeNull();
+    });
+
+    it('hides the type icon when showTypeInValue is off', () => {
+      const { container } = renderRow({ visibleCols: valueCols, showAckInValue: false, showTypeInValue: false });
+      expect(valueCell(container).querySelector('.inline-flex svg')).toBeNull();
     });
   });
 });
