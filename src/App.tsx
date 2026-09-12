@@ -1023,11 +1023,11 @@ function AppContent() {
                 type="button"
                 onMouseDown={(e) => e.stopPropagation()}
                 onClick={() => persistSettings({ ...appSettings, panelsSwapped: !appSettings.panelsSwapped })}
-                className="absolute top-1/2 left-1/2 z-10 flex items-center justify-center w-5 h-5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-gray-200 dark:bg-gray-700 hover:bg-blue-400 dark:hover:bg-blue-600 text-gray-500 dark:text-gray-400 hover:text-white shadow-sm cursor-pointer transition-colors"
+                className="absolute top-2 left-1/2 z-10 flex items-center justify-center w-7 h-7 -translate-x-1/2 rounded-full bg-gray-200 dark:bg-gray-700 hover:bg-blue-400 dark:hover:bg-blue-600 text-gray-500 dark:text-gray-400 hover:text-white shadow-sm cursor-pointer transition-colors"
                 title={isEn ? 'Swap panels' : 'Panels vertauschen'}
                 aria-label={isEn ? 'Swap panels' : 'Panels vertauschen'}
               >
-                <ArrowLeftRight size={12} />
+                <ArrowLeftRight size={16} />
               </button>
             </div>
           )}
