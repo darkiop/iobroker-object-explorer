@@ -64,6 +64,7 @@
 - Clicking a row opens the object editor — a resizable drawer on the right by default (table stays visible), or a full-screen dialog if "Open the object editor as a dialog" is enabled in Settings → Display, or always in dual-pane mode
 - Double-clicking a value opens the ValueEditModal (focused value editor)
 - Right-click context menu: copy ID / name / value, show history, set as filter, edit room/function, edit object, copy datapoint, rename, move, create alias, replace alias target, delete datapoint
+- Hovering the ID cell reveals copy ID, rename, move, delete and edit-object icons — rename/move open their dialogs directly, without going through the context menu or object editor
 - Inline editing of name, role, unit, type and value directly in the table
 - Inline editing of room and function with enum assignment (portal dropdown)
 - All seven inline cell editors (name, role, unit, type, value, room, function) lock — read-only, pencils hidden — while the object editor drawer is open for that row's table; the value cell's boolean switch/trigger button and the batch bar keep working

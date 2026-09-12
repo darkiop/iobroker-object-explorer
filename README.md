@@ -227,6 +227,9 @@ Name, Room, Function, Role, Type, Value, and Unit are the seven inline-editable 
 - **Click row**: opens the object editor with live value, object metadata, and edit controls. By default it's a resizable drawer on the right — the table stays visible and ↑/↓ moves the selection with the drawer following immediately, though the row's own inline cell editors lock while the drawer is open (see the column table above). With the opt-in dialog surface (Settings → Display), or whenever dual-pane view is on, it opens as a full-screen dialog instead and the table is not reachable while it's open
 - **Right-click row**: opens context menu (see below)
 - **History icon**: opens the History modal directly
+- **Copy ID icon** (ID cell, on hover): copies the ID to clipboard with visual feedback
+- **Rename icon** (ID cell, on hover): opens RenameDatapointModal directly, without going through the object editor
+- **Move icon** (ID cell, on hover): opens MoveDatapointModal directly, without going through the object editor
 - **Delete icon** (far right): shows confirmation dialog before irreversible deletion
 - **Checkbox**: multi-select for bulk delete
 
