@@ -77,6 +77,10 @@ interface StateListToolbarProps {
   onToggleShortenGroupPaths: () => void;
   onFitToContainer: () => void;
   onColChange: (cols: SortKey[]) => void;
+  /** Shifts the toolbar's own left padding out a bit further, so its
+   *  leftmost buttons clear the dual-pane swap button (App.tsx) that
+   *  overlaps a few pixels into this pane from the divider on its left. */
+  indentStart?: boolean;
 }
 
 export default function StateListToolbar({
@@ -94,6 +98,7 @@ export default function StateListToolbar({
   onDeleteSelected, onClearTreeFilter,
   onToggleShowDesc, onToggleHideAliasSubRows, onToggleGroupByPath, onToggleShortenGroupPaths,
   onFitToContainer, onColChange,
+  indentStart = false,
 }: StateListToolbarProps) {
   const checkedArr = [...checkedIds];
   const historyChecked = checkedArr.filter(id => allHistoryIds.has(id));
@@ -140,7 +145,7 @@ export default function StateListToolbar({
   }
 
   return (
-    <div className="flex items-center justify-between pl-1 pr-3 py-1 shrink-0 border-b border-gray-200 dark:border-gray-800">
+    <div className={`flex items-center justify-between ${indentStart ? 'pl-6' : 'pl-1'} pr-3 py-1 shrink-0 border-b border-gray-200 dark:border-gray-800`}>
       <div className="flex items-center gap-2">
         {/* ── Create ─────────────────────────────────────────── */}
         <div className="flex items-center gap-1">

@@ -1016,6 +1016,7 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
         onToggleShortenGroupPaths={() => persistSettings({ ...appSettings, shortenGroupPaths: !shortenGroupPaths })}
         onFitToContainer={fitToContainer}
         onColChange={handleColChange}
+        indentStart={panelId === 2}
       />
       <StateListBatchBar
         isEn={isEn}
