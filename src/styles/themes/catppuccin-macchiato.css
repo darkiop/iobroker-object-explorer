@@ -53,6 +53,7 @@
 .catppuccin-macchiato .dark\:hover\:text-gray-300:hover { color: #a5adcb !important; }
 .catppuccin-macchiato .dark\:hover\:text-gray-400:hover { color: #8087a2 !important; }
 .catppuccin-macchiato .dark\:hover\:text-white:hover { color: #cad3f5 !important; }
+.catppuccin-macchiato .dark\:hover\:text-red-400:hover { color: #ed8796 !important; }
 
 /* --- Borders --- */
 .catppuccin-macchiato .dark\:border-gray-900 { border-color: #24273a !important; }

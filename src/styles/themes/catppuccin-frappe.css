@@ -53,6 +53,7 @@
 .catppuccin-frappe .dark\:hover\:text-gray-300:hover { color: #a5adce !important; }
 .catppuccin-frappe .dark\:hover\:text-gray-400:hover { color: #838ba7 !important; }
 .catppuccin-frappe .dark\:hover\:text-white:hover { color: #c6d0f5 !important; }
+.catppuccin-frappe .dark\:hover\:text-red-400:hover { color: #e78284 !important; }
 
 /* --- Borders --- */
 .catppuccin-frappe .dark\:border-gray-900 { border-color: #303446 !important; }

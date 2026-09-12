@@ -58,6 +58,7 @@
 .catppuccin-mocha .dark\:hover\:text-gray-300:hover { color: #a6adc8 !important; }
 .catppuccin-mocha .dark\:hover\:text-gray-400:hover { color: #7f849c !important; }
 .catppuccin-mocha .dark\:hover\:text-white:hover { color: #cdd6f4 !important; }
+.catppuccin-mocha .dark\:hover\:text-red-400:hover { color: #f38ba8 !important; }
 
 /* --- Borders (gray) --- */
 .catppuccin-mocha .dark\:border-gray-900 { border-color: #1e1e2e !important; }
