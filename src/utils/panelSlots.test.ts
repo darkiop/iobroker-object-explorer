@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { panelSlotClasses } from './panelSlots';
+import { panelSlotClasses, panelOrderStyles, dividerDragWidth } from './panelSlots';
 import type { PanelSlotInput } from './panelSlots';
 
 describe('panelSlotClasses', () => {
@@ -47,5 +47,46 @@ describe('panelSlotClasses', () => {
       expect(r.panel1).not.toMatch(/order/);
       expect(r.panel2).not.toMatch(/order/);
     }
+  });
+});
+
+describe('panelOrderStyles', () => {
+  it('unswapped: panel 1 left, panel 2 right, divider in the middle', () => {
+    const r = panelOrderStyles(false);
+    expect(r).toEqual({ panel1: -3, divider: -2, panel2: -1 });
+  });
+
+  it('swapped: panel 1 right, panel 2 left, divider still in the middle', () => {
+    const r = panelOrderStyles(true);
+    expect(r).toEqual({ panel1: -1, divider: -2, panel2: -3 });
+  });
+
+  it('all three values stay negative, so the drawer\'s implicit order 0 always sorts last', () => {
+    for (const swapped of [false, true]) {
+      const r = panelOrderStyles(swapped);
+      expect(r.panel1).toBeLessThan(0);
+      expect(r.divider).toBeLessThan(0);
+      expect(r.panel2).toBeLessThan(0);
+    }
+  });
+});
+
+describe('dividerDragWidth', () => {
+  it('unswapped: raw pct passes through as panel 1 width', () => {
+    expect(dividerDragWidth(35, false)).toBe(35);
+  });
+
+  it('swapped: pct is inverted, since the raw pct measures the visually-left pane (panel 2)', () => {
+    expect(dividerDragWidth(35, true)).toBe(65);
+  });
+
+  it('clamps below the 20% minimum', () => {
+    expect(dividerDragWidth(5, false)).toBe(20);
+    expect(dividerDragWidth(95, true)).toBe(20);
+  });
+
+  it('clamps above the 80% maximum', () => {
+    expect(dividerDragWidth(95, false)).toBe(80);
+    expect(dividerDragWidth(5, true)).toBe(80);
   });
 });

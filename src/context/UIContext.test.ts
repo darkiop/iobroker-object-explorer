@@ -11,6 +11,7 @@ describe('getDefaultAppSettings', () => {
     expect(defaults.pageSize).toBe(200)
     expect(defaults.toolbarLabels).toBe(true)
     expect(defaults.includeScripts).toBe(false)
+    expect(defaults.panelsSwapped).toBe(false)
     expect(Array.isArray(defaults.visibleCols)).toBe(true)
     expect(defaults.visibleCols.length).toBeGreaterThan(0)
   })
@@ -125,6 +126,12 @@ describe('loadAppSettings', () => {
     localStorage.setItem(LS_KEY, JSON.stringify({ includeScripts: true }))
     const s = loadAppSettings()
     expect(s.includeScripts).toBe(true)
+  })
+
+  it('panelsSwapped true is preserved', () => {
+    localStorage.setItem(LS_KEY, JSON.stringify({ panelsSwapped: true }))
+    const s = loadAppSettings()
+    expect(s.panelsSwapped).toBe(true)
   })
 
   it('valid full object is round-tripped correctly', () => {
