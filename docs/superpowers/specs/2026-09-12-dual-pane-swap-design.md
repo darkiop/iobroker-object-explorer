@@ -30,9 +30,21 @@ scope here.
 - The Panel 1 div, the divider div, and the Panel 2 div (currently three
   sibling blocks around line 966–1068) each get an inline `order` style so
   flex placement is independent of JSX/DOM source order:
-  - Panel 1: `order: panelsSwapped ? 2 : 0`
-  - Divider: `order: 1` (always the middle element)
-  - Panel 2: `order: panelsSwapped ? 0 : 2`
+  - Panel 1: `order: panelsSwapped ? -1 : -3`
+  - Divider: `order: -2` (always the middle element)
+  - Panel 2: `order: panelsSwapped ? -3 : -1`
+  - **Must be negative.** The `ObjectDrawer` (rendered conditionally right
+    after Panel 2, still inside the same `panelContainerRef` flex container —
+    see `App.tsx:1070-1080`) has no `order` style of its own, so it defaults
+    to flex order `0`. `panelSlots.test.ts` already encodes the invariant
+    that the drawer must never sort ahead of a pane. Using `0/1/2` for the
+    panes would violate that in the unswapped case (Panel 2's `order: 2` >
+    the drawer's implicit `0`). Keeping all three pane/divider values
+    negative guarantees the drawer's default `0` always sorts last,
+    regardless of `panelsSwapped` and regardless of whether the divider is
+    even rendered (the drawer-coexists-with-dual-pane edge case in
+    `CLAUDE.md`'s "Object editor surface" section, where the divider is
+    hidden but both panes still render).
 - No other prop, handler, or `PanelContextProvider` wiring changes. Both
   `StateList` instances, their callbacks (`onNavigateTo`,
   `onOpenInOtherPanel`, `onDropAlias`, etc.), and `activePanelIdx`-driven
