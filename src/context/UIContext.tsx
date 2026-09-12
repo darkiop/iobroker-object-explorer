@@ -114,6 +114,13 @@ export interface AppSettings {
    *  alias (only active in dual-pane view). Off by default — avoids click latency
    *  from the native draggable attribute. */
   dragDropEnabled: boolean;
+  /** When on, the Create Alias dialog opened by a drag-and-drop (not other
+   *  entry points) submits itself immediately with its auto-picked defaults
+   *  instead of waiting for confirmation. Falls back to showing the dialog,
+   *  pre-filled with the error, if those defaults turn out to be invalid
+   *  (duplicate id, missing name) or the create request fails. Meaningless
+   *  while `dragDropEnabled` is off. Off by default. */
+  dragDropAutoConfirmAlias: boolean;
   /** Width of the object drawer in percent of the panel area. Written on
    *  mouseup only — persisting on every mousemove would hammer localStorage. */
   drawerWidth: number;
@@ -186,6 +193,7 @@ export function getDefaultAppSettings(): AppSettings {
     showTypeInValue: true,
     includeIdPrefixes: [],
     dragDropEnabled: false,
+    dragDropAutoConfirmAlias: false,
     drawerWidth: DRAWER_WIDTH_DEFAULT,
     editorAsModal: false,
     dbBackupBeforeDelete: true,
@@ -305,6 +313,7 @@ export function loadAppSettings(): AppSettings {
         ? parsed.includeIdPrefixes.filter((x): x is string => typeof x === 'string' && x.length > 0)
         : [],
       dragDropEnabled: parsed.dragDropEnabled === true,
+      dragDropAutoConfirmAlias: parsed.dragDropAutoConfirmAlias === true,
       drawerWidth: clampDrawerWidth(parsed.drawerWidth),
       editorAsModal: parsed.editorAsModal === true,
       // Default on: an absent key (settings saved before this feature existed)

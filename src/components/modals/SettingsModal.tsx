@@ -159,6 +159,7 @@ export default function SettingsModal({ namespaceSuggestions = [] }: { namespace
       showTypeInValue: settingsDraft.showTypeInValue ?? true,
       includeIdPrefixes: settingsDraft.includeIdPrefixes ?? [],
       dragDropEnabled: settingsDraft.dragDropEnabled ?? false,
+      dragDropAutoConfirmAlias: settingsDraft.dragDropAutoConfirmAlias ?? false,
       drawerWidth: appSettings.drawerWidth,
       panelsSwapped: appSettings.panelsSwapped,
       editorAsModal: settingsDraft.editorAsModal,
@@ -423,6 +424,15 @@ export default function SettingsModal({ namespaceSuggestions = [] }: { namespace
                     {isEn
                       ? 'Lets you drag a StateList row onto an alias.0.* tree node to create an alias. Only active in dual-pane view. Off by default — the native draggable attribute can add a slight delay to row clicks.'
                       : 'Erlaubt das Ziehen einer StateList-Zeile auf einen alias.0.*-Baumknoten, um einen Alias zu erstellen. Nur in der Zwei-Panel-Ansicht aktiv. Standardmäßig aus — das native draggable-Attribut kann Klicks leicht verzögern.'}
+                  </p>
+                </div>
+                <div className="flex flex-col gap-1">
+                  <SettingsToggleRow isEn={isEn} labelEn="Auto-confirm alias from drag & drop" labelDe="Alias per Drag & Drop automatisch bestätigen"
+                    value={settingsDraft.dragDropAutoConfirmAlias ?? false} onToggle={() => setSettingsDraft((prev) => ({ ...prev, dragDropAutoConfirmAlias: !prev.dragDropAutoConfirmAlias }))} defaultValue={defaults.dragDropAutoConfirmAlias} />
+                  <p className="text-[11px] text-gray-400 dark:text-gray-500 leading-relaxed pl-1">
+                    {isEn
+                      ? 'Only takes effect together with drag & drop above. Skips the Create Alias dialog and submits its auto-picked name, role, unit, room and function immediately. Falls back to showing the dialog, pre-filled with the error, if those defaults turn out invalid (e.g. duplicate id) — a success toast offers an Edit shortcut to the new alias.'
+                      : 'Wirkt nur zusammen mit Drag & Drop oben. Überspringt den Alias-anlegen-Dialog und übernimmt sofort die automatisch ermittelten Werte für Name, Rolle, Einheit, Raum und Funktion. Fällt auf den vorausgefüllten Dialog mit Fehlermeldung zurück, falls diese Werte ungültig sind (z. B. doppelte ID) — ein Erfolgs-Toast bietet einen Bearbeiten-Shortcut zum neuen Alias.'}
                   </p>
                 </div>
                 <div className="flex flex-col gap-1">

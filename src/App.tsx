@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { ErrorBoundary } from 'react-error-boundary';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from './context/ThemeContext';
-import { ToastProvider } from './context/ToastContext';
+import { ToastProvider, useToast } from './context/ToastContext';
 import ToastContainer from './components/ui/ToastContainer';
 import PwaManager from './components/PwaManager';
 import Layout from './components/Layout';
@@ -168,6 +168,7 @@ function AppContent() {
     paletteOpen, setPaletteOpen, persistSettings,
     handleScriptRefreshConfirmed, expertMode, handleToggleExpertMode,
   } = useUIContext();
+  const showToast = useToast();
   const queryClient = useQueryClient();
 
   // Sync namespace inclusion filter to API layer; invalidate object caches on change.
@@ -910,8 +911,18 @@ function AppContent() {
               initialAliasId={dropAliasSource.targetPath + '.' + dropAliasSource.sourceId.split('.').pop()}
               existingIds={existingIds}
               language={appSettings.language}
+              autoConfirm={appSettings.dragDropAutoConfirmAlias}
               onClose={() => setDropAliasSource(null)}
-              onCreated={() => setDropAliasSource(null)}
+              onCreated={(newId) => {
+                setDropAliasSource(null);
+                if (appSettings.dragDropAutoConfirmAlias) {
+                  showToast(
+                    isEn ? `Alias created: ${newId}` : `Alias erstellt: ${newId}`,
+                    'success',
+                    { label: isEn ? 'Edit' : 'Bearbeiten', onClick: () => { setSelectedId(newId); setEditorOpen(true); } }
+                  );
+                }
+              }}
             />
           </Suspense>
         )}
