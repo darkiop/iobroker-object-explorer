@@ -218,6 +218,7 @@ Grenzen: Objekt zuerst wiederherstellen, dann die History — ohne Datenpunkt in
 - Two independent panels side by side (table + tree), toggled in the settings
 - Each panel has its own search filter, tree navigation and column settings
 - Drag & drop: drag a row from panel 1 onto the `alias.0.*` namespace in panel 2 → CreateAliasModal opens pre-filled (enabled in the settings)
+- Optional auto-confirm for that dialog: submits the pre-filled values immediately instead of waiting for confirmation, falling back to the dialog on invalid/failed submission; success shows a toast with an Edit shortcut
 - "Open in other panel" action in the context menu
 - Opening the object editor while dual-pane is on always uses the full-screen dialog — an overlay that touches neither panel — regardless of the "Open the object editor as a dialog" setting, since two lists plus a drawer would leave nothing usable of either. If the drawer was already open before dual-pane was turned on, it stays open (taking the right slot, hiding the other panel) until it's closed
 
@@ -257,7 +258,7 @@ Grenzen: Objekt zuerst wiederherstellen, dann die History — ohne Datenpunkt in
 - Object editor as a dialog (`editorAsModal`, off by default): switches the editor from the resizable drawer to the pre-drawer full-screen dialog; takes effect the next time the editor opens. Has no visible effect with dual-pane view on — dual-pane forces the dialog either way
 - Filters: configurable quick-filter buttons, include script IDs, load only visible state values (`loadOnlyVisibleStateValues`), ID prefix filter (`includeIdPrefixes`), default alias filter on startup
 - Performance: object auto-refresh, cache settings (reloads + TTL)
-- Enable drag & drop (dual-pane only)
+- Enable drag & drop (dual-pane only), with an optional auto-confirm for the alias dialog it opens (`dragDropAutoConfirmAlias`, off by default)
 - Back up database values before deleting (`dbBackupBeforeDelete`, on by default)
 - Keep deleted data in the trash (`trashEnabled`, on by default) with retention (`trashRetentionDays`) and size cap (`trashMaxMB`)
 - Changes live in a settings draft — applied on "Save"; a few toggles (expertMode, toolbarLabels, groupByPath) save immediately

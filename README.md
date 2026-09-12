@@ -342,6 +342,7 @@ Opened via the gear icon in the header. Changes are applied only on **Save** (dr
 | Hide alias source/target lines | on/off | off | Hides the extra sub-rows showing an alias's source/target datapoint beneath the alias row |
 | Open the object editor as a dialog | on/off | off | Off puts the editor in a resizable column on the right and keeps the table visible (the drawer); on restores the full-screen dialog. Takes effect the next time the editor opens — changing it while the editor is open does nothing until you close and reopen it. With dual-pane view on, this toggle has no visible effect — dual-pane always forces the dialog either way |
 | Drag & drop to create aliases | on/off | off | Lets you drag a datapoint row onto an `alias.0.*` row or folder/device/channel header (dual-pane view only) to open the Create Alias dialog pre-filled; off by default to avoid click latency from the native `draggable` attribute — see [Drag & drop to create aliases](#drag--drop-to-create-aliases) |
+| Auto-confirm alias from drag & drop | on/off | off | Only takes effect together with the setting above. Skips the Create Alias dialog and submits its pre-filled values immediately; falls back to the dialog with the error shown if they're invalid or the request fails — see [Drag & drop to create aliases](#drag--drop-to-create-aliases) |
 | Back up database values before deleting | on/off | on | Downloads a JSON dump of the affected rows before delete-all, the 3-month purge, dedupe, orphan delete and deleting a single row. If the export fails, nothing is deleted — see [Backup & Restore](#backup--restore-db-values) |
 | Sidebar tree font size | S / M / L / XL | M | Text size in the object tree |
 | Tree count badge | Off / Objects / States / Both | Objects | What count is shown in the badge next to each tree node |
@@ -410,6 +411,7 @@ Enable **"Drag & drop to create aliases"** in Settings → Display (**off by def
 - The drop target is highlighted in green while hovering
 - On drop, the Create Alias dialog opens **pre-filled**: target path + the source's leaf name, e.g. dragging `0_userdata.0.test-2` onto `alias.0.test1` suggests `alias.0.test1.test-2`
 - Off by default because the native `draggable` attribute can add a slight delay to row clicks
+- **"Auto-confirm alias from drag & drop"** (also in Settings → Display, off by default): skips that dialog and submits its pre-filled values immediately. Falls back to showing the dialog, pre-filled with the error, if the suggested id already exists or the create request fails. A success toast offers an **Edit** shortcut straight to the new alias
 
 ---
 
