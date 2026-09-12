@@ -36,7 +36,7 @@ import type { StateListHandle } from './components/statelist/StateList';
 import { filterObjectIds, NO_ROOM_SENTINEL } from './utils/filterObjectIds';
 import { panelSlotClasses, panelOrderStyles, dividerDragWidth } from './utils/panelSlots';
 import type { IoBrokerObject, IoBrokerState } from './types/iobroker';
-import { Database, Mic2, ChevronDown, ChevronRight, Home, Zap, RefreshCw, Layers, X, Check, Bookmark, AlertTriangle, Tag, Wrench } from 'lucide-react';
+import { Database, Mic2, ChevronDown, ChevronRight, Home, Zap, RefreshCw, Layers, X, Check, Bookmark, AlertTriangle, Tag, Wrench, ArrowLeftRight } from 'lucide-react';
 import { getTypeColor } from './utils/typeColor';
 import { FilterContextProvider, useFilterContext } from './context/FilterContext';
 import { PanelContextProvider } from './context/PanelContext';
@@ -165,7 +165,7 @@ function AppContent() {
   // ── UI Context ───────────────────────────────────────────────────────────
   const {
     appSettings, settingsOpen, shortcutsOpen, setShortcutsOpen,
-    paletteOpen, setPaletteOpen,
+    paletteOpen, setPaletteOpen, persistSettings,
     handleScriptRefreshConfirmed, expertMode, handleToggleExpertMode,
   } = useUIContext();
   const queryClient = useQueryClient();
@@ -1018,7 +1018,18 @@ function AppContent() {
               style={{ order: panelOrder.divider }}
               onMouseDown={handleDividerMouseDown}
               onDoubleClick={() => setP1Width(50)}
-            />
+            >
+              <button
+                type="button"
+                onMouseDown={(e) => e.stopPropagation()}
+                onClick={() => persistSettings({ ...appSettings, panelsSwapped: !appSettings.panelsSwapped })}
+                className="absolute top-1/2 left-1/2 z-10 flex items-center justify-center w-5 h-5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-gray-200 dark:bg-gray-700 hover:bg-blue-400 dark:hover:bg-blue-600 text-gray-500 dark:text-gray-400 hover:text-white shadow-sm cursor-pointer transition-colors"
+                title={isEn ? 'Swap panels' : 'Panels vertauschen'}
+                aria-label={isEn ? 'Swap panels' : 'Panels vertauschen'}
+              >
+                <ArrowLeftRight size={12} />
+              </button>
+            </div>
           )}
 
           {/* ── Panel 2 ── */}
