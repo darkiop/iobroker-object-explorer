@@ -290,7 +290,7 @@ const StateRow = React.memo(function StateRow({
                 <button
                   onClick={(e) => { e.stopPropagation(); onDeleteClick(id); }}
                   aria-label="Delete datapoint"
-                  className="opacity-0 group-hover/id:opacity-100 text-gray-400 hover:text-gray-900 dark:text-gray-500 dark:hover:text-white shrink-0"
+                  className="opacity-0 group-hover/id:opacity-100 text-gray-400 hover:text-red-600 dark:text-gray-500 dark:hover:text-red-400 shrink-0"
                 >
                   <Trash2 size={12} />
                 </button>
