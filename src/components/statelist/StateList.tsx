@@ -1624,6 +1624,8 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
                   fnEnums={fnEnums}
                   onSelect={handleRowSelect}
                   onEditClick={onEditClick}
+                  onRenameClick={(rowId) => setRenameId(rowId)}
+                  onMoveClick={(rowId) => setMoveId(rowId)}
                   onCheck={handleCheckRow}
                   onContextMenu={handleRowContextMenu}
                   onHistoryClick={handleRowHistoryClick}

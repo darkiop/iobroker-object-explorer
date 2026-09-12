@@ -40,6 +40,8 @@ const rowState = { val: 1, ack: true, ts: 1000, lc: 1000, q: 0, from: 'system', 
 interface RowOverrides {
   onSelect?: (id: string) => void;
   onDeleteClick?: (id: string) => void;
+  onRenameClick?: (id: string) => void;
+  onMoveClick?: (id: string) => void;
   editLocked?: boolean;
   rowIndex?: number;
   measureRef?: (el: HTMLTableRowElement | null) => void;
@@ -84,6 +86,8 @@ function rowTree(qc: QueryClient, overrides: RowOverrides = {}) {
             onContextMenu={noop}
             onHistoryClick={noop}
             onDeleteClick={overrides.onDeleteClick ?? noop}
+            onRenameClick={overrides.onRenameClick}
+            onMoveClick={overrides.onMoveClick}
             onEditJson={noop}
             onSelectRoom={noop}
             onSelectFunction={noop}
@@ -145,6 +149,37 @@ describe('StateRow', () => {
     await user.click(screen.getByRole('button', { name: 'Delete datapoint' }));
 
     expect(onDeleteClick).toHaveBeenCalledWith('test.0.foo');
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+
+  it('does not render Rename/Move buttons when their handlers are not provided', () => {
+    renderRow();
+
+    expect(screen.queryByRole('button', { name: 'Rename datapoint' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Move datapoint' })).toBeNull();
+  });
+
+  it('clicking the Rename button fires onRenameClick and stops propagation, without triggering row onSelect', async () => {
+    const user = userEvent.setup({ delay: null });
+    const onRenameClick = vi.fn();
+    const onSelect = vi.fn();
+    renderRow({ onRenameClick, onSelect });
+
+    await user.click(screen.getByRole('button', { name: 'Rename datapoint' }));
+
+    expect(onRenameClick).toHaveBeenCalledWith('test.0.foo');
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+
+  it('clicking the Move button fires onMoveClick and stops propagation, without triggering row onSelect', async () => {
+    const user = userEvent.setup({ delay: null });
+    const onMoveClick = vi.fn();
+    const onSelect = vi.fn();
+    renderRow({ onMoveClick, onSelect });
+
+    await user.click(screen.getByRole('button', { name: 'Move datapoint' }));
+
+    expect(onMoveClick).toHaveBeenCalledWith('test.0.foo');
     expect(onSelect).not.toHaveBeenCalled();
   });
 

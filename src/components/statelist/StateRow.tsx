@@ -1,5 +1,5 @@
 import React, { useState, useRef, useCallback, useTransition, useLayoutEffect, useEffect } from 'react';
-import { Trash2, History, Mic2, Link2, Wrench, Lock, FileCode2, Cpu, Layers as LayersIcon, Folder, Pencil } from 'lucide-react';
+import { Trash2, History, Mic2, Link2, Wrench, Lock, FileCode2, Cpu, Layers as LayersIcon, Folder, Pencil, PenLine, FolderInput } from 'lucide-react';
 import { Tooltip } from '../ui/Tooltip';
 import type { IoBrokerState, IoBrokerObject } from '../../types/iobroker';
 import type { SortKey, DateFormatSetting } from './StateListColumns';
@@ -43,6 +43,10 @@ export interface StateRowProps {
   fnEnums: { id: string; name: string }[];
   onSelect: (id: string) => void;
   onEditClick?: (id: string) => void;
+  /** Opens RenameDatapointModal directly for this row, bypassing the object editor. */
+  onRenameClick?: (id: string) => void;
+  /** Opens MoveDatapointModal directly for this row, bypassing the object editor. */
+  onMoveClick?: (id: string) => void;
   onCheck: (id: string, checked: boolean, shiftKey?: boolean) => void;
   onContextMenu: (x: number, y: number, id: string) => void;
   onHistoryClick: (id: string) => void;
@@ -102,7 +106,7 @@ const StateRow = React.memo(function StateRow({
   isSelected, isChecked, editLocked = false, aliasIds, ownTargetExists,
   visibleCols, colWidths, roles, units, roomEnums, fnEnums,
   roomInherited = false, fnInherited = false,
-  onSelect, onEditClick, onCheck, onContextMenu, onHistoryClick, onScriptsClick, onCustomClick, onAliasClick, onSmartNameClick, onNavigateTo, onDeleteClick, onEditJson,
+  onSelect, onEditClick, onRenameClick, onMoveClick, onCheck, onContextMenu, onHistoryClick, onScriptsClick, onCustomClick, onAliasClick, onSmartNameClick, onNavigateTo, onDeleteClick, onEditJson,
   onSelectRoom, onSelectFunction, onOpenValueModal,
   roomEditForced, fnEditForced, onRoomEditEnd, onFnEditEnd,
   dateFormat, language, expertMode, isFocused, showDesc = true, showObjectTypeIcons = true, hideAliasSubRows = false, showUnitInValue = false, showAckInValue = true, showTypeInValue = true, scriptSources, depth = 0, displayId, animateEnter, animateExit, dragEnabled = false, onDropAlias, rowHeight = 'comfortable', rowIndex, measureRef,
@@ -253,13 +257,35 @@ const StateRow = React.memo(function StateRow({
       )}
       {show('id') && (
         <td data-col="id" className="py-(--row-py) font-mono text-(length:--oe-fs-lg) text-gray-500 dark:text-gray-400 overflow-hidden group/id relative" style={{ paddingLeft: depth === 0 ? 12 : 12 + (depth - 1) * 10 + 32 }}>
-          <div className="flex flex-col gap-0.5 min-w-0 pr-24">
+          <div className="flex flex-col gap-0.5 min-w-0 pr-36">
             <div className="flex items-center gap-1.5 min-w-0">
               {showObjectTypeIcons && obj?.type === 'device'  && <Tooltip content={isEn ? 'Device' : 'Gerät'}><Cpu       size={12} className="text-sky-500/80 shrink-0" /></Tooltip>}
               {showObjectTypeIcons && obj?.type === 'channel' && <Tooltip content={isEn ? 'Channel' : 'Kanal'}><LayersIcon size={12} className="text-indigo-500/80 shrink-0" /></Tooltip>}
               {showObjectTypeIcons && obj?.type === 'folder'  && <Tooltip content={isEn ? 'Folder' : 'Ordner'}><Folder    size={12} className="text-yellow-500/80 shrink-0" /></Tooltip>}
               <ColoredId id={displayId ?? id} />
               <CopyIdButton id={id} />
+              {onRenameClick && (
+                <Tooltip content={isEn ? 'Rename datapoint' : 'Datenpunkt umbenennen'}>
+                  <button
+                    onClick={(e) => { e.stopPropagation(); onRenameClick(id); }}
+                    aria-label={isEn ? 'Rename datapoint' : 'Datenpunkt umbenennen'}
+                    className="opacity-0 group-hover/id:opacity-100 text-gray-400 hover:text-gray-900 dark:text-gray-500 dark:hover:text-white shrink-0"
+                  >
+                    <PenLine size={12} />
+                  </button>
+                </Tooltip>
+              )}
+              {onMoveClick && (
+                <Tooltip content={isEn ? 'Move datapoint' : 'Datenpunkt verschieben'}>
+                  <button
+                    onClick={(e) => { e.stopPropagation(); onMoveClick(id); }}
+                    aria-label={isEn ? 'Move datapoint' : 'Datenpunkt verschieben'}
+                    className="opacity-0 group-hover/id:opacity-100 text-gray-400 hover:text-gray-900 dark:text-gray-500 dark:hover:text-white shrink-0"
+                  >
+                    <FolderInput size={12} />
+                  </button>
+                </Tooltip>
+              )}
               <Tooltip content="Delete datapoint">
                 <button
                   onClick={(e) => { e.stopPropagation(); onDeleteClick(id); }}
