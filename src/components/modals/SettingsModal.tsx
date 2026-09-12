@@ -170,7 +170,7 @@ export default function SettingsModal({ namespaceSuggestions = [] }: { namespace
       defaultAliasFilterOnStartup: settingsDraft.defaultAliasFilterOnStartup ?? true,
     };
     applySettings(next);
-  }, [settingsDraft, applySettings, appSettings.drawerWidth]);
+  }, [settingsDraft, applySettings, appSettings.drawerWidth, appSettings.panelsSwapped]);
 
   const handleLanguageChangeDraft = useCallback((language: 'en' | 'de') => {
     handleLanguageChange(language);
