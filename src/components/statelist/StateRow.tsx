@@ -80,7 +80,7 @@ export interface StateRowProps {
   animateEnter?: boolean;
   animateExit?: boolean;
   dragEnabled?: boolean;
-  onDropAlias?: (sourceId: string, targetPath: string) => void;
+  onRowDrop?: (sourceId: string, targetPath: string) => void;
   rowHeight?: UiRowHeight;
   /**
    * Position of this row in the virtualizer's item list, written to `data-index`.
@@ -109,7 +109,7 @@ const StateRow = React.memo(function StateRow({
   onSelect, onEditClick, onRenameClick, onMoveClick, onCheck, onContextMenu, onHistoryClick, onScriptsClick, onCustomClick, onAliasClick, onSmartNameClick, onNavigateTo, onDeleteClick, onEditJson,
   onSelectRoom, onSelectFunction, onOpenValueModal,
   roomEditForced, fnEditForced, onRoomEditEnd, onFnEditEnd,
-  dateFormat, language, expertMode, isFocused, showDesc = true, showObjectTypeIcons = true, hideAliasSubRows = false, showUnitInValue = false, showAckInValue = true, showTypeInValue = true, scriptSources, depth = 0, displayId, animateEnter, animateExit, dragEnabled = false, onDropAlias, rowHeight = 'comfortable', rowIndex, measureRef,
+  dateFormat, language, expertMode, isFocused, showDesc = true, showObjectTypeIcons = true, hideAliasSubRows = false, showUnitInValue = false, showAckInValue = true, showTypeInValue = true, scriptSources, depth = 0, displayId, animateEnter, animateExit, dragEnabled = false, onRowDrop, rowHeight = 'comfortable', rowIndex, measureRef,
 }: StateRowProps) {
   const isEn = language === 'en';
   const trRef = useRef<HTMLTableRowElement | null>(null);
@@ -123,9 +123,10 @@ const StateRow = React.memo(function StateRow({
     measureRef?.(el);
   }, [measureRef]);
 
-  // A row under the alias.0.* namespace can receive a dragged source datapoint to
-  // create a new alias at its parent path. Source must be a non-alias datapoint.
-  const isAliasDropTarget = dragEnabled && !!onDropAlias && id.startsWith('alias.');
+  // Any row can receive a dropped datapoint: dropping onto an alias.0.* row
+  // creates an alias at its parent path (non-alias sources only — resolved
+  // centrally by the onRowDrop caller); any other drop moves/copies instead.
+  const isDropTarget = dragEnabled && !!onRowDrop;
 
   // Enter animation: apply class once on mount via DOM, decoupled from React className
   // so re-renders (e.g. isChecked change) never restart it.
@@ -222,15 +223,15 @@ const StateRow = React.memo(function StateRow({
         e.dataTransfer.setData('application/iobroker-id', id);
         e.dataTransfer.effectAllowed = 'copy';
       } : undefined}
-      onDragOver={isAliasDropTarget ? (e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; if (!dropHover) setDropHover(true); } : undefined}
-      onDragEnter={isAliasDropTarget ? (e) => { e.preventDefault(); setDropHover(true); } : undefined}
-      onDragLeave={isAliasDropTarget ? (e) => { if (!(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node)) setDropHover(false); } : undefined}
-      onDrop={isAliasDropTarget ? (e) => {
+      onDragOver={isDropTarget ? (e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; if (!dropHover) setDropHover(true); } : undefined}
+      onDragEnter={isDropTarget ? (e) => { e.preventDefault(); setDropHover(true); } : undefined}
+      onDragLeave={isDropTarget ? (e) => { if (!(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node)) setDropHover(false); } : undefined}
+      onDrop={isDropTarget ? (e) => {
         e.preventDefault();
         setDropHover(false);
         const sourceId = e.dataTransfer.getData('application/iobroker-id');
-        if (sourceId && !sourceId.startsWith('alias.') && sourceId !== id) {
-          onDropAlias!(sourceId, id.split('.').slice(0, -1).join('.'));
+        if (sourceId && sourceId !== id) {
+          onRowDrop!(sourceId, id.split('.').slice(0, -1).join('.'));
         }
       } : undefined}
       onClick={() => startTransition(() => onSelect(id))}
@@ -629,7 +630,7 @@ const StateRow = React.memo(function StateRow({
     prev.animateExit === next.animateExit &&
     prev.hideAliasSubRows === next.hideAliasSubRows &&
     prev.dragEnabled === next.dragEnabled &&
-    prev.onDropAlias === next.onDropAlias &&
+    prev.onRowDrop === next.onRowDrop &&
     // Virtualizer plumbing: a stale data-index would make the measurer report this
     // row's height for whatever row now sits at the old index.
     prev.rowIndex === next.rowIndex &&

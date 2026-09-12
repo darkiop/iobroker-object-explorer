@@ -144,6 +144,36 @@ describe('loadAppSettings', () => {
   })
 })
 
+describe('loadAppSettings — dragDropMode / dragDropAutoConfirmMove', () => {
+  beforeEach(() => {
+    localStorage.clear()
+  })
+
+  it('defaults to move mode, auto-confirm off', () => {
+    const s = loadAppSettings()
+    expect(s.dragDropMode).toBe('move')
+    expect(s.dragDropAutoConfirmMove).toBe(false)
+  })
+
+  it('valid "copy" mode is preserved', () => {
+    localStorage.setItem(LS_KEY, JSON.stringify({ dragDropMode: 'copy' }))
+    const s = loadAppSettings()
+    expect(s.dragDropMode).toBe('copy')
+  })
+
+  it('invalid mode value falls back to "move"', () => {
+    localStorage.setItem(LS_KEY, JSON.stringify({ dragDropMode: 'delete' }))
+    const s = loadAppSettings()
+    expect(s.dragDropMode).toBe('move')
+  })
+
+  it('dragDropAutoConfirmMove true is preserved', () => {
+    localStorage.setItem(LS_KEY, JSON.stringify({ dragDropAutoConfirmMove: true }))
+    const s = loadAppSettings()
+    expect(s.dragDropAutoConfirmMove).toBe(true)
+  })
+})
+
 describe('FONT_ROW_BONUS_PX', () => {
   it('is zero at normal and grows with the step', () => {
     expect(FONT_ROW_BONUS_PX.normal).toBe(0)

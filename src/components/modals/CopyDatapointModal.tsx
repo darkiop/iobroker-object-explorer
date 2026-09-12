@@ -12,6 +12,19 @@ interface Props {
   onClose: () => void;
   onCreated?: (newId: string) => void;
   language?: 'en' | 'de';
+  /** Prefills the new-id field with this instead of `sourceId + '_copy'` —
+   *  used by the drag-and-drop entry point (drop target). */
+  initialNewId?: string;
+  /** Prefills the name field with this instead of `"<name> (Copy)"` — used
+   *  by the drag-and-drop entry point, which relocates rather than
+   *  duplicates in place. */
+  initialName?: string;
+  /** Submits the auto-picked defaults immediately on mount, without ever
+   *  rendering the form — used for the drag-and-drop entry point when
+   *  `AppSettings.dragDropAutoConfirmMove` is on. Falls back to rendering
+   *  normally, pre-filled with the error, if validation or the create
+   *  request itself fails. */
+  autoConfirm?: boolean;
 }
 
 function getObjectName(obj: IoBrokerObject | undefined): string {
@@ -39,16 +52,19 @@ function replaceAliasTarget(
   };
 }
 
-export default function CopyDatapointModal({ sourceId, sourceObj, existingIds, onClose, onCreated, language = 'en' }: Props) {
+export default function CopyDatapointModal({ sourceId, sourceObj, existingIds, onClose, onCreated, language = 'en', initialNewId, initialName, autoConfirm = false }: Props) {
   const isEn = language === 'en';
-  const [newId, setNewId] = useState(sourceId + '_copy');
+  const [newId, setNewId] = useState(initialNewId ?? sourceId + '_copy');
   const [name, setName] = useState(() => {
+    if (initialName !== undefined) return initialName;
     const n = getObjectName(sourceObj);
     return n ? `${n} (${isEn ? 'Copy' : 'Kopie'})` : '';
   });
   const [error, setError] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
   const create = useCreateDatapoint();
+  const autoConfirmedRef = useRef(false);
+  const [autoConfirmFailed, setAutoConfirmFailed] = useState(false);
 
   const srcCommon = sourceObj?.common;
   const isAlias = sourceId.startsWith('alias.0.') && !!srcCommon?.alias?.id;
@@ -74,10 +90,13 @@ export default function CopyDatapointModal({ sourceId, sourceObj, existingIds, o
     return '';
   }
 
-  function handleCreate(e: React.FormEvent) {
-    e.preventDefault();
+  function submitCopy(): void {
     const err = validate();
-    if (err) { setError(err); return; }
+    if (err) {
+      setError(err);
+      if (autoConfirm) setAutoConfirmFailed(true);
+      return;
+    }
 
     // Copy all relevant common properties from source
     const common: Record<string, unknown> = {
@@ -108,13 +127,38 @@ export default function CopyDatapointModal({ sourceId, sourceObj, existingIds, o
           onCreated?.(newId.trim());
           onClose();
         },
-        onError: (err) => setError(String(err)),
+        onError: (err) => {
+          setError(String(err));
+          if (autoConfirm) setAutoConfirmFailed(true);
+        },
       }
     );
   }
 
+  function handleCreate(e: React.FormEvent) {
+    e.preventDefault();
+    submitCopy();
+  }
+
+  // Runs once on mount for the drag-and-drop entry point: submits the
+  // already-computed defaults immediately, no user interaction. The ref
+  // guard survives React StrictMode's dev-only double effect invocation.
+  // Falls through to the normal form (see submitCopy's failure paths) if
+  // the defaults are invalid or the request itself fails.
+  useEffect(() => {
+    if (!autoConfirm || autoConfirmedRef.current) return;
+    autoConfirmedRef.current = true;
+    submitCopy();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const labelCls = 'text-xs font-medium text-gray-500 dark:text-gray-400';
   const inputCls = 'px-2.5 py-1.5 text-sm rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none focus:ring-1 focus:ring-blue-400 dark:focus:ring-blue-500';
+
+  // Auto-confirming: render nothing while the request is in flight or has
+  // already succeeded (onClose unmounts this). Only surfaces the form if
+  // submitCopy hit a validation or request error (autoConfirmFailed).
+  if (autoConfirm && !autoConfirmFailed) return null;
 
   return (
     <Modal

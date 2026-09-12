@@ -20,6 +20,8 @@ const AliasReplaceModal = lazy(() => import('./components/modals/AliasReplaceMod
 const AutoCreateAliasModal = lazy(() => import('./components/modals/AutoCreateAliasModal'));
 // NOTE: also statically imported in StateListModals.tsx — not a real split chunk yet
 const CreateAliasModal = lazy(() => import('./components/modals/CreateAliasModal'));
+const MoveDatapointModal = lazy(() => import('./components/modals/MoveDatapointModal'));
+const CopyDatapointModal = lazy(() => import('./components/modals/CopyDatapointModal'));
 const SettingsModal = lazy(() => import('./components/modals/SettingsModal'));
 const CommandPalette = lazy(() => import('./components/ui/CommandPalette'));
 import { useAllObjects, useFilteredObjects, useStateValues, useRoomMap, useFunctionMap, useRoomEnums, useFunctionEnums, useAliasMap } from './hooks/useStates';
@@ -50,6 +52,8 @@ import { TooltipProvider } from './components/ui/Tooltip';
 import Modal from './components/ui/Modal';
 import { hasOpenModal } from './hooks/useModalStack';
 import { useTrash } from './hooks/useTrash';
+import { resolveDropAction } from './utils/dropAction';
+import { getLocalizedName } from './utils/i18n';
 
 const PANEL2_DEFAULT_COLS: SortKey[] = DEFAULT_COLS.filter(
   (k) => !(['write', 'history', 'custom', 'smart', 'alias', 'scripts', 'name', 'ack', 'ts'] as SortKey[]).includes(k)
@@ -348,8 +352,11 @@ function AppContent() {
     return [...prefixes].sort();
   }, [allObjects]);
 
-  const [dropAliasSource, setDropAliasSource] = useState<{ sourceId: string; targetPath: string } | null>(null);
-  const handleDropAlias = useCallback((sourceId: string, targetPath: string) => setDropAliasSource({ sourceId, targetPath }), []);
+  const [dropAction, setDropAction] = useState<{ type: 'alias' | 'move' | 'copy'; sourceId: string; targetPath: string } | null>(null);
+  const handleRowDrop = useCallback((sourceId: string, targetPath: string) => {
+    const action = resolveDropAction(sourceId, targetPath, appSettings.dragDropMode);
+    if (action) setDropAction(action);
+  }, [appSettings.dragDropMode]);
 
   const { data: aliasMapData } = useAliasMap();
   const aliasMap = aliasMapData ?? EMPTY_ALIAS_MAP;
@@ -839,7 +846,7 @@ function AppContent() {
               onCreateAtPath={handleCreateDatapointAtPath}
               onSearch={activePanelIdx === 0 ? handleSearch : setP2Pattern}
               onTreeScope={activePanelIdx === 0 ? handleTreeScope : p2HandleTreeScope}
-              onDropAlias={handleDropAlias}
+              onRowDrop={handleRowDrop}
             />
           </div>
         </div>
@@ -903,21 +910,69 @@ function AppContent() {
             />
           </Suspense>
         )}
-        {dropAliasSource && (
+        {dropAction?.type === 'alias' && (
           <Suspense fallback={null}>
             <CreateAliasModal
-              sourceId={dropAliasSource.sourceId}
-              sourceObj={allObjects[dropAliasSource.sourceId]}
-              initialAliasId={dropAliasSource.targetPath + '.' + dropAliasSource.sourceId.split('.').pop()}
+              sourceId={dropAction.sourceId}
+              sourceObj={allObjects[dropAction.sourceId]}
+              initialAliasId={dropAction.targetPath + '.' + dropAction.sourceId.split('.').pop()}
               existingIds={existingIds}
               language={appSettings.language}
               autoConfirm={appSettings.dragDropAutoConfirmAlias}
-              onClose={() => setDropAliasSource(null)}
+              onClose={() => setDropAction(null)}
               onCreated={(newId) => {
-                setDropAliasSource(null);
+                setDropAction(null);
                 if (appSettings.dragDropAutoConfirmAlias) {
                   showToast(
                     isEn ? `Alias created: ${newId}` : `Alias erstellt: ${newId}`,
+                    'success',
+                    { label: isEn ? 'Edit' : 'Bearbeiten', onClick: () => { setSelectedId(newId); setEditorOpen(true); } }
+                  );
+                }
+              }}
+            />
+          </Suspense>
+        )}
+        {dropAction?.type === 'move' && (
+          <Suspense fallback={null}>
+            <MoveDatapointModal
+              sourceId={dropAction.sourceId}
+              sourceObj={allObjects[dropAction.sourceId]}
+              sourceState={stateValues?.[dropAction.sourceId] ?? p2StateValues?.[dropAction.sourceId]}
+              initialPath={dropAction.targetPath}
+              existingIds={existingIds}
+              language={appSettings.language}
+              autoConfirm={appSettings.dragDropAutoConfirmMove}
+              onClose={() => setDropAction(null)}
+              onMoved={(newId) => {
+                setDropAction(null);
+                if (appSettings.dragDropAutoConfirmMove) {
+                  showToast(
+                    isEn ? `Moved to: ${newId}` : `Verschoben nach: ${newId}`,
+                    'success',
+                    { label: isEn ? 'Edit' : 'Bearbeiten', onClick: () => { setSelectedId(newId); setEditorOpen(true); } }
+                  );
+                }
+              }}
+            />
+          </Suspense>
+        )}
+        {dropAction?.type === 'copy' && (
+          <Suspense fallback={null}>
+            <CopyDatapointModal
+              sourceId={dropAction.sourceId}
+              sourceObj={allObjects[dropAction.sourceId]}
+              initialNewId={dropAction.targetPath + '.' + dropAction.sourceId.split('.').pop()}
+              initialName={getLocalizedName(allObjects[dropAction.sourceId]?.common?.name, appSettings.language)}
+              existingIds={existingIds}
+              language={appSettings.language}
+              autoConfirm={appSettings.dragDropAutoConfirmMove}
+              onClose={() => setDropAction(null)}
+              onCreated={(newId) => {
+                setDropAction(null);
+                if (appSettings.dragDropAutoConfirmMove) {
+                  showToast(
+                    isEn ? `Copied to: ${newId}` : `Kopiert nach: ${newId}`,
                     'success',
                     { label: isEn ? 'Edit' : 'Bearbeiten', onClick: () => { setSelectedId(newId); setEditorOpen(true); } }
                   );
@@ -1007,8 +1062,8 @@ function AppContent() {
               onVisibleColsChange={appSettings.panel2Open ? setP1DualCols : undefined}
               historyIds={treeHistoryIds}
               smartIds={treeSmartIds}
-              dragEnabled={appSettings.panel2Open && appSettings.dragDropEnabled}
-              onDropAlias={handleDropAlias}
+              dragEnabled={appSettings.dragDropEnabled}
+              onRowDrop={handleRowDrop}
             />
             {!appSettings.groupByPath && (
               <div className="py-2 px-1 border-t border-gray-200 dark:border-gray-700 shrink-0">
@@ -1076,8 +1131,8 @@ function AppContent() {
                   onToggleGroupByPathOverride={() => setP2GroupByPath((v) => !v)}
                   historyIds={treeHistoryIds}
                   smartIds={treeSmartIds}
-                  dragEnabled={appSettings.panel2Open && appSettings.dragDropEnabled}
-                  onDropAlias={handleDropAlias}
+                  dragEnabled={appSettings.dragDropEnabled}
+                  onRowDrop={handleRowDrop}
                 />
                 {!p2GroupByPath && (
                   <div className="py-2 px-1 border-t border-gray-200 dark:border-gray-700 shrink-0">

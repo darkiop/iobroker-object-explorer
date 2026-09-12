@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import StateRow from './StateRow';
@@ -52,6 +52,8 @@ interface RowOverrides {
   visibleCols?: SortKey[];
   showAckInValue?: boolean;
   showTypeInValue?: boolean;
+  dragEnabled?: boolean;
+  onRowDrop?: (sourceId: string, targetPath: string) => void;
 }
 
 function rowTree(qc: QueryClient, overrides: RowOverrides = {}) {
@@ -103,6 +105,8 @@ function rowTree(qc: QueryClient, overrides: RowOverrides = {}) {
             rowIndex={overrides.rowIndex}
             measureRef={overrides.measureRef}
             rowHeight={overrides.rowHeight}
+            dragEnabled={overrides.dragEnabled}
+            onRowDrop={overrides.onRowDrop}
           />
         </tbody>
       </table>
@@ -334,6 +338,51 @@ describe('StateRow', () => {
     it('hides the type icon when showTypeInValue is off', () => {
       const { container } = renderRow({ visibleCols: valueCols, showAckInValue: false, showTypeInValue: false });
       expect(valueCell(container).querySelector('.inline-flex svg')).toBeNull();
+    });
+  });
+
+  describe('drag & drop (any row is a drop target now, not just alias.0.*)', () => {
+    function drop(container: HTMLElement, sourceId: string) {
+      const tr = container.querySelector('tr') as HTMLTableRowElement;
+      fireEvent.drop(tr, { dataTransfer: { getData: () => sourceId } });
+    }
+
+    it('dropping a non-alias source onto a plain (non-alias) row still calls onRowDrop', () => {
+      const onRowDrop = vi.fn();
+      const { container } = renderRow({ dragEnabled: true, onRowDrop });
+
+      drop(container, 'other.0.bar');
+
+      expect(onRowDrop).toHaveBeenCalledWith('other.0.bar', 'test.0');
+    });
+
+    it('dropping an alias.0.* source onto a plain row also calls onRowDrop (used to be blocked)', () => {
+      const onRowDrop = vi.fn();
+      const { container } = renderRow({ dragEnabled: true, onRowDrop });
+
+      drop(container, 'alias.0.somewhere');
+
+      expect(onRowDrop).toHaveBeenCalledWith('alias.0.somewhere', 'test.0');
+    });
+
+    it('dropping the row onto itself is a no-op', () => {
+      const onRowDrop = vi.fn();
+      const { container } = renderRow({ dragEnabled: true, onRowDrop });
+
+      drop(container, 'test.0.foo');
+
+      expect(onRowDrop).not.toHaveBeenCalled();
+    });
+
+    it('dragEnabled off: row is not draggable and drop does nothing', () => {
+      const onRowDrop = vi.fn();
+      const { container } = renderRow({ dragEnabled: false, onRowDrop });
+
+      const tr = container.querySelector('tr') as HTMLTableRowElement;
+      expect(tr.draggable).toBe(false);
+
+      drop(container, 'other.0.bar');
+      expect(onRowDrop).not.toHaveBeenCalled();
     });
   });
 });

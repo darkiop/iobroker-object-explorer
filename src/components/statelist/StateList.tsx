@@ -73,7 +73,7 @@ interface StateListProps {
   smartIds?: Set<string>;
   onVisibleIdsChange?: (ids: string[]) => void;
   dragEnabled?: boolean;
-  onDropAlias?: (sourceId: string, targetPath: string) => void;
+  onRowDrop?: (sourceId: string, targetPath: string) => void;
 }
 
 
@@ -85,7 +85,7 @@ import { DEFAULT_COLS, BUILTIN_DEFAULT_WIDTHS, BUILTIN_MIN_WIDTHS, BUILTIN_MAX_W
 
 
 
-function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allObjectIds, exportIds, onNavigateTo, onOpenInOtherPanel, forceHideToolbarLabels, visibleColsOverride, onVisibleColsChange, groupByPathOverride, onToggleGroupByPathOverride, historyIds, smartIds, onVisibleIdsChange, dragEnabled = false, onDropAlias }: StateListProps, ref: React.ForwardedRef<StateListHandle>) {
+function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allObjectIds, exportIds, onNavigateTo, onOpenInOtherPanel, forceHideToolbarLabels, visibleColsOverride, onVisibleColsChange, groupByPathOverride, onToggleGroupByPathOverride, historyIds, smartIds, onVisibleIdsChange, dragEnabled = false, onRowDrop }: StateListProps, ref: React.ForwardedRef<StateListHandle>) {
   const { panelId, colFilters, handleColFilterChange: onColFilterChange, pattern, treeFilter, handleClearTreeFilter: onClearTreeFilter, fulltextEnabled, handleTreeScope, resetAllFilters } = usePanelContext();
   const { setFocusedPanel } = useCommands();
   // Also feeds the table-focus registry, so the drawer knows which list to
@@ -1283,7 +1283,7 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
                 const sepCellBg = sepHighlight
                   ? ''
                   : 'bg-white dark:bg-gray-800/60 group-hover/sep:bg-gray-200/70 dark:group-hover/sep:bg-gray-700/60';
-                const isSepDropTarget = dragEnabled && !!onDropAlias && !!item.prefix && item.prefix.startsWith('alias.');
+                const isSepDropTarget = dragEnabled && !!onRowDrop && !!item.prefix;
                 return (
                   <tr key={`sep_${item.prefix}`}
                     data-index={rowIndex}
@@ -1295,8 +1295,8 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
                       e.preventDefault();
                       setDropHoverPrefix(null);
                       const sourceId = e.dataTransfer.getData('application/iobroker-id');
-                      if (sourceId && !sourceId.startsWith('alias.') && sourceId !== item.prefix) {
-                        onDropAlias!(sourceId, item.prefix);
+                      if (sourceId && sourceId !== item.prefix) {
+                        onRowDrop!(sourceId, item.prefix);
                       }
                     } : undefined}
                     ref={(el) => {
@@ -1655,7 +1655,7 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
                   showAckInValue={showAckInValue}
                   showTypeInValue={showTypeInValue}
                   dragEnabled={dragEnabled}
-                  onDropAlias={onDropAlias}
+                  onRowDrop={onRowDrop}
                   depth={item.depth}
                   animateEnter={animateGroupExpand && !!item.parentPrefix && animatingPrefixes.has(item.parentPrefix)}
                   animateExit={animateGroupExpand && !!item.parentPrefix && collapsingPrefixes.has(item.parentPrefix)}

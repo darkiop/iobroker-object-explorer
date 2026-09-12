@@ -21,7 +21,7 @@ interface StateTreeProps {
   onCreateAtPath: (prefix: string) => void;
   onSearch: (pattern: string) => void;
   onTreeScope: (prefix: string) => void;
-  onDropAlias?: (sourceId: string, targetPath: string) => void;
+  onRowDrop?: (sourceId: string, targetPath: string) => void;
 }
 
 
@@ -48,7 +48,7 @@ const TreeNodeComponent = memo(function TreeNodeComponent({
   onAutoCreateAlias,
   onAddToTreeFilter,
   treeCountMode = 'objects' as 'off' | 'states' | 'objects' | 'both',
-  onDropAlias,
+  onRowDrop,
   openInDrawer,
 }: {
   node: TreeNode;
@@ -73,7 +73,7 @@ const TreeNodeComponent = memo(function TreeNodeComponent({
   onAutoCreateAlias?: (deviceId: string) => void;
   onAddToTreeFilter: (path: string) => void;
   treeCountMode?: 'off' | 'states' | 'objects' | 'both';
-  onDropAlias?: (sourceId: string, targetPath: string) => void;
+  onRowDrop?: (sourceId: string, targetPath: string) => void;
   openInDrawer: (id: string) => void;
 }) {
   const isEn = language === 'en';
@@ -111,14 +111,17 @@ const TreeNodeComponent = memo(function TreeNodeComponent({
   const isHistoryEnabled = node.isLeaf && historyIds.has(node.fullPath);
   const isSmartEnabled = node.isLeaf && smartIds.has(node.fullPath);
   const isActiveScope = (!!treeFilter && treeFilter === node.fullPath + '.') || (!!pattern && pattern === node.fullPath + '.*');
-  const isAliasDropTarget = !node.isLeaf && node.fullPath.startsWith('alias.');
+  // Any folder node accepts a dropped datapoint: dropping onto alias.0.*
+  // creates an alias there (non-alias sources only — resolved centrally by
+  // the onRowDrop caller); any other drop moves/copies instead.
+  const isDropTarget = !node.isLeaf && !!onRowDrop;
   const [isDragOver, setIsDragOver] = useState(false);
   const dropDivRef = useRef<HTMLDivElement>(null);
-  // Use a mutable ref so native listeners always have the latest onDropAlias + fullPath
-  const dropPropsRef = useRef({ onDropAlias, fullPath: node.fullPath });
-  dropPropsRef.current = { onDropAlias, fullPath: node.fullPath };
+  // Use a mutable ref so native listeners always have the latest onRowDrop + fullPath
+  const dropPropsRef = useRef({ onRowDrop, fullPath: node.fullPath });
+  dropPropsRef.current = { onRowDrop, fullPath: node.fullPath };
   useEffect(() => {
-    if (!isAliasDropTarget) return;
+    if (!isDropTarget) return;
     const el = dropDivRef.current;
     if (!el) return;
     const onEnter = (e: DragEvent) => { e.preventDefault(); setIsDragOver(true); };
@@ -128,8 +131,8 @@ const TreeNodeComponent = memo(function TreeNodeComponent({
       e.preventDefault();
       setIsDragOver(false);
       const sourceId = e.dataTransfer?.getData('application/iobroker-id');
-      if (sourceId && !sourceId.startsWith('alias.')) {
-        dropPropsRef.current.onDropAlias?.(sourceId, dropPropsRef.current.fullPath);
+      if (sourceId) {
+        dropPropsRef.current.onRowDrop?.(sourceId, dropPropsRef.current.fullPath);
       }
     };
     el.addEventListener('dragenter', onEnter);
@@ -142,7 +145,7 @@ const TreeNodeComponent = memo(function TreeNodeComponent({
       el.removeEventListener('dragleave', onLeave);
       el.removeEventListener('drop', onDrop);
     };
-  }, [isAliasDropTarget]);
+  }, [isDropTarget]);
   const sortedChildren = useMemo(
     () => [...node.children.values()].sort((a, b) => a.name.localeCompare(b.name)),
     [node.children]
@@ -209,7 +212,7 @@ const TreeNodeComponent = memo(function TreeNodeComponent({
             language={language}
             onAddToTreeFilter={onAddToTreeFilter}
             treeCountMode={treeCountMode}
-            onDropAlias={onDropAlias}
+            onRowDrop={onRowDrop}
             openInDrawer={openInDrawer}
           />
         ))}
@@ -444,7 +447,7 @@ const TreeNodeComponent = memo(function TreeNodeComponent({
             onAutoCreateAlias={onAutoCreateAlias}
             onAddToTreeFilter={onAddToTreeFilter}
             treeCountMode={treeCountMode}
-            onDropAlias={onDropAlias}
+            onRowDrop={onRowDrop}
             openInDrawer={openInDrawer}
           />
         ))}
@@ -474,7 +477,7 @@ const TreeNodeComponent = memo(function TreeNodeComponent({
     prev.onAutoCreateAlias !== next.onAutoCreateAlias ||
     prev.onAddToTreeFilter !== next.onAddToTreeFilter ||
     prev.treeCountMode !== next.treeCountMode ||
-    prev.onDropAlias !== next.onDropAlias ||
+    prev.onRowDrop !== next.onRowDrop ||
     prev.openInDrawer !== next.openInDrawer
   ) return false;
 
@@ -489,7 +492,7 @@ const TreeNodeComponent = memo(function TreeNodeComponent({
 });
 
 
-function StateTree({ stateIds, allObjects, historyIds, smartIds, onCreateAtPath, onSearch, onTreeScope, onDropAlias }: StateTreeProps) {
+function StateTree({ stateIds, allObjects, historyIds, smartIds, onCreateAtPath, onSearch, onTreeScope, onRowDrop }: StateTreeProps) {
   const { treeFilter, treeSearch, setTreeSearch, treeExpandSignal, pattern, historyOnly, smartOnly } = useFilterContext();
   const { selectedId, setSelectedId, setEditorOpen, setAliasReplaceInitialStr, setAutoAliasDeviceId, setAutoAliasSourceIds } = useSelectionContext();
   const { appSettings, persistSettings } = useAppSettingsContext();
@@ -617,7 +620,7 @@ function StateTree({ stateIds, allObjects, historyIds, smartIds, onCreateAtPath,
               onAutoCreateAlias={onAutoCreateAlias}
               onAddToTreeFilter={setTreeSearch}
               treeCountMode={treeCountMode}
-              onDropAlias={onDropAlias}
+              onRowDrop={onRowDrop}
               openInDrawer={openInDrawer}
             />
           ))

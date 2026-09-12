@@ -110,17 +110,31 @@ export interface AppSettings {
    *  Enums (rooms/functions) are always fetched regardless of this setting.
    *  E.g. ["alias.0.", "javascript.0."] fetches only those two namespaces. */
   includeIdPrefixes: string[];
-  /** When on, StateList rows are draggable onto alias.0.* tree nodes to create an
-   *  alias (only active in dual-pane view). Off by default — avoids click latency
-   *  from the native draggable attribute. */
+  /** When on, StateList rows/folders and tree nodes are draggable onto any
+   *  other row, folder, or tree node. Dropping a non-alias source onto the
+   *  alias.0.* namespace creates an alias there; any other drop moves or
+   *  copies the datapoint there instead (see `dragDropMode`). Off by
+   *  default — avoids click latency from the native draggable attribute. */
   dragDropEnabled: boolean;
+  /** 'move' (default) or 'copy': what a drag-and-drop that doesn't create an
+   *  alias (see `dragDropEnabled`) does with the dropped datapoint.
+   *  Meaningless while `dragDropEnabled` is off. */
+  dragDropMode: 'move' | 'copy';
   /** When on, the Create Alias dialog opened by a drag-and-drop (not other
    *  entry points) submits itself immediately with its auto-picked defaults
    *  instead of waiting for confirmation. Falls back to showing the dialog,
    *  pre-filled with the error, if those defaults turn out to be invalid
-   *  (duplicate id, missing name) or the create request fails. Meaningless
-   *  while `dragDropEnabled` is off. Off by default. */
+   *  (duplicate id, missing name) or the create request fails. Only applies
+   *  to the alias-creation branch of drag & drop — see
+   *  `dragDropAutoConfirmMove` for the move/copy branch. Meaningless while
+   *  `dragDropEnabled` is off. Off by default. */
   dragDropAutoConfirmAlias: boolean;
+  /** Same auto-confirm behavior as `dragDropAutoConfirmAlias`, but for the
+   *  move/copy branch of drag & drop (`dragDropMode`) — submits the Move or
+   *  Copy dialog's auto-picked defaults immediately, falling back to the
+   *  visible form pre-filled with the error on failure. Meaningless while
+   *  `dragDropEnabled` is off. Off by default. */
+  dragDropAutoConfirmMove: boolean;
   /** Width of the object drawer in percent of the panel area. Written on
    *  mouseup only — persisting on every mousemove would hammer localStorage. */
   drawerWidth: number;
@@ -193,7 +207,9 @@ export function getDefaultAppSettings(): AppSettings {
     showTypeInValue: true,
     includeIdPrefixes: [],
     dragDropEnabled: false,
+    dragDropMode: 'move',
     dragDropAutoConfirmAlias: false,
+    dragDropAutoConfirmMove: false,
     drawerWidth: DRAWER_WIDTH_DEFAULT,
     editorAsModal: false,
     dbBackupBeforeDelete: true,
@@ -313,7 +329,9 @@ export function loadAppSettings(): AppSettings {
         ? parsed.includeIdPrefixes.filter((x): x is string => typeof x === 'string' && x.length > 0)
         : [],
       dragDropEnabled: parsed.dragDropEnabled === true,
+      dragDropMode: parsed.dragDropMode === 'copy' ? 'copy' : 'move',
       dragDropAutoConfirmAlias: parsed.dragDropAutoConfirmAlias === true,
+      dragDropAutoConfirmMove: parsed.dragDropAutoConfirmMove === true,
       drawerWidth: clampDrawerWidth(parsed.drawerWidth),
       editorAsModal: parsed.editorAsModal === true,
       // Default on: an absent key (settings saved before this feature existed)

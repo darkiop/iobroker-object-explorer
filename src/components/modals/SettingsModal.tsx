@@ -81,7 +81,7 @@ export default function SettingsModal({ namespaceSuggestions = [] }: { namespace
   const resetLsCmd = findCommand('reset-ls');
   const handleResetLs = () => { setSettingsOpen(false); if (resetLsCmd) dispatch(resetLsCmd); };
 
-  const [settingsTab, setSettingsTab] = useState<'connections' | 'general' | 'display' | 'columns' | 'statetree' | 'database' | 'filters' | 'namespaces'>('connections');
+  const [settingsTab, setSettingsTab] = useState<'connections' | 'general' | 'dragdrop' | 'columns' | 'statetree' | 'database' | 'filters' | 'namespaces'>('connections');
   const [settingsDraft, setSettingsDraft] = useState<AppSettings>(() => initDraftFromSettings(appSettings));
   const [newQuickFilter, setNewQuickFilter] = useState('');
   const [newStripPrefix, setNewStripPrefix] = useState('');
@@ -159,7 +159,9 @@ export default function SettingsModal({ namespaceSuggestions = [] }: { namespace
       showTypeInValue: settingsDraft.showTypeInValue ?? true,
       includeIdPrefixes: settingsDraft.includeIdPrefixes ?? [],
       dragDropEnabled: settingsDraft.dragDropEnabled ?? false,
+      dragDropMode: settingsDraft.dragDropMode ?? 'move',
       dragDropAutoConfirmAlias: settingsDraft.dragDropAutoConfirmAlias ?? false,
+      dragDropAutoConfirmMove: settingsDraft.dragDropAutoConfirmMove ?? false,
       drawerWidth: appSettings.drawerWidth,
       panelsSwapped: appSettings.panelsSwapped,
       editorAsModal: settingsDraft.editorAsModal,
@@ -243,7 +245,7 @@ export default function SettingsModal({ namespaceSuggestions = [] }: { namespace
   return (
     <Modal
       onClose={onClose}
-      panelClassName="w-full max-w-3xl"
+      panelClassName="w-full max-w-4xl"
       titleId="settings-title"
     >
         <div className="flex items-center justify-between px-4 py-3 border-b border-gray-200 dark:border-gray-700">
@@ -254,11 +256,11 @@ export default function SettingsModal({ namespaceSuggestions = [] }: { namespace
         </div>
         {/* Tab bar */}
         <div className="flex border-b border-gray-200 dark:border-gray-700 px-4">
-          {(['connections', 'general', 'display', 'columns', 'statetree', 'database', 'filters', 'namespaces'] as const).map((tab) => {
+          {(['connections', 'general', 'dragdrop', 'columns', 'statetree', 'database', 'filters', 'namespaces'] as const).map((tab) => {
             const label = {
               connections: isEn ? 'Connections'   : 'Verbindungen',
               general:     isEn ? 'General'       : 'Allgemein',
-              display:     isEn ? 'Display'       : 'Anzeige',
+              dragdrop:    isEn ? 'Drag & Drop'   : 'Drag & Drop',
               columns:     isEn ? 'StateList'     : 'StateList',
               statetree:   isEn ? 'StateTree'     : 'StateTree',
               database:    isEn ? 'Database'      : 'Datenbank',
@@ -280,7 +282,7 @@ export default function SettingsModal({ namespaceSuggestions = [] }: { namespace
             );
           })}
         </div>
-        <div className="p-4 flex flex-col gap-4 h-[65vh] overflow-y-auto">
+        <div className="p-4 flex flex-col gap-4 h-[80vh] overflow-y-auto">
           {/* Tab: Allgemein */}
           {settingsTab === 'general' && (
             <div className="flex flex-col gap-5">
@@ -365,11 +367,7 @@ export default function SettingsModal({ namespaceSuggestions = [] }: { namespace
                 </div>
               </div>
 
-            </div>
-          )}
-          {/* Tab: Anzeige */}
-          {settingsTab === 'display' && (
-            <div className="flex flex-col gap-5">
+              <div className="border-t border-gray-200 dark:border-gray-700" />
 
               {/* ── Header & toolbar ── */}
               <div className="flex flex-col gap-3">
@@ -418,12 +416,40 @@ export default function SettingsModal({ namespaceSuggestions = [] }: { namespace
                   </p>
                 </div>
                 <div className="flex flex-col gap-1">
-                  <SettingsToggleRow isEn={isEn} labelEn="Drag & drop to create aliases" labelDe="Drag & Drop für Aliase"
+                  <SettingsToggleRow isEn={isEn} labelEn="Default to alias.0.* filter on startup" labelDe="Standardmäßig alias.0.*-Filter beim Start"
+                    value={settingsDraft.defaultAliasFilterOnStartup ?? true} onToggle={() => setSettingsDraft((prev) => ({ ...prev, defaultAliasFilterOnStartup: !prev.defaultAliasFilterOnStartup }))} defaultValue={defaults.defaultAliasFilterOnStartup} />
+                  <p className="text-[11px] text-gray-400 dark:text-gray-500 leading-relaxed pl-1">
+                    {isEn
+                      ? 'When there is no saved search pattern yet, the app starts with the pattern set to alias.0.* instead of *. Turn off to start with * (all objects).'
+                      : 'Wenn noch kein gespeichertes Suchmuster vorliegt, startet die App mit dem Muster alias.0.* statt *. Aus, um mit * (alle Objekte) zu starten.'}
+                  </p>
+                </div>
+              </div>
+
+            </div>
+          )}
+          {/* Tab: Drag & Drop */}
+          {settingsTab === 'dragdrop' && (
+            <div className="flex flex-col gap-5">
+
+              <div className="flex flex-col gap-3">
+                <SettingsGroupLabel isEn={isEn} en="Drag & drop" de="Drag & Drop" />
+                <div className="flex flex-col gap-1">
+                  <SettingsToggleRow isEn={isEn} labelEn="Drag & drop" labelDe="Drag & Drop"
                     value={settingsDraft.dragDropEnabled ?? false} onToggle={() => setSettingsDraft((prev) => ({ ...prev, dragDropEnabled: !prev.dragDropEnabled }))} defaultValue={defaults.dragDropEnabled} />
                   <p className="text-[11px] text-gray-400 dark:text-gray-500 leading-relaxed pl-1">
                     {isEn
-                      ? 'Lets you drag a StateList row onto an alias.0.* tree node to create an alias. Only active in dual-pane view. Off by default — the native draggable attribute can add a slight delay to row clicks.'
-                      : 'Erlaubt das Ziehen einer StateList-Zeile auf einen alias.0.*-Baumknoten, um einen Alias zu erstellen. Nur in der Zwei-Panel-Ansicht aktiv. Standardmäßig aus — das native draggable-Attribut kann Klicks leicht verzögern.'}
+                      ? 'Lets you drag a StateList row, group, or tree node onto another one. Dropping a non-alias datapoint onto the alias.0.* namespace creates an alias there; any other drop moves or copies the datapoint there instead (see below). Off by default — the native draggable attribute can add a slight delay to row clicks.'
+                      : 'Erlaubt das Ziehen einer StateList-Zeile, -Gruppe oder eines Baumknotens auf ein anderes Ziel. Das Ablegen eines Nicht-Alias-Datenpunkts im alias.0.*-Namensraum erstellt dort einen Alias; jedes andere Ablegen verschiebt oder kopiert den Datenpunkt dorthin (siehe unten). Standardmäßig aus — das native draggable-Attribut kann Klicks leicht verzögern.'}
+                  </p>
+                </div>
+                <div className="flex flex-col gap-1">
+                  <SettingsToggleRow isEn={isEn} labelEn="Drag & drop copies instead of moving" labelDe="Drag & Drop kopiert statt zu verschieben"
+                    value={settingsDraft.dragDropMode === 'copy'} onToggle={() => setSettingsDraft((prev) => ({ ...prev, dragDropMode: prev.dragDropMode === 'copy' ? 'move' : 'copy' }))} defaultValue={defaults.dragDropMode === 'copy'} />
+                  <p className="text-[11px] text-gray-400 dark:text-gray-500 leading-relaxed pl-1">
+                    {isEn
+                      ? 'Only takes effect together with drag & drop above, for drops that don\'t create an alias. Off (default) moves the datapoint to the drop target; on creates a copy there instead, leaving the original in place.'
+                      : 'Wirkt nur zusammen mit Drag & Drop oben, für Ablagen, die keinen Alias erstellen. Aus (Standard) verschiebt den Datenpunkt zum Ablageziel; an erstellt dort stattdessen eine Kopie, das Original bleibt erhalten.'}
                   </p>
                 </div>
                 <div className="flex flex-col gap-1">
@@ -436,12 +462,12 @@ export default function SettingsModal({ namespaceSuggestions = [] }: { namespace
                   </p>
                 </div>
                 <div className="flex flex-col gap-1">
-                  <SettingsToggleRow isEn={isEn} labelEn="Default to alias.0.* filter on startup" labelDe="Standardmäßig alias.0.*-Filter beim Start"
-                    value={settingsDraft.defaultAliasFilterOnStartup ?? true} onToggle={() => setSettingsDraft((prev) => ({ ...prev, defaultAliasFilterOnStartup: !prev.defaultAliasFilterOnStartup }))} defaultValue={defaults.defaultAliasFilterOnStartup} />
+                  <SettingsToggleRow isEn={isEn} labelEn="Auto-confirm move/copy from drag & drop" labelDe="Verschieben/Kopieren per Drag & Drop automatisch bestätigen"
+                    value={settingsDraft.dragDropAutoConfirmMove ?? false} onToggle={() => setSettingsDraft((prev) => ({ ...prev, dragDropAutoConfirmMove: !prev.dragDropAutoConfirmMove }))} defaultValue={defaults.dragDropAutoConfirmMove} />
                   <p className="text-[11px] text-gray-400 dark:text-gray-500 leading-relaxed pl-1">
                     {isEn
-                      ? 'When there is no saved search pattern yet, the app starts with the pattern set to alias.0.* instead of *. Turn off to start with * (all objects).'
-                      : 'Wenn noch kein gespeichertes Suchmuster vorliegt, startet die App mit dem Muster alias.0.* statt *. Aus, um mit * (alle Objekte) zu starten.'}
+                      ? 'Only takes effect together with drag & drop above, for drops that don\'t create an alias. Skips the Move/Copy dialog and submits its auto-picked target immediately. Falls back to showing the dialog, pre-filled with the error, if the target turns out invalid (e.g. already exists).'
+                      : 'Wirkt nur zusammen mit Drag & Drop oben, für Ablagen, die keinen Alias erstellen. Überspringt den Verschieben/Kopieren-Dialog und übernimmt sofort das automatisch ermittelte Ziel. Fällt auf den vorausgefüllten Dialog mit Fehlermeldung zurück, falls das Ziel ungültig ist (z. B. bereits vorhanden).'}
                   </p>
                 </div>
               </div>

@@ -13,15 +13,26 @@ interface Props {
   onClose: () => void;
   onMoved: (newId: string) => void;
   language?: 'en' | 'de';
+  /** Prefills the new-path field with this instead of the source's own
+   *  current path — used by the drag-and-drop entry point (drop target). */
+  initialPath?: string;
+  /** Submits the auto-picked defaults immediately on mount, without ever
+   *  rendering the form — used for the drag-and-drop entry point when
+   *  `AppSettings.dragDropAutoConfirmMove` is on. Falls back to rendering
+   *  normally, pre-filled with the error, if validation or the rename
+   *  request itself fails. */
+  autoConfirm?: boolean;
 }
 
-export default function MoveDatapointModal({ sourceId, sourceObj, sourceState, existingIds, onClose, onMoved, language = 'en' }: Props) {
+export default function MoveDatapointModal({ sourceId, sourceObj, sourceState, existingIds, onClose, onMoved, language = 'en', initialPath, autoConfirm = false }: Props) {
   const isEn = language === 'en';
   const lastDot = sourceId.lastIndexOf('.');
-  const initialPath = lastDot >= 0 ? sourceId.slice(0, lastDot) : '';
+  const defaultPath = lastDot >= 0 ? sourceId.slice(0, lastDot) : '';
   const initialName = lastDot >= 0 ? sourceId.slice(lastDot + 1) : sourceId;
+  const autoConfirmedRef = useRef(false);
+  const [autoConfirmFailed, setAutoConfirmFailed] = useState(false);
 
-  const [newPath, setNewPath] = useState(initialPath);
+  const [newPath, setNewPath] = useState(initialPath ?? defaultPath);
   const [name, setName] = useState(initialName);
   const [error, setError] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
@@ -44,10 +55,13 @@ export default function MoveDatapointModal({ sourceId, sourceObj, sourceState, e
     return '';
   }
 
-  function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
+  function submitMove(): void {
     const err = validate();
-    if (err) { setError(err); return; }
+    if (err) {
+      setError(err);
+      if (autoConfirm) setAutoConfirmFailed(true);
+      return;
+    }
     if (!sourceObj) return;
 
     rename.mutate(
@@ -59,13 +73,38 @@ export default function MoveDatapointModal({ sourceId, sourceObj, sourceState, e
       },
       {
         onSuccess: () => { onMoved(newId); onClose(); },
-        onError: (err) => setError(String(err)),
+        onError: (err) => {
+          setError(String(err));
+          if (autoConfirm) setAutoConfirmFailed(true);
+        },
       }
     );
   }
 
+  function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    submitMove();
+  }
+
+  // Runs once on mount for the drag-and-drop entry point: submits the
+  // already-computed defaults immediately, no user interaction. The ref
+  // guard survives React StrictMode's dev-only double effect invocation.
+  // Falls through to the normal form (see submitMove's failure paths) if
+  // the defaults are invalid or the request itself fails.
+  useEffect(() => {
+    if (!autoConfirm || autoConfirmedRef.current) return;
+    autoConfirmedRef.current = true;
+    submitMove();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const labelCls = 'text-xs font-medium text-gray-500 dark:text-gray-400';
   const inputCls = 'px-2.5 py-1.5 text-sm rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none focus:ring-1 focus:ring-blue-400 dark:focus:ring-blue-500 font-mono';
+
+  // Auto-confirming: render nothing while the request is in flight or has
+  // already succeeded (onClose unmounts this). Only surfaces the form if
+  // submitMove hit a validation or request error (autoConfirmFailed).
+  if (autoConfirm && !autoConfirmFailed) return null;
 
   return (
     <Modal

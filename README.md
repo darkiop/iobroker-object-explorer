@@ -127,7 +127,7 @@ Resizable drag handle sits between **StateTree** sidebar and main content. In **
 - **Drag-resize**: divider between sidebar and main area is draggable (180–600 px); width persisted in `localStorage`
 - **Fullscreen mode**: Maximize/Minimize button in header; press ESC to exit
 - **Theme**: Light / Dark / Abyss / Catppuccin Frappé / Macchiato / Mocha — switchable in Settings, saved in `localStorage`
-- **Language toggle**: EN/DE selector in Settings → Display, saved in settings
+- **Language toggle**: EN/DE selector in Settings → General, saved in settings
 - **Filter history navigation**: Back / Forward arrow buttons in the header (next to the app title) navigate through the history of applied search filters — works like browser back/forward for filter state
 - **Expert mode toggle**: Wrench icon in the header (left of Settings); amber when active
 - **Saved filters**: frequently used filter combinations can be named and saved; accessible via the bookmark icon in the search bar; persisted to `localStorage`
@@ -145,7 +145,7 @@ Toggle with the **Columns2** icon in the header. Shows two independent datapoint
 - **Reduced default columns** in dual-pane: ID, Room, Function, Type, Role, Value, Unit (to save horizontal space); each panel's column selection is saved independently
 - **Stretch to 100%** is automatically triggered when dual-pane is closed
 - **Cross-panel**: right-click → **"Open in other panel"** navigates the other panel to the selected datapoint's namespace
-- **Drag & drop to create aliases** (opt-in, dual-pane only): drag a datapoint from one pane onto an `alias.0.*` row or folder/device/channel header in the other to open the Create Alias dialog — see [Drag & drop to create aliases](#drag--drop-to-create-aliases)
+- **Drag & drop** (opt-in) also works between the two panes — it is not limited to dual-pane, see [Drag & drop](#drag--drop)
 - **Reset Filters** button resets both panels simultaneously
 - **Hidden column tooltips**: when columns are hidden (e.g. Name, Ack, Timestamp), their values appear highlighted in blue at the top of the row hover tooltip
 - **Object editor always opens as a dialog in dual-pane mode**: two lists plus a drawer would leave nothing usable of either, so `editorSurface` resolves to the dialog regardless of the "Open the object editor as a dialog" setting — the editor is a portal overlay and both panels stay exactly as they were underneath it. Exception: if the drawer was already open in single-pane mode when you turn dual-pane on, it stays open (taking the right slot, hiding the other panel) until you close it — the surface only re-resolves the next time the editor opens, so an in-progress edit is never dropped by the layout change
@@ -224,7 +224,7 @@ Name, Room, Function, Role, Type, Value, and Unit are the seven inline-editable 
 
 #### Row Actions
 
-- **Click row**: opens the object editor with live value, object metadata, and edit controls. By default it's a resizable drawer on the right — the table stays visible and ↑/↓ moves the selection with the drawer following immediately, though the row's own inline cell editors lock while the drawer is open (see the column table above). With the opt-in dialog surface (Settings → Display), or whenever dual-pane view is on, it opens as a full-screen dialog instead and the table is not reachable while it's open
+- **Click row**: opens the object editor with live value, object metadata, and edit controls. By default it's a resizable drawer on the right — the table stays visible and ↑/↓ moves the selection with the drawer following immediately, though the row's own inline cell editors lock while the drawer is open (see the column table above). With the opt-in dialog surface (Settings → General), or whenever dual-pane view is on, it opens as a full-screen dialog instead and the table is not reachable while it's open
 - **Right-click row**: opens context menu (see below)
 - **History icon**: opens the History modal directly
 - **Copy ID icon** (ID cell, on hover): copies the ID to clipboard with visual feedback
@@ -246,7 +246,7 @@ Name, Room, Function, Role, Type, Value, and Unit are the seven inline-editable 
 | Edit room | Open room dropdown directly |
 | Edit function | Open function dropdown directly |
 | Edit value | Open ValueEditModal |
-| Edit object | Open the object editor (Details / JSON / Alias / Custom Settings) — drawer or dialog, per Settings → Display |
+| Edit object | Open the object editor (Details / JSON / Alias / Custom Settings) — drawer or dialog, per Settings → General |
 | Open in other panel | Navigate the other panel to this datapoint's namespace (dual-pane mode only) |
 | Copy datapoint | Open copy dialog |
 | Rename datapoint | Open rename dialog |
@@ -324,7 +324,7 @@ Opened via the gear icon in the header. Changes are applied only on **Save** (dr
 | Realtime transport | Socket.io (default) / Long Polling (fallback); selects the push transport for live state/object updates — see [Realtime Updates](#realtime-updates--long-polling--socketio) |
 | Socket host | Override `host:port` for the Socket.io adapter (default guess: `<restHost>:8084`); only shown when transport is set to Socket.io |
 
-**Tab: Display**
+**Tab: General**
 
 | Setting | Options | Default | Description |
 |---------|---------|---------|-------------|
@@ -341,8 +341,6 @@ Opened via the gear icon in the header. Changes are applied only on **Save** (dr
 | Animate group expand/collapse | on/off | off | Smooth CSS animation when expanding/collapsing path groups |
 | Hide alias source/target lines | on/off | off | Hides the extra sub-rows showing an alias's source/target datapoint beneath the alias row |
 | Open the object editor as a dialog | on/off | off | Off puts the editor in a resizable column on the right and keeps the table visible (the drawer); on restores the full-screen dialog. Takes effect the next time the editor opens — changing it while the editor is open does nothing until you close and reopen it. With dual-pane view on, this toggle has no visible effect — dual-pane always forces the dialog either way |
-| Drag & drop to create aliases | on/off | off | Lets you drag a datapoint row onto an `alias.0.*` row or folder/device/channel header (dual-pane view only) to open the Create Alias dialog pre-filled; off by default to avoid click latency from the native `draggable` attribute — see [Drag & drop to create aliases](#drag--drop-to-create-aliases) |
-| Auto-confirm alias from drag & drop | on/off | off | Only takes effect together with the setting above. Skips the Create Alias dialog and submits its pre-filled values immediately; falls back to the dialog with the error shown if they're invalid or the request fails — see [Drag & drop to create aliases](#drag--drop-to-create-aliases) |
 | Back up database values before deleting | on/off | on | Downloads a JSON dump of the affected rows before delete-all, the 3-month purge, dedupe, orphan delete and deleting a single row. If the export fails, nothing is deleted — see [Backup & Restore](#backup--restore-db-values) |
 | Sidebar tree font size | S / M / L / XL | M | Text size in the object tree |
 | Tree count badge | Off / Objects / States / Both | Objects | What count is shown in the badge next to each tree node |
@@ -350,6 +348,15 @@ Opened via the gear icon in the header. Changes are applied only on **Save** (dr
 | Reuse cached objects for | Off / 5 / 10 / 20 / 50 reloads | 10 | How many browser reloads reuse the persisted (IndexedDB) objects/scripts payload before refetching; works together with cache TTL — whichever triggers first wins |
 | Objects cache TTL | Off / 1h / 6h / 24h / 7d | 24h | Max age of the persisted objects cache before it's considered stale, regardless of the reload counter |
 | Fetch state values for visible rows only | on/off | off | Restricts state-value fetching/polling to rows currently scrolled into view (reported by the table virtualizer) instead of the whole page — reduces request size on large pages at the cost of a brief "loading" flicker for newly visible rows |
+
+**Tab: Drag & Drop**
+
+| Setting | Options | Default | Description |
+|---------|---------|---------|-------------|
+| Drag & drop | on/off | off | Lets you drag a datapoint row, group header, or tree folder onto another one to create an alias (non-alias source → `alias.0.*` target) or move/copy the datapoint (any other drop); off by default to avoid click latency from the native `draggable` attribute — see [Drag & drop](#drag--drop) |
+| Drag & drop copies instead of moving | on/off | off | Only takes effect together with the setting above, for drops that don't create an alias. Off moves the datapoint to the drop target; on copies it there instead — see [Drag & drop](#drag--drop) |
+| Auto-confirm alias from drag & drop | on/off | off | Only takes effect together with drag & drop above. Skips the Create Alias dialog and submits its pre-filled values immediately; falls back to the dialog with the error shown if they're invalid or the request fails — see [Drag & drop](#drag--drop) |
+| Auto-confirm move/copy from drag & drop | on/off | off | Only takes effect together with drag & drop above, for drops that don't create an alias. Skips the Move/Copy dialog and submits its pre-filled values immediately; falls back to the dialog with the error shown if they're invalid or the request fails — see [Drag & drop](#drag--drop) |
 
 **Tab: Columns**
 
@@ -366,7 +373,7 @@ Opened via the gear icon in the header. Changes are applied only on **Save** (dr
 
 ### Object Editor (ObjectEditor)
 
-Opened via **row click**, **right-click → "Edit object"**, the tree's folder pencil / context menu, or the palette command **"Toggle object editor"**. The editor itself (`ObjectEditor`) is the same component either way; which frame it renders in resolves from **Settings → Display → "Open the object editor as a dialog"** (off by default) **or** from dual-pane view — either one being on selects the dialog:
+Opened via **row click**, **right-click → "Edit object"**, the tree's folder pencil / context menu, or the palette command **"Toggle object editor"**. The editor itself (`ObjectEditor`) is the same component either way; which frame it renders in resolves from **Settings → General → "Open the object editor as a dialog"** (off by default) **or** from dual-pane view — either one being on selects the dialog:
 
 - **Drawer** (default, `ObjectDrawer`) — a **resizable column on the right**; the table stays visible next to it. Only available in single-pane mode
   - **Divider**: drag to resize (25–70% of the content width); double-click resets to 40%. Width persists across sessions
@@ -403,15 +410,17 @@ Opened via **right-click → "Create alias"** (non-`alias.0.*` datapoints only).
 - Sets `common.alias.id` to the source ID
 - Alias ID must start with `alias.0.` (validated)
 
-#### Drag & drop to create aliases
+#### Drag & drop
 
-Enable **"Drag & drop to create aliases"** in Settings → Display (**off by default**). Only active in **dual-pane view**:
+Enable **"Drag & drop"** in Settings → **Drag & Drop** tab (**off by default**). Works within a single pane, onto the sidebar tree, and — in dual-pane view — across the two panes:
 
-- Drag a source datapoint row from one pane and drop it onto a target in the other pane — an `alias.0.*` row, or (in grouped view) a **folder / device / channel** header below `alias.0`
+- Drag a source datapoint row, group header, or tree folder and drop it onto another row, group header, or tree folder
 - The drop target is highlighted in green while hovering
-- On drop, the Create Alias dialog opens **pre-filled**: target path + the source's leaf name, e.g. dragging `0_userdata.0.test-2` onto `alias.0.test1` suggests `alias.0.test1.test-2`
+- Dropping a **non-alias** datapoint onto an `alias.0.*` row, or (in grouped view) a **folder / device / channel** header below `alias.0`, opens the Create Alias dialog **pre-filled**: target path + the source's leaf name, e.g. dragging `0_userdata.0.test-2` onto `alias.0.test1` suggests `alias.0.test1.test-2`
+- Any **other** drop — including an `alias.0.*` datapoint dropped onto another `alias.0.*` target — instead opens the **Move** or **Copy** datapoint dialog, pre-filled with the drop target as the new path/id. Which one opens is controlled by **"Drag & drop copies instead of moving"**, same tab (off by default, i.e. move)
+- Dropping a datapoint back onto its own current folder does nothing
 - Off by default because the native `draggable` attribute can add a slight delay to row clicks
-- **"Auto-confirm alias from drag & drop"** (also in Settings → Display, off by default): skips that dialog and submits its pre-filled values immediately. Falls back to showing the dialog, pre-filled with the error, if the suggested id already exists or the create request fails. A success toast offers an **Edit** shortcut straight to the new alias
+- **"Auto-confirm alias from drag & drop"** and **"Auto-confirm move/copy from drag & drop"** (both in the same tab, off by default) skip their respective dialog and submit its pre-filled values immediately. Each falls back to showing the dialog, pre-filled with the error, if the suggested id already exists or the request fails. A success toast offers an **Edit** shortcut straight to the result
 
 ---
 
@@ -562,7 +571,7 @@ Finds value rows in `ts_number` / `ts_string` / `ts_bool` whose numeric `id` no 
 
 #### Backup & Restore DB values
 
-**Backup before delete** — Settings → Display → **"Back up database values before deleting"** (`dbBackupBeforeDelete`, **on** by default). The four destructive DB actions — clear/remove a datapoint in the overview, the 3-month purge and dedupe in DpValuesModal, and the orphan-group delete — first download a JSON dump of exactly the affected rows. **A failed export aborts the delete**; a dump written after the delete would be worthless, and one that fails silently is worse than none.
+**Backup before delete** — Settings → General → **"Back up database values before deleting"** (`dbBackupBeforeDelete`, **on** by default). The four destructive DB actions — clear/remove a datapoint in the overview, the 3-month purge and dedupe in DpValuesModal, and the orphan-group delete — first download a JSON dump of exactly the affected rows. **A failed export aborts the delete**; a dump written after the delete would be worthless, and one that fails silently is worse than none.
 
 - **Format** (`src/api/dbBackup.ts`, deliberately IO-free and unit-tested): `{ format: 'iobroker-object-explorer/db-dump', version: 1, createdAt, source: { db, host }, trigger, truncated, series[] }`. A series is `named` (has an `id`) or `orphan` (has a numeric `dbId`), carries its `table` / `type` / `range` / `count`, and stores rows as `[ts, val, ack, q, sourceName]` tuples — array-of-arrays rather than objects, roughly 60 % smaller at 500 k rows. The column order is pinned by `DUMP_VERSION`
 - **Row cap**: `DB_DUMP_MAX_ROWS` = 5 000 000 (~220 MB of JSON, ~715 MB heap; V8 caps strings at ~536 M chars ≈ 12 M rows). Above the cap the UI stops and asks — export the newest `cap` rows or cancel — rather than silently dropping the oldest ones. Fetching runs in `sendTo` batches with an abort button

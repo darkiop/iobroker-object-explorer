@@ -61,7 +61,7 @@
 
 ## Row Actions & Context Menu
 
-- Clicking a row opens the object editor — a resizable drawer on the right by default (table stays visible), or a full-screen dialog if "Open the object editor as a dialog" is enabled in Settings → Display, or always in dual-pane mode
+- Clicking a row opens the object editor — a resizable drawer on the right by default (table stays visible), or a full-screen dialog if "Open the object editor as a dialog" is enabled in Settings → General, or always in dual-pane mode
 - Double-clicking a value opens the ValueEditModal (focused value editor)
 - Right-click context menu: copy ID / name / value, show history, set as filter, edit room/function, edit object, copy datapoint, rename, move, create alias, replace alias target, delete datapoint
 - Hovering the ID cell reveals copy ID, rename, move, delete and edit-object icons — rename/move open their dialogs directly, without going through the context menu or object editor
@@ -84,7 +84,7 @@
 ## Object Editor (ObjectEditor)
 
 - Opens via row click, right-click → "Edit object", the tree's folder pencil / context menu, or the palette command "Toggle object editor"
-- Two surfaces, resolved from Settings → Display → "Open the object editor as a dialog" (off by default) **or** dual-pane view — either being on selects the dialog:
+- Two surfaces, resolved from Settings → General → "Open the object editor as a dialog" (off by default) **or** dual-pane view — either being on selects the dialog:
   - **Drawer** (default, single-pane only): a **resizable column on the right** — the table stays visible next to it. Divider drags the width (25–70%), double-click resets to 40%, width remembered. With it open, ↑/↓ in the table moves the selection and the drawer follows immediately. Below 768 px viewport width it takes the full content width and the list hides. The sidebar auto-collapses while it's open (restored on close, unless toggled manually in between). The row's own inline cell editors (name, role, unit, type, value, room, function) lock read-only while it's open — see Row Actions above
   - **Dialog** (opt-in via the setting, or forced by dual-pane view): the pre-drawer full-screen overlay. The table stays behind it and is not reachable — ↑/↓ only move the focus ring, no pane is hidden in dual-pane mode, and the sidebar does not auto-collapse
   - **Dual-pane view always forces the dialog**, regardless of the setting — two lists plus a drawer would leave nothing usable of either
@@ -111,6 +111,7 @@
 - Create alias: suggests `alias.0.<source-id>`; carries over name, type, role, unit, read/write, min/max/step, states and description from the source
 - Replace alias target (AliasReplaceModal): find & replace across all alias read/write targets with preview
 - Auto-create aliases (AutoCreateAliasModal): create `alias.0.*` entries in one go, assigning room/function directly — for all state children of a device from the context menus, or for exactly the checked rows from the Auto Alias toolbar button (base path = their common ancestor)
+- Drag & drop (opt-in, off by default): drag a row, group header, or tree folder onto another one — dropping a non-alias datapoint on `alias.0.*` opens Create Alias pre-filled; any other drop opens Move or Copy pre-filled with the target instead, per a setting. Works within one panel, onto the sidebar tree, or across panes in dual-pane view. Each of the three dialogs has an optional auto-confirm that submits immediately, falling back to the dialog on invalid/failed submission with a success toast offering an Edit shortcut
 
 ## Virtual Folders (VirtualFoldersModal)
 
@@ -190,7 +191,7 @@
 
 ### Backup & Restore (DbBackupModal)
 
-- "Back up database values before deleting" (Settings → Display, on by default) downloads a JSON dump of the affected rows before delete-all, the 3-month purge, dedupe, orphan delete and deleting a single row in DpValuesModal; a failed export aborts the delete
+- "Back up database values before deleting" (Settings → General, on by default) downloads a JSON dump of the affected rows before delete-all, the 3-month purge, dedupe, orphan delete and deleting a single row in DpValuesModal; a failed export aborts the delete
 - Manual JSON export without deleting: per row in the overview, per group in the orphan view, and for the active timestamp filter in the stored-values view
 - Restore from a dump: every series is classified against the live `datapoints` table as ok / missing / blocked, only ok is preselected, and writes use `INSERT IGNORE` so re-running the same file is safe
 
@@ -217,8 +218,7 @@ Grenzen: Objekt zuerst wiederherstellen, dann die History — ohne Datenpunkt in
 
 - Two independent panels side by side (table + tree), toggled in the settings
 - Each panel has its own search filter, tree navigation and column settings
-- Drag & drop: drag a row from panel 1 onto the `alias.0.*` namespace in panel 2 → CreateAliasModal opens pre-filled (enabled in the settings)
-- Optional auto-confirm for that dialog: submits the pre-filled values immediately instead of waiting for confirmation, falling back to the dialog on invalid/failed submission; success shows a toast with an Edit shortcut
+- Drag & drop between the two panes works the same as everywhere else — see "Creating & Managing Datapoints" above; it is not limited to dual-pane
 - "Open in other panel" action in the context menu
 - Opening the object editor while dual-pane is on always uses the full-screen dialog — an overlay that touches neither panel — regardless of the "Open the object editor as a dialog" setting, since two lists plus a drawer would leave nothing usable of either. If the drawer was already open before dual-pane was turned on, it stays open (taking the right slot, hiding the other panel) until it's closed
 
@@ -258,7 +258,7 @@ Grenzen: Objekt zuerst wiederherstellen, dann die History — ohne Datenpunkt in
 - Object editor as a dialog (`editorAsModal`, off by default): switches the editor from the resizable drawer to the pre-drawer full-screen dialog; takes effect the next time the editor opens. Has no visible effect with dual-pane view on — dual-pane forces the dialog either way
 - Filters: configurable quick-filter buttons, include script IDs, load only visible state values (`loadOnlyVisibleStateValues`), ID prefix filter (`includeIdPrefixes`), default alias filter on startup
 - Performance: object auto-refresh, cache settings (reloads + TTL)
-- Enable drag & drop (dual-pane only), with an optional auto-confirm for the alias dialog it opens (`dragDropAutoConfirmAlias`, off by default)
+- Enable drag & drop (`dragDropEnabled`, off by default), choose move or copy for the non-alias-creating branch (`dragDropMode`), and separate auto-confirm toggles for the alias dialog (`dragDropAutoConfirmAlias`) and the move/copy dialog (`dragDropAutoConfirmMove`)
 - Back up database values before deleting (`dbBackupBeforeDelete`, on by default)
 - Keep deleted data in the trash (`trashEnabled`, on by default) with retention (`trashRetentionDays`) and size cap (`trashMaxMB`)
 - Changes live in a settings draft — applied on "Save"; a few toggles (expertMode, toolbarLabels, groupByPath) save immediately
