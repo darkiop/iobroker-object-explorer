@@ -160,6 +160,7 @@ export default function SettingsModal({ namespaceSuggestions = [] }: { namespace
       includeIdPrefixes: settingsDraft.includeIdPrefixes ?? [],
       dragDropEnabled: settingsDraft.dragDropEnabled ?? false,
       drawerWidth: appSettings.drawerWidth,
+      panelsSwapped: appSettings.panelsSwapped,
       editorAsModal: settingsDraft.editorAsModal,
       dbBackupBeforeDelete: settingsDraft.dbBackupBeforeDelete ?? true,
       trashEnabled: settingsDraft.trashEnabled ?? true,
