@@ -34,7 +34,7 @@ import { hasHistory, hasSmartName, hasCustomEnabled, setIncludeNamespaces } from
 import { useQueryClient } from '@tanstack/react-query';
 import type { StateListHandle } from './components/statelist/StateList';
 import { filterObjectIds, NO_ROOM_SENTINEL } from './utils/filterObjectIds';
-import { panelSlotClasses } from './utils/panelSlots';
+import { panelSlotClasses, panelOrderStyles, dividerDragWidth } from './utils/panelSlots';
 import type { IoBrokerObject, IoBrokerState } from './types/iobroker';
 import { Database, Mic2, ChevronDown, ChevronRight, Home, Zap, RefreshCw, Layers, X, Check, Bookmark, AlertTriangle, Tag, Wrench } from 'lucide-react';
 import { getTypeColor } from './utils/typeColor';
@@ -233,7 +233,7 @@ function AppContent() {
       if (!isDraggingRef.current || !panelContainerRef.current) return;
       const rect = panelContainerRef.current.getBoundingClientRect();
       const pct = ((ev.clientX - rect.left) / rect.width) * 100;
-      setP1Width(Math.min(80, Math.max(20, pct)));
+      setP1Width(dividerDragWidth(pct, appSettings.panelsSwapped));
     };
     const onMouseUp = () => {
       isDraggingRef.current = false;
@@ -242,7 +242,7 @@ function AppContent() {
     };
     document.addEventListener('mousemove', onMouseMove);
     document.addEventListener('mouseup', onMouseUp);
-  }, []);
+  }, [appSettings.panelsSwapped]);
 
   // No width-driven refit here any more. This effect fired on p1Width /
   // drawerWidth / editorOpen but bailed out when neither the second pane nor
@@ -563,6 +563,7 @@ function AppContent() {
     activePanelIdx,
     editorAsModal: editorSurface === 'modal',
   });
+  const panelOrder = panelOrderStyles(appSettings.panelsSwapped);
   // The drawer is the only surface that shares the layout row with the panes
   // — it needs the active pane to yield width and the pane divider to step
   // aside. The dialog is a portal overlay and must leave both untouched.
@@ -968,10 +969,10 @@ function AppContent() {
           <div
             className={`flex flex-col min-w-0 overflow-hidden ${activePanelIdx === 0 && appSettings.panel2Open ? 'border-t-2 border-blue-500' : 'border-t-2 border-transparent'} ${slots.panel1}`}
             style={drawerOpen
-              ? { flex: '1' }
+              ? { flex: '1', order: panelOrder.panel1 }
               : appSettings.panel2Open
-                ? { flex: 'none', width: `${p1Width}%` }
-                : { flex: '1' }}
+                ? { flex: 'none', width: `${p1Width}%`, order: panelOrder.panel1 }
+                : { flex: '1', order: panelOrder.panel1 }}
             onClick={() => setActivePanelIdx(0)}
           >
             <StateList
@@ -1013,7 +1014,8 @@ function AppContent() {
           {/* ── Divider ── */}
           {appSettings.panel2Open && !drawerOpen && (
             <div
-              className="w-1 shrink-0 bg-gray-200 dark:bg-gray-700 hover:bg-blue-400 dark:hover:bg-blue-600 active:bg-blue-500 cursor-col-resize transition-colors select-none"
+              className="relative w-1 shrink-0 bg-gray-200 dark:bg-gray-700 hover:bg-blue-400 dark:hover:bg-blue-600 active:bg-blue-500 cursor-col-resize transition-colors select-none"
+              style={{ order: panelOrder.divider }}
               onMouseDown={handleDividerMouseDown}
               onDoubleClick={() => setP1Width(50)}
             />
@@ -1024,6 +1026,7 @@ function AppContent() {
             <PanelContextProvider value={panel2PanelCtx}>
               <div
                 className={`flex flex-col flex-1 min-w-0 overflow-hidden ${activePanelIdx === 1 ? 'border-t-2 border-blue-500' : 'border-t-2 border-transparent'} ${slots.panel2}`}
+                style={{ order: panelOrder.panel2 }}
                 onClick={() => setActivePanelIdx(1)}
               >
                 <StateList
