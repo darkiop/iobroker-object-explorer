@@ -67,6 +67,11 @@ export interface AppSettings {
   animateGroupExpand: boolean;
   hideAliasSubRows: boolean;
   panel2Open: boolean;
+  /** Swaps which screen side Panel 1 and Panel 2 render on in dual-pane
+   *  mode. Purely a visual flip — each panel keeps its own filter/search/
+   *  column state, only the left/right position changes. No-op when
+   *  `panel2Open` is false. */
+  panelsSwapped: boolean;
   /** Realtime push transport — 'socketio' (default) connects to the `socketio` adapter
    *  (lower latency, live object/state push); 'longpolling' falls back to REST polling
    *  and is used automatically when socket.io is unreachable. */
@@ -170,6 +175,7 @@ export function getDefaultAppSettings(): AppSettings {
     animateGroupExpand: false,
     hideAliasSubRows: false,
     panel2Open: false,
+    panelsSwapped: false,
     realtimeTransport: 'socketio',
     socketHost: '',
     objectsCacheReloads: '10',
@@ -286,6 +292,7 @@ export function loadAppSettings(): AppSettings {
       animateGroupExpand: parsed.animateGroupExpand === true,
       hideAliasSubRows: parsed.hideAliasSubRows === true,
       panel2Open: parsed.panel2Open === true,
+      panelsSwapped: parsed.panelsSwapped === true,
       realtimeTransport: parsed.realtimeTransport === 'longpolling' ? 'longpolling' : 'socketio',
       socketHost: typeof parsed.socketHost === 'string' ? parsed.socketHost.trim() : '',
       objectsCacheReloads: (['off','5','10','20','50'] as const).includes(parsed.objectsCacheReloads as 'off'|'5'|'10'|'20'|'50') ? parsed.objectsCacheReloads as 'off'|'5'|'10'|'20'|'50' : '10',
