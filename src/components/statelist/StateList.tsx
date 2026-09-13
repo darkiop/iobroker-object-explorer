@@ -86,7 +86,7 @@ import { DEFAULT_COLS, BUILTIN_DEFAULT_WIDTHS, BUILTIN_MIN_WIDTHS, BUILTIN_MAX_W
 
 
 function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allObjectIds, exportIds, onNavigateTo, onOpenInOtherPanel, forceHideToolbarLabels, visibleColsOverride, onVisibleColsChange, groupByPathOverride, onToggleGroupByPathOverride, historyIds, smartIds, onVisibleIdsChange, dragEnabled = false, onRowDrop }: StateListProps, ref: React.ForwardedRef<StateListHandle>) {
-  const { panelId, colFilters, handleColFilterChange: onColFilterChange, pattern, treeFilter, handleClearTreeFilter: onClearTreeFilter, fulltextEnabled, handleTreeScope, resetAllFilters } = usePanelContext();
+  const { panelId, colFilters, handleColFilterChange: onColFilterChange, pattern, treeFilter, handleClearTreeFilter: onClearTreeFilter, fulltextEnabled, handleTreeScope, resetAllFilters, handleSearch } = usePanelContext();
   const { setFocusedPanel } = useCommands();
   // Also feeds the table-focus registry, so the drawer knows which list to
   // hand focus back to in dual-pane mode — see tableFocus.ts (B-25).
@@ -1626,6 +1626,7 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
                   onEditClick={onEditClick}
                   onRenameClick={(rowId) => setRenameId(rowId)}
                   onMoveClick={(rowId) => setMoveId(rowId)}
+                  onSetFilterClick={(rowId) => handleSearch(rowId)}
                   onCheck={handleCheckRow}
                   onContextMenu={handleRowContextMenu}
                   onHistoryClick={handleRowHistoryClick}
