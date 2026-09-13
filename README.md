@@ -144,7 +144,7 @@ Toggle with the **Columns2** icon in the header. Shows two independent datapoint
 - **Independent per panel**: search pattern, column filters, tree scope, visible columns, flat/grouped view — all saved independently in `localStorage`
 - **Reduced default columns** in dual-pane: ID, Room, Function, Type, Role, Value, Unit (to save horizontal space); each panel's column selection is saved independently
 - **Stretch to 100%** is automatically triggered when dual-pane is closed
-- **Cross-panel**: right-click → **"Open in other panel"** navigates the other panel to the selected datapoint's namespace
+- **Cross-panel**: right-click a row, or a folder/device/channel group row → **"Open in other panel"** navigates the other panel to that namespace; if dual-pane is off, it turns dual-pane on first
 - **Drag & drop** (opt-in) also works between the two panes — it is not limited to dual-pane, see [Drag & drop](#drag--drop)
 - **Reset Filters** button resets both panels simultaneously
 - **Hidden column tooltips**: when columns are hidden (e.g. Name, Ack, Timestamp), their values appear highlighted in blue at the top of the row hover tooltip
@@ -247,12 +247,29 @@ Name, Room, Function, Role, Type, Value, and Unit are the seven inline-editable 
 | Edit function | Open function dropdown directly |
 | Edit value | Open ValueEditModal |
 | Edit object | Open the object editor (Details / JSON / Alias / Custom Settings) — drawer or dialog, per Settings → General |
-| Open in other panel | Navigate the other panel to this datapoint's namespace (dual-pane mode only) |
+| Open in other panel | Navigate the other panel to this datapoint's namespace; turns dual-pane on first if it's off |
 | Copy datapoint | Open copy dialog |
 | Rename datapoint | Open rename dialog |
 | Move datapoint | Open move dialog |
 | Create alias | Open alias dialog (non-`alias.0.*` datapoints only) |
+| Find & Replace in targets… | Open Find & Replace in Alias Targets, pre-filled with this alias's target (`alias.*` datapoints only) |
 | Delete datapoint | Confirmation dialog for deletion |
+
+#### Right-click Context Menu (Folder / Device / Channel Group Row)
+
+Right-clicking a group-separator row (grouped view) opens a menu scoped to that path prefix:
+
+| Entry | Action |
+|-------|--------|
+| Copy path | Copy the group's path to clipboard |
+| Set as filter | Set the path as the ID column filter |
+| Expand group / Collapse group | Toggle that group's rows |
+| Select all / Deselect all | Check or uncheck every datapoint in the group |
+| Auto-create aliases… | Open AutoCreateAliasModal for all child states under this path |
+| Find & Replace in targets… | Open Find & Replace in Alias Targets, pre-filled with this group's own alias target if it has one (`alias.*` groups only) |
+| Open in other panel | Navigate the other panel to this group's namespace; turns dual-pane on first if it's off |
+| Optimize… | Open OptimizeModal scoped to this path |
+| Delete all datapoints (*n*) | Confirmation dialog to delete every datapoint in the group |
 
 #### Toolbar
 
@@ -439,7 +456,7 @@ Opened via **right-click on a device or channel node → "Auto-create aliases…
 
 ### Find & Replace in Alias Targets
 
-Opened via **right-click on an `alias.*` tree node → "Find & Replace in targets…"** or from the header of that context menu.
+Opened via **right-click on an `alias.*` tree node**, an `alias.*` table row, or an `alias.*` group row → **"Find & Replace in targets…"**.
 
 - Enter an **old string** and a **new string** — all `alias.0.*` objects whose `common.alias.id` contains the old string are shown in a preview table
 - Supports both simple string targets (`alias.id`) and dual read/write targets (`alias.id.read` / `alias.id.write`)

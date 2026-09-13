@@ -414,6 +414,11 @@ export default function StateListModals({
         if (prefix) {
           sepItems.push({ separator: true } as const);
           sepItems.push({ icon: <Link2 size={13} />, label: isEn ? 'Auto-create aliases…' : 'Aliases auto-erstellen…', onClick: () => onSepAutoAlias(prefix) });
+          if (prefix.startsWith('alias.')) {
+            const rawTarget = allObjects[prefix]?.common?.alias?.id;
+            const initialStr = typeof rawTarget === 'string' ? rawTarget : (rawTarget?.read ?? rawTarget?.write ?? '');
+            sepItems.push({ icon: <Link2 size={13} />, label: isEn ? 'Find & Replace in targets…' : 'Ziele suchen & ersetzen…', onClick: () => { onCtxAliasReplace(initialStr); onCloseSepCtxMenu(); } });
+          }
           if (onOpenInOtherPanel) {
             const groupPattern = prefix + '.*';
             sepItems.push({ icon: <Columns2 size={13} />, label: isEn ? 'Open in other panel' : 'Im anderen Panel öffnen', onClick: () => { onOpenInOtherPanel(groupPattern); onCloseSepCtxMenu(); } });
