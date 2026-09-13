@@ -549,7 +549,7 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
       if (depth >= 2) toCollapse.add(prefix);
     }
     setCollapsedPrefixes(toCollapse);
-  }, [groupByPath, isFilterActive, hasFilteredIds, setCollapsedPrefixes]);
+  }, [groupByPath, isFilterActive, hasFilteredIds, pattern, treeFilter, treeSearch, setCollapsedPrefixes]);
 
   const displayItems = useMemo(
     () => buildDisplayItems({ filteredIds, groupByPath, allSepPrefixes, collapsedPrefixes, collapsingPrefixes }),
