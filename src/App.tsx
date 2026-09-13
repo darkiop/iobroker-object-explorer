@@ -677,7 +677,7 @@ function AppContent() {
             >
               <span className="flex items-center gap-1.5 font-medium">
                 <Layers size={12} />
-                {isEn ? 'Quick filters' : 'Schnellfilter'}
+                {isEn ? 'Quick search' : 'Schnellsuche'}
                 {quickPatterns.size > 0 && (
                   <span className="px-1.5 py-0.5 rounded-full bg-blue-500/15 text-blue-600 dark:text-blue-400 text-[10px] truncate max-w-[80px]">{quickPatterns.size === 1 ? [...quickPatterns][0] : quickPatterns.size}</span>
                 )}

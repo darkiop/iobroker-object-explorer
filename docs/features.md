@@ -260,7 +260,7 @@ Grenzen: Objekt zuerst wiederherstellen, dann die History — ohne Datenpunkt in
 - **StateList**: row height, visible columns, custom column widths, group-by-path, description-under-name, object/type icons, group-expand animation, hide alias sub-rows, show unit / ack / type in the value column (`showUnitInValue`, `showAckInValue`, `showTypeInValue`) — each independent of the standalone Unit / Ack / Type column, "Reset table layout" in a danger zone
 - **StateTree**: tree node count badge (off / objects / states / both)
 - **Database**: back up database values before deleting (`dbBackupBeforeDelete`, on by default), keep deleted data in the trash (`trashEnabled`, on by default) with retention (`trashRetentionDays`) and size cap (`trashMaxMB`), database-modal warning banner toggle
-- **Quick Filters**: configurable quick-filter buttons (custom ID patterns)
+- **Quick Search**: configurable quick-search buttons (custom ID patterns)
 - **Namespaces**: ID prefix filter (`includeIdPrefixes`) restricting which objects are fetched at all
 - Changes live in a settings draft — applied on "Save"; a few toggles (expertMode, toolbarLabels, groupByPath) save immediately; a connection's own edit form has its own Save, independent of the modal's
 

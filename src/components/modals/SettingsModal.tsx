@@ -264,7 +264,7 @@ export default function SettingsModal({ namespaceSuggestions = [] }: { namespace
               columns:     isEn ? 'StateList'     : 'StateList',
               statetree:   isEn ? 'StateTree'     : 'StateTree',
               database:    isEn ? 'Database'      : 'Datenbank',
-              filters:     isEn ? 'Quick Filters' : 'Schnellfilter',
+              filters:     isEn ? 'Quick Search'  : 'Schnellsuche',
               namespaces:  isEn ? 'Namespaces'    : 'Namespaces',
             }[tab];
             return (
@@ -792,17 +792,17 @@ export default function SettingsModal({ namespaceSuggestions = [] }: { namespace
             </div>
           )}
 
-          {/* Tab: Filter */}
+          {/* Tab: Quick Search */}
           {settingsTab === 'filters' && (
             <div className="flex flex-col gap-5">
 
-              {/* ── Quick filter patterns ── */}
+              {/* ── Quick search patterns ── */}
               <div className="flex flex-col gap-3">
-                <SettingsGroupLabel isEn={isEn} en="Custom quick filters" de="Eigene Schnellfilter" />
+                <SettingsGroupLabel isEn={isEn} en="Custom quick searches" de="Eigene Schnellsuchen" />
                 <p className="text-[11px] text-gray-400 dark:text-gray-500 leading-relaxed">
                   {isEn
-                    ? 'Add ID patterns (wildcards supported) that appear as quick-filter buttons in the sidebar.'
-                    : 'ID-Muster hinzufügen (Wildcards unterstützt), die als Schnellfilter-Buttons in der Seitenleiste erscheinen.'}
+                    ? 'Add ID patterns (wildcards supported) that appear as quick-search buttons in the sidebar.'
+                    : 'ID-Muster hinzufügen (Wildcards unterstützt), die als Schnellsuche-Buttons in der Seitenleiste erscheinen.'}
                 </p>
                 <div className="flex items-center gap-2">
                   <input
@@ -820,7 +820,7 @@ export default function SettingsModal({ namespaceSuggestions = [] }: { namespace
                 <div className="rounded border border-gray-200 dark:border-gray-700 bg-gray-50/60 dark:bg-gray-800/40">
                   {settingsDraft.extraQuickFilters.length === 0 ? (
                     <div className="px-3 py-2 text-xs text-gray-400 dark:text-gray-500">
-                      {isEn ? 'No custom filters yet' : 'Noch keine eigenen Filter'}
+                      {isEn ? 'No custom quick searches yet' : 'Noch keine eigenen Schnellsuchen'}
                     </div>
                   ) : (
                     <ul className="divide-y divide-gray-200 dark:divide-gray-700">

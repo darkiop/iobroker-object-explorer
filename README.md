@@ -159,8 +159,8 @@ Toggle with the **Columns2** icon in the header. Shows two independent datapoint
 
 - **Pattern search** with wildcard support (e.g. `alias.0.*`, `0_userdata.0.*`)
 - **Enum filter syntax**: add `room:"Living Room"` or `function:"Lights"` to the search pattern to filter by room or function
-- **Quick filter buttons** for frequently used namespaces in the sidebar
-- **Configurable extra quick filters**: additional buttons can be added in Settings
+- **Quick search buttons** for frequently used namespaces in the sidebar
+- **Configurable extra quick searches**: additional buttons can be added in Settings
 - Empty input matches all objects (`*`)
 - **History filter**: shows only datapoints with active history recording (badge with match count)
 - **SmartName filter**: shows only datapoints with a configured SmartHome name (badge with match count)
@@ -396,10 +396,10 @@ Below these: toggle visibility of each table column individually (at least one m
 - **Keep deleted data in the trash** (on by default): deleted objects and deleted history rows are kept in IndexedDB and restorable via the Trash toolbar button (opens `TrashModal`, also reachable via Ctrl+K → *Trash*). **Keep for (days)** (default 30) and **Max size (MB)** (default 200) control retention; independent of the backup-before-delete setting above
 - **Show database warning banner** (on by default): the red reminder banner at the top of the database modals that changes act directly on the database; dismissible with its own X
 
-**Tab: Quick Filters**
+**Tab: Quick Search**
 
-- Add custom ID patterns (wildcards supported, e.g. `hm-rpc.0.*`) that appear as additional quick-filter buttons in the sidebar
-- Remove custom patterns individually; built-in quick filters (Aliases, SmartName, Custom, History, Script) are not affected
+- Add custom ID patterns (wildcards supported, e.g. `hm-rpc.0.*`) that appear as additional quick-search buttons in the sidebar
+- Remove custom patterns individually; built-in quick searches (Aliases, SmartName, Custom, History, Script) are not affected
 
 **Tab: Namespaces**
 
