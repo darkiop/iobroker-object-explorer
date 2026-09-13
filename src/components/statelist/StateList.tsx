@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useRef, useCallback, useEffect, useImperativeHandle } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { X, History, Mic2, Trash2, Plus, Minus, Lock, Link2, ChevronDown, ChevronRight, Wrench, FolderOpen, Folder, Cpu, Layers, FileCode2, Copy, Pencil, Download, Upload, Tag, BarChart2, Wand2, FolderX, Database, ArchiveRestore, RotateCcw, CaptionsOff, Rows3, EyeOff, Maximize2, PanelRight } from 'lucide-react';
+import { X, History, Mic2, Trash2, Plus, Minus, Lock, Link2, ChevronDown, ChevronRight, Wrench, FolderOpen, Folder, Cpu, Layers, FileCode2, Copy, Pencil, Download, Upload, Tag, BarChart2, Wand2, FolderX, Database, ArchiveRestore, RotateCcw, CaptionsOff, Rows3, EyeOff, Maximize2, PanelRight, Search } from 'lucide-react';
 import { useExtendObject, useAllRoles, useAllUnits, useDeleteObject, useDeleteObjectsMany, useRoomEnums, useDirectRoomMembers, useDirectFunctionMembers, useUpdateRoomMembership, useUpdateRoomMembershipBatch, useFunctionEnums, useUpdateFunctionMembership, useUpdateFunctionMembershipBatch, useAllScriptSources } from '../../hooks/useStates';
 import { hasHistory, hasSmartName, isGlobPattern } from '../../api/iobroker';
 import { useStateListModals } from '../../hooks/useStateListModals';
@@ -86,7 +86,7 @@ import { DEFAULT_COLS, BUILTIN_DEFAULT_WIDTHS, BUILTIN_MIN_WIDTHS, BUILTIN_MAX_W
 
 
 function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allObjectIds, exportIds, onNavigateTo, onOpenInOtherPanel, forceHideToolbarLabels, visibleColsOverride, onVisibleColsChange, groupByPathOverride, onToggleGroupByPathOverride, historyIds, smartIds, onVisibleIdsChange, dragEnabled = false, onRowDrop }: StateListProps, ref: React.ForwardedRef<StateListHandle>) {
-  const { panelId, colFilters, handleColFilterChange: onColFilterChange, pattern, treeFilter, handleClearTreeFilter: onClearTreeFilter, fulltextEnabled, handleTreeScope, resetAllFilters, handleSearch } = usePanelContext();
+  const { panelId, colFilters, handleColFilterChange: onColFilterChange, pattern, treeFilter, handleClearTreeFilter: onClearTreeFilter, fulltextEnabled, handleTreeScope, resetAllFilters } = usePanelContext();
   const { setFocusedPanel } = useCommands();
   // Also feeds the table-focus registry, so the drawer knows which list to
   // hand focus back to in dual-pane mode — see tableFocus.ts (B-25).
@@ -1473,10 +1473,19 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
                             </button>
                           </Tooltip>
                         )}
+                        <Tooltip content={isEn ? 'Set as filter' : 'Als Filter setzen'}>
+                          <button
+                            onClick={(e) => { e.stopPropagation(); setDraftAndPropagate({ ...colFiltersDraft, id: item.prefix }); }}
+                            aria-label={isEn ? 'Set as filter' : 'Als Filter setzen'}
+                            className={`${_sepDetailCols.length === 0 ? 'ml-auto' : ''} opacity-0 group-hover/sep:opacity-100 transition-opacity text-gray-400 hover:text-gray-900 dark:text-gray-500 dark:hover:text-white`}
+                          >
+                            <Search size={12} />
+                          </button>
+                        </Tooltip>
                         <Tooltip content={isEn ? 'Delete all datapoints in this group' : 'Alle Datenpunkte dieser Gruppe löschen'}>
                           <button
                             onClick={(e) => { e.stopPropagation(); setDeletingGroupPrefix(item.prefix); }}
-                            className={`${_sepDetailCols.length === 0 ? 'ml-auto' : ''} opacity-0 group-hover/sep:opacity-100 transition-opacity text-gray-400 hover:text-red-600 dark:text-gray-500 dark:hover:text-red-400`}
+                            className="opacity-0 group-hover/sep:opacity-100 transition-opacity text-gray-400 hover:text-red-600 dark:text-gray-500 dark:hover:text-red-400"
                           >
                             <Trash2 size={13} />
                           </button>
@@ -1626,7 +1635,7 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
                   onEditClick={onEditClick}
                   onRenameClick={(rowId) => setRenameId(rowId)}
                   onMoveClick={(rowId) => setMoveId(rowId)}
-                  onSetFilterClick={(rowId) => handleSearch(rowId)}
+                  onSetFilterClick={(rowId) => setDraftAndPropagate({ ...colFiltersDraft, id: rowId })}
                   onCheck={handleCheckRow}
                   onContextMenu={handleRowContextMenu}
                   onHistoryClick={handleRowHistoryClick}

@@ -98,6 +98,7 @@ afterEach(() => {
   cleanup();
   localStorage.clear();
   measureSpy.mockClear();
+  handleColFilterChangeSpy.mockClear();
 });
 
 // ── Fixtures ───────────────────────────────────────────────────────────────
@@ -112,10 +113,12 @@ const states: Record<string, IoBrokerState> = Object.fromEntries(
   IDS.map((id) => [id, { val: 1, ack: true, ts: 0, lc: 0, from: 'test' } as IoBrokerState]),
 );
 
+const handleColFilterChangeSpy = vi.fn();
+
 const panelValue: PanelContextValue = {
   panelId: 1,
   colFilters: {},
-  handleColFilterChange: () => {},
+  handleColFilterChange: handleColFilterChangeSpy,
   pattern: '*',
   handleSearch: () => {},
   treeFilter: null,
@@ -257,6 +260,14 @@ describe('StateList — group separator row', () => {
     const { container: root } = renderList();
     const sep = root.querySelector('tbody tr.group\\/sep') as HTMLElement;
     expect(sep.style.getPropertyValue('--row-py')).toBe(ROW_PADDING_Y.comfortable);
+  });
+
+  it('clicking the separator row Set as filter button sets the column id filter to the folder prefix', () => {
+    renderList();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Set as filter' }));
+
+    expect(handleColFilterChangeSpy).toHaveBeenCalledWith({ id: 'test' });
   });
 });
 
