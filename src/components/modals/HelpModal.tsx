@@ -504,9 +504,9 @@ export default function HelpModal({ onClose, language = 'en' }: Props) {
               </p>
               <SubSection icon={<MousePointerClick size={12} />} label={isEn ? 'Active panel' : 'Aktives Panel'}>
                 {isEn ? (
-                  <>A click on a panel makes it active, marked by a blue top border. Sidebar search and tree navigation always drive the active panel. <Kbd>Tab</Kbd> outside an input switches between the panels.</>
+                  <>A click on a panel makes it active, marked by a blue top border. Sidebar search and tree navigation always drive the active panel. <Kbd>Tab</Kbd> outside an input switches between the panels. The inactive panel's toolbar shows its own search pattern as a small chip (with a ✕ to clear it) whenever one is set, so you don't have to switch panels just to see what it's searching for.</>
                 ) : (
-                  <>Ein Klick auf ein Panel macht es aktiv, erkennbar an der blauen Linie oben. Suchfeld und Baumnavigation der Seitenleiste steuern immer das aktive Panel. <Kbd>Tab</Kbd> außerhalb eines Eingabefelds wechselt zwischen den Panels.</>
+                  <>Ein Klick auf ein Panel macht es aktiv, erkennbar an der blauen Linie oben. Suchfeld und Baumnavigation der Seitenleiste steuern immer das aktive Panel. <Kbd>Tab</Kbd> außerhalb eines Eingabefelds wechselt zwischen den Panels. Die Werkzeugleiste des inaktiven Panels zeigt dessen eigenes Suchmuster als kleinen Chip (mit ✕ zum Zurücksetzen), sobald eines gesetzt ist — so muss man nicht erst umschalten, um zu sehen, wonach dort gesucht wird.</>
                 )}
               </SubSection>
               <SubSection icon={<CheckSquare size={12} />} label={isEn ? 'Independent settings per panel' : 'Unabhängige Einstellungen pro Panel'}>
