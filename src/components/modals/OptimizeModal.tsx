@@ -274,8 +274,8 @@ export default function OptimizeModal({ onClose, language, allObjects, roomMap, 
               />
               {pathInput && (
                 <button onClick={() => setPathInput('')}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200">
-                  <X size={12} />
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200">
+                  <X size={14} strokeWidth={2.5} />
                 </button>
               )}
               {showSuggestions && pathSuggestions.length > 0 && (

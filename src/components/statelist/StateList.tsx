@@ -1203,16 +1203,16 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
                               placeholder="Filter..."
                               className={`w-full h-7 py-0 text-(length:--oe-fs) rounded border bg-gray-50/70 dark:bg-gray-800/70 text-gray-700 dark:text-gray-200 placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none focus:ring-1 focus:ring-blue-400 dark:focus:ring-blue-500 ${
                                 colFiltersDraft[key]?.trim()
-                                  ? 'pl-1.5 pr-5 border-blue-400 dark:border-blue-500'
+                                  ? 'pl-1.5 pr-6 border-blue-400 dark:border-blue-500'
                                   : 'px-1.5 border-gray-300 dark:border-gray-600'
                               }`}
                             />
                             {colFiltersDraft[key]?.trim() && (
                               <button
                                 onMouseDown={(e) => { e.preventDefault(); setDraftAndPropagate({ ...colFiltersDraft, [key]: '' }); }}
-                                className="absolute right-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
+                                className="absolute right-1 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
                               >
-                                <X size={12} />
+                                <X size={14} strokeWidth={2.5} className="oe-i-lg" />
                               </button>
                             )}
                           </>
