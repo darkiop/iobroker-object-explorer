@@ -913,6 +913,7 @@ function AppContent() {
         {dropAction?.type === 'alias' && (
           <Suspense fallback={null}>
             <CreateAliasModal
+              key={dropAction.sourceId + '|' + dropAction.targetPath}
               sourceId={dropAction.sourceId}
               sourceObj={allObjects[dropAction.sourceId]}
               initialAliasId={dropAction.targetPath + '.' + dropAction.sourceId.split('.').pop()}
@@ -936,6 +937,7 @@ function AppContent() {
         {dropAction?.type === 'move' && (
           <Suspense fallback={null}>
             <MoveDatapointModal
+              key={dropAction.sourceId + '|' + dropAction.targetPath}
               sourceId={dropAction.sourceId}
               sourceObj={allObjects[dropAction.sourceId]}
               sourceState={stateValues?.[dropAction.sourceId] ?? p2StateValues?.[dropAction.sourceId]}
@@ -960,6 +962,7 @@ function AppContent() {
         {dropAction?.type === 'copy' && (
           <Suspense fallback={null}>
             <CopyDatapointModal
+              key={dropAction.sourceId + '|' + dropAction.targetPath}
               sourceId={dropAction.sourceId}
               sourceObj={allObjects[dropAction.sourceId]}
               initialNewId={dropAction.targetPath + '.' + dropAction.sourceId.split('.').pop()}
