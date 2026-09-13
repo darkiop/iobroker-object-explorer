@@ -1477,7 +1477,7 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
                           <button
                             onClick={(e) => { e.stopPropagation(); setDraftAndPropagate({ ...colFiltersDraft, id: item.prefix }); }}
                             aria-label={isEn ? 'Set as filter' : 'Als Filter setzen'}
-                            className={`${_sepDetailCols.length === 0 ? 'ml-auto' : ''} opacity-0 group-hover/sep:opacity-100 transition-opacity text-gray-400 hover:text-gray-900 dark:text-gray-500 dark:hover:text-white`}
+                            className="opacity-0 group-hover/sep:opacity-100 transition-opacity text-gray-400 hover:text-gray-900 dark:text-gray-500 dark:hover:text-white"
                           >
                             <Search size={12} />
                           </button>
@@ -1485,7 +1485,7 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
                         <Tooltip content={isEn ? 'Delete all datapoints in this group' : 'Alle Datenpunkte dieser Gruppe löschen'}>
                           <button
                             onClick={(e) => { e.stopPropagation(); setDeletingGroupPrefix(item.prefix); }}
-                            className="opacity-0 group-hover/sep:opacity-100 transition-opacity text-gray-400 hover:text-red-600 dark:text-gray-500 dark:hover:text-red-400"
+                            className={`${_sepDetailCols.length === 0 ? 'ml-auto' : ''} opacity-0 group-hover/sep:opacity-100 transition-opacity text-gray-400 hover:text-red-600 dark:text-gray-500 dark:hover:text-red-400`}
                           >
                             <Trash2 size={13} />
                           </button>

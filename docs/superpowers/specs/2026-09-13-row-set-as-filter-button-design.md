@@ -63,11 +63,11 @@ hover-opacity class matching that group's existing buttons (`group-hover/sep:opa
 — the same call the separator context menu's `onSepSetFilter` already makes
 (`StateList.tsx:1783` at the time of writing).
 
-**Layout:** the group's Delete button carries a conditional `ml-auto` (active when
-`_sepDetailCols.length === 0`) that pushes it to the row's right edge when no detail columns are
-shown. Since the new button now sits between Copy and Delete, the `ml-auto` moves to the new
-button instead of Delete, so the whole trailing cluster (Set-as-filter + Delete) is pushed together
-rather than leaving Delete isolated at the far right with a gap before it.
+**Layout:** the group's Delete button keeps its original conditional `ml-auto` (active when
+`_sepDetailCols.length === 0`), which pushes only Delete to the row's right edge when no detail
+columns are shown. The new button carries no `ml-auto` — it stays clustered with Edit / New /
+Copy on the left, matching the user's explicit request to group it with those buttons rather than
+with Delete.
 
 **Not gated on `item.prefix` being truthy:** matches the New-datapoint button's convention (always
 rendered), not the Edit/Copy buttons' convention (`{item.prefix && (...)}`) — the context menu
