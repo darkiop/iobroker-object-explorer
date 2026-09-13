@@ -219,7 +219,7 @@ Grenzen: Objekt zuerst wiederherstellen, dann die History — ohne Datenpunkt in
 
 - Two independent panels side by side (table + tree), toggled in the settings
 - Each panel has its own search filter, tree navigation and column settings
-- The sidebar's search box always controls whichever panel is currently active (click a panel to activate it) — the *inactive* panel's toolbar shows its own search pattern as a small chip (with a ✕ to clear it) whenever one is set, so you don't have to switch panels just to see what the other one is searching for
+- The sidebar's search box always controls whichever panel is currently active (click a panel to activate it) — each panel's own toolbar also shows its search pattern as a small chip (with a ✕ to clear it) whenever one is set, so you can see (and clear) either panel's search without switching to it first
 - Drag & drop between the two panes works the same as everywhere else — see "Creating & Managing Datapoints" above; it is not limited to dual-pane
 - "Open in other panel" action in the context menu (row or group), available even in single-pane — it turns dual-pane on first
 - Opening the object editor while dual-pane is on always uses the full-screen dialog — an overlay that touches neither panel — regardless of the "Open the object editor as a dialog" setting, since two lists plus a drawer would leave nothing usable of either. If the drawer was already open before dual-pane was turned on, it stays open (taking the right slot, hiding the other panel) until it's closed

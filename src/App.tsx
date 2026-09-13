@@ -1070,7 +1070,6 @@ function AppContent() {
               smartIds={treeSmartIds}
               dragEnabled={appSettings.dragDropEnabled}
               onRowDrop={handleRowDrop}
-              isActivePane={activePanelIdx === 0}
             />
             {!appSettings.groupByPath && (
               <div className="py-2 px-1 border-t border-gray-200 dark:border-gray-700 shrink-0">
@@ -1140,7 +1139,6 @@ function AppContent() {
                   smartIds={treeSmartIds}
                   dragEnabled={appSettings.dragDropEnabled}
                   onRowDrop={handleRowDrop}
-                  isActivePane={activePanelIdx === 1}
                 />
                 {!p2GroupByPath && (
                   <div className="py-2 px-1 border-t border-gray-200 dark:border-gray-700 shrink-0">

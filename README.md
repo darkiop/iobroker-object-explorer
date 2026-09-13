@@ -142,7 +142,7 @@ Resizable drag handle sits between **StateTree** sidebar and main content. In **
 Toggle with the **Columns2** icon in the header. Shows two independent datapoint tables side by side — like a dual-pane file manager (FreeCommander style).
 
 - **Active panel**: click a panel to activate it (blue top border); the sidebar search and tree navigation always target the active panel
-- **Inactive panel's search stays visible**: since the sidebar search box only ever shows the active panel's pattern, the inactive panel's toolbar shows its own search pattern as a small chip (with a ✕ to clear it) whenever one is set
+- **Search pattern chip**: each panel's toolbar shows its own search pattern as a small chip (with a ✕ to clear it) whenever one is set — since the sidebar search box only ever shows the active panel's pattern, this is how you see (and clear) the other panel's search without switching to it
 - **Tab** key (outside an input field) switches the active panel
 - **Independent per panel**: search pattern, column filters, tree scope, visible columns, flat/grouped view — all saved independently in `localStorage`
 - **Reduced default columns** in dual-pane: ID, Room, Function, Type, Role, Value, Unit (to save horizontal space); each panel's column selection is saved independently

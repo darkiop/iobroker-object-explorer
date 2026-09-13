@@ -504,15 +504,15 @@ export default function HelpModal({ onClose, language = 'en' }: Props) {
               </p>
               <SubSection icon={<MousePointerClick size={12} />} label={isEn ? 'Active panel' : 'Aktives Panel'}>
                 {isEn ? (
-                  <>A click on a panel makes it active, marked by a blue top border. Sidebar search and tree navigation always drive the active panel. <Kbd>Tab</Kbd> outside an input switches between the panels. The inactive panel's toolbar shows its own search pattern as a small chip (with a ✕ to clear it) whenever one is set, so you don't have to switch panels just to see what it's searching for.</>
+                  <>A click on a panel makes it active, marked by a blue top border. Sidebar search and tree navigation always drive the active panel. <Kbd>Tab</Kbd> outside an input switches between the panels.</>
                 ) : (
-                  <>Ein Klick auf ein Panel macht es aktiv, erkennbar an der blauen Linie oben. Suchfeld und Baumnavigation der Seitenleiste steuern immer das aktive Panel. <Kbd>Tab</Kbd> außerhalb eines Eingabefelds wechselt zwischen den Panels. Die Werkzeugleiste des inaktiven Panels zeigt dessen eigenes Suchmuster als kleinen Chip (mit ✕ zum Zurücksetzen), sobald eines gesetzt ist — so muss man nicht erst umschalten, um zu sehen, wonach dort gesucht wird.</>
+                  <>Ein Klick auf ein Panel macht es aktiv, erkennbar an der blauen Linie oben. Suchfeld und Baumnavigation der Seitenleiste steuern immer das aktive Panel. <Kbd>Tab</Kbd> außerhalb eines Eingabefelds wechselt zwischen den Panels.</>
                 )}
               </SubSection>
               <SubSection icon={<CheckSquare size={12} />} label={isEn ? 'Independent settings per panel' : 'Unabhängige Einstellungen pro Panel'}>
                 {isEn
-                  ? 'Each panel has its own search pattern, column filters, tree scope, visible columns and flat or grouped view. All of it is stored separately in localStorage. In dual-pane mode both panels start with a reduced column set (ID, Room, Function, Type, Role, Value, Unit) to save horizontal space.'
-                  : 'Jedes Panel hat ein eigenes Suchmuster, eigene Spaltenfilter, einen eigenen Baumbereich, eigene sichtbare Spalten und eine eigene flache oder gruppierte Ansicht. Alles wird getrennt im localStorage abgelegt. Im Zwei-Panel-Modus starten beide Panels mit einem reduzierten Spaltensatz (ID, Raum, Funktion, Typ, Rolle, Wert, Einheit), um Breite zu sparen.'}
+                  ? 'Each panel has its own search pattern, column filters, tree scope, visible columns and flat or grouped view. All of it is stored separately in localStorage. In dual-pane mode both panels start with a reduced column set (ID, Room, Function, Type, Role, Value, Unit) to save horizontal space. Each panel\'s toolbar also shows its own search pattern as a small chip (with a ✕ to clear it) whenever one is set, since the sidebar search box only ever reflects the active panel.'
+                  : 'Jedes Panel hat ein eigenes Suchmuster, eigene Spaltenfilter, einen eigenen Baumbereich, eigene sichtbare Spalten und eine eigene flache oder gruppierte Ansicht. Alles wird getrennt im localStorage abgelegt. Im Zwei-Panel-Modus starten beide Panels mit einem reduzierten Spaltensatz (ID, Raum, Funktion, Typ, Rolle, Wert, Einheit), um Breite zu sparen. Die Werkzeugleiste jedes Panels zeigt außerdem dessen eigenes Suchmuster als kleinen Chip (mit ✕ zum Zurücksetzen), sobald eines gesetzt ist, da das Suchfeld der Seitenleiste immer nur das aktive Panel widerspiegelt.'}
               </SubSection>
               <SubSection icon={<ArrowLeftRight size={12} />} label={isEn ? 'Cross-panel operations' : 'Panel-übergreifende Operationen'}>
                 {isEn
