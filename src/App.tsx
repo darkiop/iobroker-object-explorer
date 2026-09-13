@@ -1053,10 +1053,13 @@ function AppContent() {
               allObjectIds={existingIds}
               exportIds={tableIds}
               onNavigateTo={handleNavigateTo}
-              onOpenInOtherPanel={appSettings.panel2Open ? (id: string) => {
+              onOpenInOtherPanel={(pattern: string) => {
+                if (!appSettings.panel2Open) {
+                  persistSettings({ ...appSettings, panel2Open: true });
+                }
                 setActivePanelIdx(1);
-                setP2Pattern(id.split('.').slice(0, -1).join('.') + '.*');
-              } : undefined}
+                setP2Pattern(pattern);
+              }}
               forceHideToolbarLabels={appSettings.panel2Open}
               visibleColsOverride={appSettings.panel2Open ? p1DualCols : undefined}
               onVisibleColsChange={appSettings.panel2Open ? setP1DualCols : undefined}
@@ -1120,9 +1123,9 @@ function AppContent() {
                     const pat = ids.length === 1 ? ids[0] : ids[0] ? ids[0].split('.').slice(0, -1).join('.') + '.*' : '*';
                     setP2Pattern(pat);
                   }}
-                  onOpenInOtherPanel={(id: string) => {
+                  onOpenInOtherPanel={(pattern: string) => {
                     setActivePanelIdx(0);
-                    handleSearch(id.split('.').slice(0, -1).join('.') + '.*');
+                    handleSearch(pattern);
                   }}
                   forceHideToolbarLabels
                   visibleColsOverride={p2VisibleCols}

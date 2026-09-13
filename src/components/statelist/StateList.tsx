@@ -63,7 +63,7 @@ interface StateListProps {
   allObjectIds: Set<string>;
   exportIds: string[];
   onNavigateTo: (ids: string[]) => void;
-  onOpenInOtherPanel?: (id: string) => void;
+  onOpenInOtherPanel?: (pattern: string) => void;
   forceHideToolbarLabels?: boolean;
   visibleColsOverride?: SortKey[];
   onVisibleColsChange?: (cols: SortKey[]) => void;

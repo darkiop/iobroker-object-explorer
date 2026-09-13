@@ -48,7 +48,7 @@ export interface StateListModalsProps {
   scriptsFetching: boolean;
   includeScripts?: boolean;
   batchProgress: BatchProgress | null | undefined;
-  onOpenInOtherPanel?: (id: string) => void;
+  onOpenInOtherPanel?: (pattern: string) => void;
 
   // Modal open state
   newDatapointOpen: boolean;
@@ -351,7 +351,8 @@ export default function StateListModals({
         items.push({ icon: <Zap size={13} />, label: isEn ? 'Edit function' : 'Funktion bearbeiten', onClick: () => onCtxEditFunction(ctxId), disabled: editLocked, title: lockedHint });
         items.push({ icon: <FileEdit size={13} />, label: isEn ? 'Edit object' : 'Objekt bearbeiten', onClick: () => onCtxEditObject(ctxId) });
         if (onOpenInOtherPanel) {
-          items.push({ icon: <Columns2 size={13} />, label: isEn ? 'Open in other panel' : 'Im anderen Panel öffnen', onClick: () => { onOpenInOtherPanel(ctxId); onCloseCtxMenu(); } });
+          const parentPattern = ctxId.split('.').slice(0, -1).join('.') + '.*';
+          items.push({ icon: <Columns2 size={13} />, label: isEn ? 'Open in other panel' : 'Im anderen Panel öffnen', onClick: () => { onOpenInOtherPanel(parentPattern); onCloseCtxMenu(); } });
         }
         items.push({ separator: true } as const);
         items.push({ icon: <Copy size={13} />, label: isEn ? 'Copy datapoint' : 'Datenpunkt kopieren', onClick: () => onCtxCopySource(ctxId) });
@@ -413,6 +414,10 @@ export default function StateListModals({
         if (prefix) {
           sepItems.push({ separator: true } as const);
           sepItems.push({ icon: <Link2 size={13} />, label: isEn ? 'Auto-create aliases…' : 'Aliases auto-erstellen…', onClick: () => onSepAutoAlias(prefix) });
+          if (onOpenInOtherPanel) {
+            const groupPattern = prefix + '.*';
+            sepItems.push({ icon: <Columns2 size={13} />, label: isEn ? 'Open in other panel' : 'Im anderen Panel öffnen', onClick: () => { onOpenInOtherPanel(groupPattern); onCloseSepCtxMenu(); } });
+          }
         }
         sepItems.push({ separator: true } as const);
         sepItems.push({
