@@ -1723,7 +1723,10 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
       sepCtxMenu={sepCtxMenu}
       showStats={showStats}
       onCloseNewDatapoint={() => { setNewDatapointOpen(false); setNewDatapointPrefix(null); }}
-      onNewAliasCreated={(newId) => onNavigateTo?.([newId])}
+      // Deliberately not onNavigateTo?.([newId]) — jumping the search pattern to the
+      // new id after create/rename/move was surprising: the user's own filter/search
+      // gets silently replaced by an action they didn't ask to search for.
+      onNewAliasCreated={() => {}}
       onCloseNewAlias={() => setNewAliasOpen(false)}
       onCloseImport={() => setImportOpen(false)}
       onCloseOptimize={() => { setOptimizeOpen(false); setOptimizePath(undefined); }}
@@ -1751,12 +1754,12 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
       onDeleteOne={handleDeleteOne}
       onDeleteAll={handleDeleteAll}
       onCloseAliasSource={() => setAliasSourceId(null)}
-      onAliasSourceCreated={(newId) => onNavigateTo?.([newId])}
+      onAliasSourceCreated={() => {}}
       onCloseCopySource={() => setCopySourceId(null)}
       onCloseRename={() => setRenameId(null)}
-      onRenamed={(newId) => onNavigateTo?.([newId])}
+      onRenamed={() => {}}
       onCloseMove={() => setMoveId(null)}
-      onMoved={(newId) => onNavigateTo?.([newId])}
+      onMoved={() => {}}
       onCloseStats={() => setShowStats(false)}
       onCloseCtxMenu={() => setCtxMenu(null)}
       onCloseSepCtxMenu={() => setSepCtxMenu(null)}
