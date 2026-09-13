@@ -74,6 +74,10 @@ interface StateListProps {
   onVisibleIdsChange?: (ids: string[]) => void;
   dragEnabled?: boolean;
   onRowDrop?: (sourceId: string, targetPath: string) => void;
+  /** Whether this pane is the one currently driven by the shared sidebar
+   *  search box. Only meaningful in dual-pane mode — see "showPatternChip"
+   *  below. Omitted in single-pane usage. */
+  isActivePane?: boolean;
 }
 
 
@@ -85,8 +89,8 @@ import { DEFAULT_COLS, BUILTIN_DEFAULT_WIDTHS, BUILTIN_MIN_WIDTHS, BUILTIN_MAX_W
 
 
 
-function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allObjectIds, exportIds, onNavigateTo, onOpenInOtherPanel, forceHideToolbarLabels, visibleColsOverride, onVisibleColsChange, groupByPathOverride, onToggleGroupByPathOverride, historyIds, smartIds, onVisibleIdsChange, dragEnabled = false, onRowDrop }: StateListProps, ref: React.ForwardedRef<StateListHandle>) {
-  const { panelId, colFilters, handleColFilterChange: onColFilterChange, pattern, treeFilter, handleClearTreeFilter: onClearTreeFilter, fulltextEnabled, handleTreeScope, resetAllFilters } = usePanelContext();
+function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allObjectIds, exportIds, onNavigateTo, onOpenInOtherPanel, forceHideToolbarLabels, visibleColsOverride, onVisibleColsChange, groupByPathOverride, onToggleGroupByPathOverride, historyIds, smartIds, onVisibleIdsChange, dragEnabled = false, onRowDrop, isActivePane }: StateListProps, ref: React.ForwardedRef<StateListHandle>) {
+  const { panelId, colFilters, handleColFilterChange: onColFilterChange, pattern, treeFilter, handleClearTreeFilter: onClearTreeFilter, fulltextEnabled, handleTreeScope, resetAllFilters, handleSearch } = usePanelContext();
   const { setFocusedPanel } = useCommands();
   // Also feeds the table-focus registry, so the drawer knows which list to
   // hand focus back to in dual-pane mode — see tableFocus.ts (B-25).
@@ -123,6 +127,10 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
   const effectiveMin: Partial<Record<SortKey, number>> = { ...BUILTIN_MIN_WIDTHS, ...(customMinWidths ?? {}) };
   const effectiveMax: Partial<Record<SortKey, number>> = { ...BUILTIN_MAX_WIDTHS, ...(customMaxWidths ?? {}) };
   const isEn = language === 'en';
+  // Dual-pane mode has one shared sidebar search box that only shows the
+  // active pane's pattern — this chip is the only place the inactive pane's
+  // pattern is visible without switching to it.
+  const showPatternChip = appSettings.panel2Open && isActivePane === false && !!pattern && pattern !== '*';
   const {
     sortKey, setSortKey,
     sortDir, setSortDir,
@@ -977,6 +985,8 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
         treeFilter={treeFilter}
         pattern={pattern}
         fulltextEnabled={fulltextEnabled}
+        showPatternChip={showPatternChip}
+        onClearPattern={() => handleSearch('*')}
         checkedIds={checkedIds}
         visibleCols={visibleCols}
         scriptsFetching={scriptsFetching}
