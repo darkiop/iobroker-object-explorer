@@ -1,6 +1,5 @@
 import React from 'react';
 import { X, History, Maximize2, Trash2, Plus, Link2, Download, Wand2, Upload, Tag, BarChart2, RotateCcw, EyeOff, CaptionsOff, Indent, Rows3, FolderX, Database, ArchiveRestore, MoreHorizontal } from 'lucide-react';
-import { isGlobPattern } from '../../api/iobroker';
 import { getDefaultAppSettings } from '../../context/UIContext';
 import ColPicker from '../ui/ColPicker';
 import type { SortKey } from './StateListColumns';
@@ -38,6 +37,8 @@ interface StateListToolbarProps {
   treeFilter: string | null | undefined;
   pattern: string | null | undefined;
   fulltextEnabled: boolean;
+  showPatternChip: boolean;
+  onClearPattern: () => void;
   checkedIds: Set<string>;
   visibleCols: SortKey[];
   scriptsFetching: boolean;
@@ -86,7 +87,7 @@ interface StateListToolbarProps {
 export default function StateListToolbar({
   isEn, language, showToolbarLabels,
   groupByPath, shortenGroupPaths, showDesc, hideAliasSubRows,
-  treeFilter, pattern, fulltextEnabled,
+  treeFilter, pattern, fulltextEnabled, showPatternChip, onClearPattern,
   checkedIds, visibleCols,
   scriptsFetching, scriptLastUpdated,
   allHistoryIds, objects,
@@ -359,9 +360,12 @@ export default function StateListToolbar({
             </button>
           </span>
         )}
-        {fulltextEnabled && pattern && !isGlobPattern(pattern) && pattern !== '*' && (
+        {showPatternChip && pattern && (
           <span className="flex items-center gap-1 px-2 py-0.5 rounded bg-violet-500/15 border border-violet-400/30 text-violet-600 dark:text-violet-400 text-sm font-mono max-w-[520px]">
-            <span className="truncate">Volltext: {pattern}</span>
+            <span className="truncate">{fulltextEnabled ? `${isEn ? 'Fulltext' : 'Volltext'}: ${pattern}` : pattern}</span>
+            <button onClick={onClearPattern} title={isEn ? 'Clear search' : 'Suche leeren'} className="shrink-0 hover:text-violet-800 dark:hover:text-violet-200">
+              <X size={10} />
+            </button>
           </span>
         )}
       </div>
