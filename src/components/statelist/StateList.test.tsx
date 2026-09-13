@@ -134,7 +134,10 @@ function SelectionProbe() {
   return <div data-testid="probe">{`${selectedId ?? '-'}|${editorOpen ? 'open' : 'closed'}`}</div>;
 }
 
-function renderList(props: Partial<Parameters<typeof StateList>[0]> = {}) {
+function renderList(
+  props: Partial<Parameters<typeof StateList>[0]> = {},
+  panelOverrides: Partial<PanelContextValue> = {},
+) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const result = render(
     <QueryClientProvider client={qc}>
@@ -144,7 +147,7 @@ function renderList(props: Partial<Parameters<typeof StateList>[0]> = {}) {
             <CommandProvider>
               <SelectionContextProvider>
                 <SelectionProbe />
-                <PanelContextProvider value={panelValue}>
+                <PanelContextProvider value={{ ...panelValue, ...panelOverrides }}>
                   <StateList
                     ids={IDS}
                     states={states}
@@ -470,6 +473,47 @@ describe('StateListToolbar — lit means "deviates from the default"', () => {
     const desc = toggleByTitle(/description in Name column/);
     fireEvent.click(desc);
     expect(toggleByTitle(/description in Name column/).className).toContain(LIT);
+  });
+});
+
+const LS_APP_SETTINGS = 'iobroker-app-settings';
+
+describe('StateListToolbar — inactive-pane search chip', () => {
+  it('stays hidden in single-pane mode even with a non-default pattern', () => {
+    renderList({ isActivePane: false }, { pattern: 'alias.0.*' });
+    expect(screen.queryByText('alias.0.*')).toBeNull();
+  });
+
+  it('stays hidden for the active pane', () => {
+    localStorage.setItem(LS_APP_SETTINGS, JSON.stringify({ panel2Open: true }));
+    renderList({ isActivePane: true }, { pattern: 'alias.0.*' });
+    expect(screen.queryByText('alias.0.*')).toBeNull();
+  });
+
+  it('stays hidden when the pattern is the default', () => {
+    localStorage.setItem(LS_APP_SETTINGS, JSON.stringify({ panel2Open: true }));
+    renderList({ isActivePane: false }, { pattern: '*' });
+    expect(screen.queryByText('*')).toBeNull();
+  });
+
+  it('shows the plain pattern for the inactive pane in dual-pane mode', () => {
+    localStorage.setItem(LS_APP_SETTINGS, JSON.stringify({ panel2Open: true }));
+    renderList({ isActivePane: false }, { pattern: 'alias.0.*' });
+    expect(screen.getByText('alias.0.*')).toBeTruthy();
+  });
+
+  it('prefixes the pattern when fulltext search is active', () => {
+    localStorage.setItem(LS_APP_SETTINGS, JSON.stringify({ panel2Open: true }));
+    renderList({ isActivePane: false }, { pattern: 'kitchen', fulltextEnabled: true });
+    expect(screen.getByText('Fulltext: kitchen')).toBeTruthy();
+  });
+
+  it("clears the pattern via handleSearch when the chip's X is clicked", () => {
+    const handleSearchSpy = vi.fn();
+    localStorage.setItem(LS_APP_SETTINGS, JSON.stringify({ panel2Open: true }));
+    renderList({ isActivePane: false }, { pattern: 'alias.0.*', handleSearch: handleSearchSpy });
+    fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
+    expect(handleSearchSpy).toHaveBeenCalledWith('*');
   });
 });
 
