@@ -40,6 +40,7 @@ const rowState = { val: 1, ack: true, ts: 1000, lc: 1000, q: 0, from: 'system', 
 interface RowOverrides {
   onSelect?: (id: string) => void;
   onDeleteClick?: (id: string) => void;
+  onSetFilterClick?: (id: string) => void;
   onRenameClick?: (id: string) => void;
   onMoveClick?: (id: string) => void;
   editLocked?: boolean;
@@ -88,6 +89,7 @@ function rowTree(qc: QueryClient, overrides: RowOverrides = {}) {
             onContextMenu={noop}
             onHistoryClick={noop}
             onDeleteClick={overrides.onDeleteClick ?? noop}
+            onSetFilterClick={overrides.onSetFilterClick ?? noop}
             onRenameClick={overrides.onRenameClick}
             onMoveClick={overrides.onMoveClick}
             onEditJson={noop}
@@ -153,6 +155,18 @@ describe('StateRow', () => {
     await user.click(screen.getByRole('button', { name: 'Delete datapoint' }));
 
     expect(onDeleteClick).toHaveBeenCalledWith('test.0.foo');
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+
+  it('clicking the Set as filter button fires onSetFilterClick and stops propagation, without triggering row onSelect', async () => {
+    const user = userEvent.setup({ delay: null });
+    const onSetFilterClick = vi.fn();
+    const onSelect = vi.fn();
+    renderRow({ onSetFilterClick, onSelect });
+
+    await user.click(screen.getByRole('button', { name: 'Set as filter' }));
+
+    expect(onSetFilterClick).toHaveBeenCalledWith('test.0.foo');
     expect(onSelect).not.toHaveBeenCalled();
   });
 

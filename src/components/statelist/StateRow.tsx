@@ -1,5 +1,5 @@
 import React, { useState, useRef, useCallback, useTransition, useLayoutEffect, useEffect } from 'react';
-import { Trash2, History, Mic2, Link2, Wrench, Lock, FileCode2, Cpu, Layers as LayersIcon, Folder, Pencil, PenLine, FolderInput } from 'lucide-react';
+import { Trash2, History, Mic2, Link2, Wrench, Lock, FileCode2, Cpu, Layers as LayersIcon, Folder, Pencil, PenLine, FolderInput, Search } from 'lucide-react';
 import { Tooltip } from '../ui/Tooltip';
 import type { IoBrokerState, IoBrokerObject } from '../../types/iobroker';
 import type { SortKey, DateFormatSetting } from './StateListColumns';
@@ -47,6 +47,8 @@ export interface StateRowProps {
   onRenameClick?: (id: string) => void;
   /** Opens MoveDatapointModal directly for this row, bypassing the object editor. */
   onMoveClick?: (id: string) => void;
+  /** Sets the panel's global search pattern to this row's own ID (via PanelContext.handleSearch). */
+  onSetFilterClick: (id: string) => void;
   onCheck: (id: string, checked: boolean, shiftKey?: boolean) => void;
   onContextMenu: (x: number, y: number, id: string) => void;
   onHistoryClick: (id: string) => void;
@@ -106,7 +108,7 @@ const StateRow = React.memo(function StateRow({
   isSelected, isChecked, editLocked = false, aliasIds, ownTargetExists,
   visibleCols, colWidths, roles, units, roomEnums, fnEnums,
   roomInherited = false, fnInherited = false,
-  onSelect, onEditClick, onRenameClick, onMoveClick, onCheck, onContextMenu, onHistoryClick, onScriptsClick, onCustomClick, onAliasClick, onSmartNameClick, onNavigateTo, onDeleteClick, onEditJson,
+  onSelect, onEditClick, onRenameClick, onMoveClick, onSetFilterClick, onCheck, onContextMenu, onHistoryClick, onScriptsClick, onCustomClick, onAliasClick, onSmartNameClick, onNavigateTo, onDeleteClick, onEditJson,
   onSelectRoom, onSelectFunction, onOpenValueModal,
   roomEditForced, fnEditForced, onRoomEditEnd, onFnEditEnd,
   dateFormat, language, expertMode, isFocused, showDesc = true, showObjectTypeIcons = true, hideAliasSubRows = false, showUnitInValue = false, showAckInValue = true, showTypeInValue = true, scriptSources, depth = 0, displayId, animateEnter, animateExit, dragEnabled = false, onRowDrop, rowHeight = 'comfortable', rowIndex, measureRef,
@@ -265,6 +267,15 @@ const StateRow = React.memo(function StateRow({
               {showObjectTypeIcons && obj?.type === 'folder'  && <Tooltip content={isEn ? 'Folder' : 'Ordner'}><Folder    size={12} className="text-yellow-500/80 shrink-0" /></Tooltip>}
               <ColoredId id={displayId ?? id} />
               <CopyIdButton id={id} />
+              <Tooltip content={isEn ? 'Set as filter' : 'Als Filter setzen'}>
+                <button
+                  onClick={(e) => { e.stopPropagation(); onSetFilterClick(id); }}
+                  aria-label={isEn ? 'Set as filter' : 'Als Filter setzen'}
+                  className="opacity-0 group-hover/id:opacity-100 text-gray-400 hover:text-gray-900 dark:text-gray-500 dark:hover:text-white shrink-0"
+                >
+                  <Search size={12} />
+                </button>
+              </Tooltip>
               {onRenameClick && (
                 <Tooltip content={isEn ? 'Rename datapoint' : 'Datenpunkt umbenennen'}>
                   <button
