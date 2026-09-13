@@ -231,7 +231,7 @@ Grenzen: Objekt zuerst wiederherstellen, dann die History — ohne Datenpunkt in
 - **Long polling** (fallback): REST API `/states/subscribe`; activates automatically when Socket.io is unreachable
 - Automatic fallback: if the Socket.io adapter does not answer, the app activates long polling in parallel and shows the effective transport in the status badge
 - Connection status in the header (`HostConnectedButton`): wifi icon (REST), zap/radio badge (Socket.io / long polling) with colored status; amber marker when the fallback is active
-- Realtime transport setting: Socket.io host/port configurable; switchable without a page reload
+- Realtime transport setting: Socket.io host/port configurable per saved connection; switchable without a page reload (only a changed REST host triggers a reload)
 - **Pause mode**: the header play/pause button halts the object poll, the state-value poll and both push transports. Ephemeral — resets to running on reload; resuming refetches everything immediately. An amber viewport ring and a "Paused" badge signal the state.
 
 ## Object Cache (IndexedDB)
@@ -253,16 +253,15 @@ Grenzen: Objekt zuerst wiederherstellen, dann die History — ohne Datenpunkt in
 
 ## Settings (SettingsModal)
 
-- Connection: ioBroker host, Socket.io host/port, admin port, realtime transport
-- Display: language (DE/EN), date format (DE/US/ISO), font size (table + tree), row height, tree counter mode, description on/off, grouping by path, tree view mode, object icons, group-expand animation
-- Columns: pick visible columns, custom widths, show unit / ack / type in the value column (`showUnitInValue`, `showAckInValue`, `showTypeInValue`) — each independent of the standalone Unit / Ack / Type column
-- Object editor as a dialog (`editorAsModal`, off by default): switches the editor from the resizable drawer to the pre-drawer full-screen dialog; takes effect the next time the editor opens. Has no visible effect with dual-pane view on — dual-pane forces the dialog either way
-- Filters: configurable quick-filter buttons, include script IDs, load only visible state values (`loadOnlyVisibleStateValues`), ID prefix filter (`includeIdPrefixes`), default alias filter on startup
-- Performance: object auto-refresh, cache settings (reloads + TTL)
-- Enable drag & drop (`dragDropEnabled`, off by default), choose move or copy for the non-alias-creating branch (`dragDropMode`), and separate auto-confirm toggles for the alias dialog (`dragDropAutoConfirmAlias`) and the move/copy dialog (`dragDropAutoConfirmMove`)
-- Back up database values before deleting (`dbBackupBeforeDelete`, on by default)
-- Keep deleted data in the trash (`trashEnabled`, on by default) with retention (`trashRetentionDays`) and size cap (`trashMaxMB`)
-- Changes live in a settings draft — applied on "Save"; a few toggles (expertMode, toolbarLabels, groupByPath) save immediately
+- **Connections**: manage multiple saved ioBroker instances (name, REST host, Socket.io host, admin port, realtime transport per connection), each with its own connectivity test; switch instantly from a row button or the header's connection dropdown. A single legacy host is auto-migrated into one "Default" connection on first load. Also holds the object-cache settings that apply regardless of instance count: auto-refresh, cache reuse (reloads + TTL), load-only-visible-rows, value fetch limit
+- **General**: language (DE/EN), date format (DE/US/ISO), theme, font size (table + tree), toolbar labels, header button visibility (expert-mode wrench, admin link), object editor as a dialog (`editorAsModal`, off by default — switches from the resizable drawer to the full-screen dialog; no visible effect with dual-pane on, which forces the dialog either way), default alias filter on startup
+- **Drag & Drop**: enable drag & drop (`dragDropEnabled`, off by default), choose move or copy for the non-alias-creating branch (`dragDropMode`), and separate auto-confirm toggles for the alias dialog (`dragDropAutoConfirmAlias`) and the move/copy dialog (`dragDropAutoConfirmMove`)
+- **StateList**: row height, visible columns, custom column widths, group-by-path, description-under-name, object/type icons, group-expand animation, hide alias sub-rows, show unit / ack / type in the value column (`showUnitInValue`, `showAckInValue`, `showTypeInValue`) — each independent of the standalone Unit / Ack / Type column, "Reset table layout" in a danger zone
+- **StateTree**: tree node count badge (off / objects / states / both)
+- **Database**: back up database values before deleting (`dbBackupBeforeDelete`, on by default), keep deleted data in the trash (`trashEnabled`, on by default) with retention (`trashRetentionDays`) and size cap (`trashMaxMB`), database-modal warning banner toggle
+- **Quick Filters**: configurable quick-filter buttons (custom ID patterns)
+- **Namespaces**: ID prefix filter (`includeIdPrefixes`) restricting which objects are fetched at all
+- Changes live in a settings draft — applied on "Save"; a few toggles (expertMode, toolbarLabels, groupByPath) save immediately; a connection's own edit form has its own Save, independent of the modal's
 
 ## UI & General
 
@@ -274,7 +273,7 @@ Grenzen: Objekt zuerst wiederherstellen, dann die History — ohne Datenpunkt in
 - Keyboard shortcuts overview (modal)
 - In-app help modal covering all feature areas, including a "Database (sql.0)" section
 - Local storage clearable (reset all persisted settings)
-- ioBroker host configurable directly in the browser: click the connection badge in the header → enter `host:port` → Enter; connection test before saving with status display; host persisted in localStorage
+- Multiple ioBroker instances configurable directly in the browser: Server-icon dropdown in the header lists saved connections and switches on click; add/edit/test/delete them in Settings → Connections. A legacy single host is auto-migrated into one connection; each connection's host/transport persists in localStorage
 - Auto-refresh for objects: configurable (off / 30s / 1min / 5min / 10min)
 - ioBroker admin port configurable (default 8081) for direct admin links
 - Include script IDs: analyze javascript.0 scripts for the datapoints they use

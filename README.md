@@ -17,7 +17,7 @@ npm run dev        # Dev server on port 5173
 
 > **⚠️ No auth support:** Neither the REST API nor the optional Socket.io realtime transport currently support authentication (login/token). Only use this dashboard against ioBroker instances reachable solely from a trusted network — do not expose the REST API or Socket.io adapter to the internet.
 
-The ioBroker address can be configured in the browser via **Settings → Connection**: enter `host:port` and use "Test & Connect" (saved in `localStorage`, reloads on connect). The browser connects directly to the ioBroker REST API (no server-side proxy required).
+The ioBroker address can be configured in the browser via **Settings → Connections**: edit the connection's `host:port` and use "Test" to probe it, then Save (saved in `localStorage`; saving a changed host on the active connection reloads the page). Multiple ioBroker instances can be saved and switched between — see [Settings Modal](#settings-modal). The browser connects directly to the ioBroker REST API (no server-side proxy required).
 
 **Dev server configuration:** Copy `.env.local.example` to `.env.local` and set `VITE_IOBROKER_TARGET`. The Vite dev server proxies `/api` to this address as a fallback when no host is set in the browser.
 
@@ -25,7 +25,7 @@ The ioBroker address can be configured in the browser via **Settings → Connect
 
 ## Docker
 
-The Nginx container proxies `/api` to the ioBroker REST API. `IOBROKER_HOST` is **required** — the container exits on startup if the variable is missing. The entrypoint generates `/config.js` with `window.__CONFIG__`, used as the initial host value in the browser. The host can be changed at any time via Settings → Connection (saved in localStorage).
+The Nginx container proxies `/api` to the ioBroker REST API. `IOBROKER_HOST` is **required** — the container exits on startup if the variable is missing. The entrypoint generates `/config.js` with `window.__CONFIG__`, used as the initial host value in the browser (auto-wrapped into a "Default" saved connection on first load). The host can be changed at any time via Settings → Connections (saved in localStorage).
 
 ### docker-compose (recommended)
 
@@ -129,9 +129,11 @@ Resizable drag handle sits between **StateTree** sidebar and main content. In **
 - **Theme**: Light / Dark / Abyss / Catppuccin Frappé / Macchiato / Mocha — switchable in Settings, saved in `localStorage`
 - **Language toggle**: EN/DE selector in Settings → General, saved in settings
 - **Filter history navigation**: Back / Forward arrow buttons in the header (next to the app title) navigate through the history of applied search filters — works like browser back/forward for filter state
-- **Expert mode toggle**: Wrench icon in the header (left of Settings); amber when active
+- **Expert mode toggle**: Wrench icon in the header (left of Settings); amber when active. Hideable via Settings → General → "Expert mode button in header" (expert mode itself stays togglable from Settings either way)
+- **ioBroker Admin link**: external-link icon in the header opens ioBroker Admin on the configured admin port; hideable via Settings → General → "ioBroker Admin link in header"
 - **Saved filters**: frequently used filter combinations can be named and saved; accessible via the bookmark icon in the search bar; persisted to `localStorage`
-- **Connection status**: host badge in the header (left of the version number) shows status + current host with a refresh button; change the host in Settings → Connection
+- **Multiple connections**: Server-icon dropdown in the header (left of the connection status badge) lists every saved ioBroker instance, checkmarks the active one, and switches on click — no confirmation dialog. Only rendered once at least one connection is saved (always true after first load, see below). "Manage connections..." at the bottom opens Settings → Connections — see [Settings Modal](#settings-modal)
+- **Connection status**: host badge in the header (left of the version number) shows connected/disconnected + the active connection's host; it's read-only display now — manage hosts in Settings → Connections
 
 ---
 
@@ -329,17 +331,18 @@ When one or more rows are checked via the checkbox column, a batch bar appears b
 
 ### Settings Modal
 
-Opened via the gear icon in the header. Changes are applied only on **Save** (draft pattern). Exception: Expert mode and toolbar labels toggles take effect immediately.
+Opened via the gear icon in the header, or the "Manage connections..." link in the header's connection dropdown. Changes are applied only on **Save** (draft pattern). Exceptions: Expert mode, toolbar labels, and `groupByPath` take effect immediately; editing a **connection** applies as soon as you hit that row's own **Save** button (see below), independent of the modal's Save.
 
-**Tab: Connection**
+**Tab: Connections**
 
-| Setting | Description |
-|---------|-------------|
-| REST API IP / Port | ioBroker host and REST API adapter port; "Test & Connect" probes connectivity then reloads |
-| Admin UI Port | ioBroker Admin port (default 8081); used for object icon URLs and direct admin links |
-| Swagger UI link | Opens the REST API adapter's built-in Swagger UI for the configured host |
-| Realtime transport | Socket.io (default) / Long Polling (fallback); selects the push transport for live state/object updates — see [Realtime Updates](#realtime-updates--long-polling--socketio) |
-| Socket host | Override `host:port` for the Socket.io adapter (default guess: `<restHost>:8084`); only shown when transport is set to Socket.io |
+Manages multiple saved ioBroker instances — switching between them is also available from the Server-icon dropdown in the header (see [Layout & Navigation](#layout--navigation)).
+
+- Each row shows the connection's name, host, an **Active** pill on the current one, and **Switch** / **Edit** (pencil) / **Delete** (trash) buttons. Deleting the active connection auto-switches to the next one in the list
+- **Edit** expands an inline form: Name, REST API host (`host:port` of `ioBroker.rest-api`) with a **Test** button (probes `/v1/objects?limit=1`) and a Swagger UI link, Realtime transport (Long polling / Socket.IO, default Socket.IO), Socket.IO host override (shown only when transport is Socket.IO) with its own **Test** button, and Admin UI port (default 8081) with a direct ioBroker Admin link. Its **Save** button turns amber once the form is dirty
+  - Saving the **active** connection with a changed host clears the IndexedDB objects cache and reloads the page; changing only the transport/socket host/admin port applies without a reload
+- **Add Connection**: name + host inputs, no connectivity test required to add
+- **First run / migration**: if no connections exist yet, the single legacy `ioBrokerHost` setting (or the Docker-injected `window.__CONFIG__.ioBrokerHost`) is auto-wrapped into one connection named "Default" — existing single-host setups keep working with no manual step
+- **Data** group (applies regardless of how many connections you have): Auto-refresh objects (Off/30s/1m/5m/10m, default Off — periodic background re-fetch of the full object list), Reuse cache for up to N loads (Off/5/10/20/50, default 10 — how many page loads reuse the persisted IndexedDB objects/scripts payload before refetching), Max cache age (Off/1h/6h/24h/7d, default 24h — discards the cache once it's older than this regardless of the load counter; whichever of the two limits triggers first wins), Fetch state values for visible rows only (default off — restricts state-value fetching/polling to rows scrolled into view, reducing request size on large pages at the cost of a brief "loading" flicker for newly visible rows), Value fetch limit (200/500/1000/3000, default 200 — only used together with the visible-rows-only setting)
 
 **Tab: General**
 
@@ -348,23 +351,13 @@ Opened via the gear icon in the header. Changes are applied only on **Save** (dr
 | Theme | Light / Dark / Abyss / Catppuccin Frappé / Macchiato / Mocha | Light | UI color scheme; saved immediately to `localStorage` |
 | Language | EN / DE | EN | UI language for labels, dialogs, and tooltips |
 | Date format | DD.MM.YYYY · MM/DD/YYYY · YYYY-MM-DD | DD.MM.YYYY | Timestamp display in the Value Last Update column |
-| Toolbar button labels | on/off | on | Show/hide text labels next to toolbar icons |
 | Table font size | S / M / L / XL | M | Row text size in the datapoint table |
-| Value fetch limit | 200 / 500 / 1000 / 3000 | 200 | Max rows per state-value fetch; only used with **Fetch values for visible rows only** |
-| Group table by path | on/off | on | Groups rows by namespace path; uses virtual rendering |
-| Description below name | on/off | on | Shows `common.desc` below the name in the Name column |
-| Show object icons in Name column | on/off | off | Fetches and shows the adapter icon next to each object name |
-| Show type icons | on/off | on | Shows a small type icon (state/device/channel/folder) in the table |
-| Animate group expand/collapse | on/off | off | Smooth CSS animation when expanding/collapsing path groups |
-| Hide alias source/target lines | on/off | off | Hides the extra sub-rows showing an alias's source/target datapoint beneath the alias row |
-| Open the object editor as a dialog | on/off | off | Off puts the editor in a resizable column on the right and keeps the table visible (the drawer); on restores the full-screen dialog. Takes effect the next time the editor opens — changing it while the editor is open does nothing until you close and reopen it. With dual-pane view on, this toggle has no visible effect — dual-pane always forces the dialog either way |
-| Back up database values before deleting | on/off | on | Downloads a JSON dump of the affected rows before delete-all, the 3-month purge, dedupe, orphan delete and deleting a single row. If the export fails, nothing is deleted — see [Backup & Restore](#backup--restore-db-values) |
 | Sidebar tree font size | S / M / L / XL | M | Text size in the object tree |
-| Tree count badge | Off / Objects / States / Both | Objects | What count is shown in the badge next to each tree node |
-| Auto-refresh objects | Off / 30 s / 1 m / 5 m / 10 m | Off | Periodic background re-fetch of the full object cache |
-| Reuse cached objects for | Off / 5 / 10 / 20 / 50 reloads | 10 | How many browser reloads reuse the persisted (IndexedDB) objects/scripts payload before refetching; works together with cache TTL — whichever triggers first wins |
-| Objects cache TTL | Off / 1h / 6h / 24h / 7d | 24h | Max age of the persisted objects cache before it's considered stale, regardless of the reload counter |
-| Fetch state values for visible rows only | on/off | off | Restricts state-value fetching/polling to rows currently scrolled into view (reported by the table virtualizer) instead of the whole page — reduces request size on large pages at the cost of a brief "loading" flicker for newly visible rows |
+| Toolbar button labels | on/off | on | Show/hide text labels next to toolbar icons |
+| Expert mode button in header | on/off | on | Shows the wrench icon that toggles expert mode; off just hides the button — expert mode can still be toggled from here |
+| ioBroker Admin link in header | on/off | on | Shows the external-link icon that opens ioBroker Admin on the active connection's admin port |
+| Open the object editor as a dialog | on/off | off | Off puts the editor in a resizable column on the right and keeps the table visible (the drawer); on restores the full-screen dialog. Takes effect the next time the editor opens — changing it while the editor is open does nothing until you close and reopen it. With dual-pane view on, this toggle has no visible effect — dual-pane always forces the dialog either way |
+| Default to alias.0.* filter on startup | on/off | on | When there's no saved search pattern yet, the app starts filtered to `alias.0.*` instead of `*`; off starts with all objects |
 
 **Tab: Drag & Drop**
 
@@ -375,16 +368,41 @@ Opened via the gear icon in the header. Changes are applied only on **Save** (dr
 | Auto-confirm alias from drag & drop | on/off | off | Only takes effect together with drag & drop above. Skips the Create Alias dialog and submits its pre-filled values immediately; falls back to the dialog with the error shown if they're invalid or the request fails — see [Drag & drop](#drag--drop) |
 | Auto-confirm move/copy from drag & drop | on/off | off | Only takes effect together with drag & drop above, for drops that don't create an alias. Skips the Move/Copy dialog and submits its pre-filled values immediately; falls back to the dialog with the error shown if they're invalid or the request fails — see [Drag & drop](#drag--drop) |
 
-**Tab: Columns**
+**Tab: StateList**
 
-- Toggle visibility of each table column individually; at least one must remain visible
-- Per-column width customization: set default, min, and max width in px for each configurable column
-- "Reset all" reverts to built-in widths
+| Setting | Options | Default | Description |
+|---------|---------|---------|-------------|
+| Row height | S / M / L / XL | M | Table row height, independent of font size |
+| Group table by path | on/off | on | Groups rows by namespace path; uses virtual rendering |
+| Description below name | on/off | on | Shows `common.desc` below the name in the Name column |
+| Show object icons in Name column | on/off | off | Fetches and shows the adapter icon next to each object name |
+| Show type icons | on/off | on | Shows a small type icon (state/device/channel/folder) in the table |
+| Animate group expand/collapse | on/off | off | Smooth CSS animation when expanding/collapsing path groups |
+| Hide alias source/target lines | on/off | off | Hides the extra sub-rows showing an alias's source/target datapoint beneath the alias row |
+| Show unit in Value column | on/off | off | Appends the unit (e.g. "°C", "W") after the value — useful when the Unit column is hidden |
+| Show ack in Value column | on/off | on | Shows the acknowledged indicator (green/yellow dot) inside the Value column, independent of the standalone Ack column |
+| Show type in Value column | on/off | on | Shows the object-type icon inside the Value column, independent of the standalone Type column |
 
-**Tab: Filters**
+Below these: toggle visibility of each table column individually (at least one must remain visible), per-column width customization (default/min/max px, "Reset all" reverts to built-ins), and — under "Danger zone" when the table layout was customized — **"Reset table layout"**, which reverts visible columns and widths to their defaults (not registered in the command palette; reachable only from here).
+
+**Tab: StateTree**
+
+- **Tree count badge**: Off / Objects only / States only / Both, default Objects only — shows a small badge next to each tree node with the number of states and/or objects nested beneath it
+
+**Tab: Database**
+
+- **Back up database values before deleting** (on by default): downloads a JSON dump of the affected rows before delete-all, the 3-month purge, dedupe, orphan delete, and deleting a single row. If the export fails, nothing is deleted — see [Backup & Restore](#backup--restore-db-values)
+- **Keep deleted data in the trash** (on by default): deleted objects and deleted history rows are kept in IndexedDB and restorable via the Trash toolbar button (opens `TrashModal`, also reachable via Ctrl+K → *Trash*). **Keep for (days)** (default 30) and **Max size (MB)** (default 200) control retention; independent of the backup-before-delete setting above
+- **Show database warning banner** (on by default): the red reminder banner at the top of the database modals that changes act directly on the database; dismissible with its own X
+
+**Tab: Quick Filters**
 
 - Add custom ID patterns (wildcards supported, e.g. `hm-rpc.0.*`) that appear as additional quick-filter buttons in the sidebar
 - Remove custom patterns individually; built-in quick filters (Aliases, SmartName, Custom, History, Script) are not affected
+
+**Tab: Namespaces**
+
+- **Included namespaces** (`includeIdPrefixes`, empty by default = fetch everything): when set, only objects whose ID starts with one of these prefixes are fetched from the REST API at all — reduces transfer size and processing on large installs. Enums (rooms/functions) are always fetched regardless. Example: `alias.0.` fetches only alias objects
 
 ---
 
@@ -588,7 +606,7 @@ Finds value rows in `ts_number` / `ts_string` / `ts_bool` whose numeric `id` no 
 
 #### Backup & Restore DB values
 
-**Backup before delete** — Settings → General → **"Back up database values before deleting"** (`dbBackupBeforeDelete`, **on** by default). The four destructive DB actions — clear/remove a datapoint in the overview, the 3-month purge and dedupe in DpValuesModal, and the orphan-group delete — first download a JSON dump of exactly the affected rows. **A failed export aborts the delete**; a dump written after the delete would be worthless, and one that fails silently is worse than none.
+**Backup before delete** — Settings → Database → **"Back up database values before deleting"** (`dbBackupBeforeDelete`, **on** by default). The four destructive DB actions — clear/remove a datapoint in the overview, the 3-month purge and dedupe in DpValuesModal, and the orphan-group delete — first download a JSON dump of exactly the affected rows. **A failed export aborts the delete**; a dump written after the delete would be worthless, and one that fails silently is worse than none.
 
 - **Format** (`src/api/dbBackup.ts`, deliberately IO-free and unit-tested): `{ format: 'iobroker-object-explorer/db-dump', version: 1, createdAt, source: { db, host }, trigger, truncated, series[] }`. A series is `named` (has an `id`) or `orphan` (has a numeric `dbId`), carries its `table` / `type` / `range` / `count`, and stores rows as `[ts, val, ack, q, sourceName]` tuples — array-of-arrays rather than objects, roughly 60 % smaller at 500 k rows. The column order is pinned by `DUMP_VERSION`
 - **Row cap**: `DB_DUMP_MAX_ROWS` = 5 000 000 (~220 MB of JSON, ~715 MB heap; V8 caps strings at ~536 M chars ≈ 12 M rows). Above the cap the UI stops and asks — export the newest `cap` rows or cancel — rather than silently dropping the oldest ones. Fetching runs in `sendTo` batches with an abort button
@@ -893,7 +911,7 @@ The app probes Tier 1 on the first call and caches the result (`_bulkStatesSuppo
 
 ### Realtime Updates — Long-Polling & Socket.io
 
-The app supports two interchangeable push transports for live state/object updates, selectable in **Settings → Connection → Realtime transport**:
+The app supports two interchangeable push transports for live state/object updates, selectable per connection in **Settings → Connections → (edit a connection) → Realtime transport**:
 
 - **Socket.io** (default) — connects to a separate `socketio` adapter instance (default port `8084`, requires `socket.io-client@2`/v2.x server) for low-latency push; subscribes per-pattern to both state and object changes (`stateChange`/`objectChange`), live-patching the React Query caches directly. If the adapter is unreachable, the app automatically activates long-polling as a fallback and reflects the *effective* transport in the connection-status badge (amber fallback marker), recovering automatically once Socket.io reconnects.
 - **Long Polling** (fallback / manual) — HTTP long-hold against the standard REST API adapter, always available, no extra setup. Activates automatically when Socket.io is unreachable, or can be selected explicitly in Settings.
@@ -1020,7 +1038,7 @@ All writes go directly to the REST API. React Query optimistic updates (`onMutat
 | Path | Contents |
 |------|----------|
 | `src/types/iobroker.ts` | TypeScript interfaces (IoBrokerState, IoBrokerObject, …) |
-| `src/api/iobroker.ts` | REST API client with global object cache, alias reverse map, enum helpers |
+| `src/api/iobroker.ts` | REST API client with global object cache, alias reverse map, enum helpers, saved-connection management (`SavedConnection`, `switchToConnection`) |
 | `src/api/dbBackup.ts` | IO-free dump format: build / serialize / validate / parse, restore classification, filename |
 | `src/hooks/useStates.ts` | Re-export barrel (useObjectMutations + useEnumMutations) |
 | `src/hooks/useObjectQueries.ts` | React Query hooks (objects, states, history, room/function enums, CRUD) |
@@ -1049,7 +1067,7 @@ All writes go directly to the REST API. React Query optimistic updates (`onMutat
 | `src/components/Layout.tsx` | App shell: header, collapsible sidebar, drag-resize |
 | `src/components/SearchBar.tsx` | Pattern search input with wildcard support |
 | `src/components/StateTree.tsx` | Hierarchical object tree with context menu |
-| `src/components/HostConnectedButton.tsx` | Connection status badge in header with host input |
+| `src/components/HostConnectedButton.tsx` | Read-only connection status badge in header (connected/disconnected, active host, realtime transport) |
 | `src/components/LanguageDropdown.tsx` | EN/DE language selector |
 | `src/components/TypeIcon.tsx` | Object type icon component |
 | `src/components/statelist/StateList.tsx` | Main table: columns, sorting, filters, context menu, batch edit bar, threshold highlighting |
