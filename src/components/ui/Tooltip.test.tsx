@@ -1,3 +1,4 @@
+import { Profiler } from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -97,5 +98,30 @@ describe('Tooltip', () => {
     fireEvent.mouseMove(row, { clientX: 10, clientY: 10 });
     await waitFor(() => expect(screen.queryAllByText('Row tooltip').length).toBeGreaterThan(0));
     expect(screen.queryAllByText('Cell tooltip')).toHaveLength(0);
+  });
+
+  it('does not re-render while a mousemove is pending or tracking the cursor', () => {
+    const onRender = vi.fn();
+    render(
+      <Profiler id="tooltip-probe" onRender={onRender}>
+        <TooltipProvider delayDuration={1000}>
+          <Tooltip content="Hello">
+            <button>MoveTrigger</button>
+          </Tooltip>
+        </TooltipProvider>
+      </Profiler>
+    );
+
+    expect(onRender).toHaveBeenCalledTimes(1); // initial mount only
+
+    const trigger = screen.getByText('MoveTrigger');
+    fireEvent.mouseEnter(trigger, { clientX: 10, clientY: 10 });
+    for (let i = 0; i < 20; i++) {
+      fireEvent.mouseMove(trigger, { clientX: 10 + i, clientY: 10 + i });
+    }
+
+    // Delay (1000ms) never advanced, so the tooltip never shows — and none of
+    // the mouseenter/mousemove handling above should have caused a re-render.
+    expect(onRender).toHaveBeenCalledTimes(1);
   });
 });
