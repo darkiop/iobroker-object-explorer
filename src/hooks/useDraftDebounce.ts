@@ -11,6 +11,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
  * `StateList.tsx` — extracted here so a second consumer (StateTree's tree
  * search) doesn't have to hand-roll the same timer/propagation-guard logic.
  */
+// `T & {}` (not plain `T`) keeps a literal-typed call argument (e.g. the test
+// file's `useDraftDebounce('', commit, 300)`) from narrowing `T` to the
+// literal `""` — `T` appears in both a covariant position (`committed`) and a
+// contravariant one (`commit`'s parameter), and without this widening
+// TypeScript infers the literal from the covariant side.
 export function useDraftDebounce<T>(committed: T & {}, commit: (value: T) => void, delayMs: number) {
   const [draft, setDraftState] = useState<T>(committed);
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
