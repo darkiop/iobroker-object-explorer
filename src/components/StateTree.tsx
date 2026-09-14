@@ -9,6 +9,7 @@ import { useToast } from '../context/ToastContext';
 import { copyText } from '../utils/clipboard';
 import { buildExportPayload } from '../utils/exportSchema';
 import { useTreeState } from '../hooks/useTreeState';
+import { useDraftDebounce } from '../hooks/useDraftDebounce';
 import { useFilterContext } from '../context/FilterContext';
 import { useSelectionContext } from '../context/SelectionContext';
 import { useAppSettingsContext } from '../context/UIContext';
@@ -494,6 +495,11 @@ const TreeNodeComponent = memo(function TreeNodeComponent({
 
 function StateTree({ stateIds, allObjects, historyIds, smartIds, onCreateAtPath, onSearch, onTreeScope, onRowDrop }: StateTreeProps) {
   const { treeFilter, treeSearch, setTreeSearch, treeExpandSignal, pattern, historyOnly, smartOnly } = useFilterContext();
+  // Instant local typing, 300ms-debounced commit into FilterContext — treeSearch
+  // drives both this tree's own node filtering and App.tsx's tableIds memo, so an
+  // undebounced commit re-scanned both on every keystroke. Mirrors the colFilters
+  // draft/debounce in StateList.tsx.
+  const { draft: treeSearchDraft, setDraft: setTreeSearchDraft, commitNow: commitTreeSearch } = useDraftDebounce<string>(treeSearch, setTreeSearch, 300);
   const { selectedId, setSelectedId, setEditorOpen, setAliasReplaceInitialStr, setAutoAliasDeviceId, setAutoAliasSourceIds } = useSelectionContext();
   const { appSettings, persistSettings } = useAppSettingsContext();
 
@@ -618,7 +624,7 @@ function StateTree({ stateIds, allObjects, historyIds, smartIds, onCreateAtPath,
               language={language}
               onOpenAliasReplace={onOpenAliasReplace}
               onAutoCreateAlias={onAutoCreateAlias}
-              onAddToTreeFilter={setTreeSearch}
+              onAddToTreeFilter={commitTreeSearch}
               treeCountMode={treeCountMode}
               onRowDrop={onRowDrop}
               openInDrawer={openInDrawer}
@@ -631,14 +637,14 @@ function StateTree({ stateIds, allObjects, historyIds, smartIds, onCreateAtPath,
           <Filter size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500 pointer-events-none" />
           <input
             type="text"
-            value={treeSearch}
-            onChange={(e) => setTreeSearch(e.target.value)}
+            value={treeSearchDraft}
+            onChange={(e) => setTreeSearchDraft(e.target.value)}
             placeholder={isEn ? 'Filter tree…' : 'Baum filtern…'}
             className="w-full pl-7 pr-6 py-1 text-xs rounded bg-gray-100 dark:bg-gray-800 border border-gray-300/60 dark:border-gray-600/60 text-gray-700 dark:text-gray-300 placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none focus:ring-1 focus:ring-blue-400 dark:focus:ring-blue-500"
           />
-          {treeSearch && (
+          {treeSearchDraft && (
             <button
-              onClick={() => setTreeSearch('')}
+              onClick={() => commitTreeSearch('')}
               className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
             >
               ×
