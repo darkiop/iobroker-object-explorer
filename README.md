@@ -148,6 +148,7 @@ Toggle with the **Columns2** icon in the header. Shows two independent datapoint
 - **Reduced default columns** in dual-pane: ID, Room, Function, Type, Role, Value, Unit (to save horizontal space); each panel's column selection is saved independently
 - **Stretch to 100%** is automatically triggered when dual-pane is closed
 - **Cross-panel**: right-click a row, or a folder/device/channel group row → **"Open in other panel"** navigates the other panel to that namespace; if dual-pane is off, it turns dual-pane on first
+- **Cross-panel alias links**: with dual-pane on, clicking an alias's Source/Target sub-row link (see [Row Actions](#row-actions)) navigates the *other* panel to that id and switches focus there, instead of filtering the panel you clicked in — the panel you clicked stays exactly as it was
 - **Drag & drop** (opt-in) also works between the two panes — it is not limited to dual-pane, see [Drag & drop](#drag--drop)
 - **Reset Filters** button resets both panels simultaneously
 - **Hidden column tooltips**: when columns are hidden (e.g. Name, Ack, Timestamp), their values appear highlighted in blue at the top of the row hover tooltip
@@ -193,7 +194,7 @@ Toggle with the **Columns2** icon in the header. Shows two independent datapoint
 | Write-protected | Lock icon for read-only datapoints |
 | History | Clickable history icon — opens the History modal directly |
 | SmartName | Microphone icon with SmartName value tooltip |
-| Alias | Amber link icon when an alias points to this datapoint; multiple aliases show a count badge; clickable (jumps to alias) |
+| Alias | Amber link icon when an alias points to this datapoint; multiple aliases show a count badge; clickable (opens the object editor's Alias tab for this row) |
 | ID | Monospace; copy button on hover |
 | Name | Inline-editable via pencil icon |
 | Room | Derived from `enum.rooms.*`; editable on click (dropdown with all available rooms) |
@@ -235,6 +236,7 @@ Name, Room, Function, Role, Type, Value, and Unit are the seven inline-editable 
 - **Move icon** (ID cell, on hover): opens MoveDatapointModal directly, without going through the object editor
 - **Delete icon** (far right): shows confirmation dialog before irreversible deletion
 - **Checkbox**: multi-select for bulk delete
+- **Alias Source/Target sub-row link** (when alias sub-rows aren't hidden — see "Hide alias sub-rows" toggle): click the source or target id shown beneath an alias/aliased row to filter the table to that id. In dual-pane view, this instead navigates the *other* panel to that id and switches focus there — see [Dual-Pane View](#dual-pane-view)
 
 #### Right-click Context Menu (Table)
 
