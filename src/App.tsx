@@ -142,7 +142,7 @@ function AppContent() {
   const {
     pattern, historyOnly, setHistoryOnly, smartOnly, setSmartOnly,
     danglingAliasFilter, setDanglingAliasFilter,
-    colFilters, roomFilters, functionFilters, quickPatterns,
+    colFilters, setColFilters, roomFilters, functionFilters, quickPatterns,
     treeFilter, treeSearch,
     fulltextEnabled, exactEnabled, idSuggestEnabled, setIdSuggestEnabled,
     idFilter, nameFilter, descFilter,
@@ -494,20 +494,20 @@ function AppContent() {
   }, [setP2Pattern]);
 
   const panel1OnNavigateTo = useCallback((ids: string[]) => {
-    const { pane, pattern } = resolveNavigateTarget(ids, appSettings.panel2Open);
+    const { pane, targetId } = resolveNavigateTarget(ids, appSettings.panel2Open);
     if (pane === 'other') {
       setActivePanelIdx(1);
-      setP2Pattern(pattern);
-      setP2ColFilters({});
+      setP2ColFilters((prev) => ({ ...prev, id: targetId }));
     } else {
       handleNavigateTo(ids);
     }
-  }, [appSettings.panel2Open, handleNavigateTo, setP2Pattern]);
+  }, [appSettings.panel2Open, handleNavigateTo]);
 
   const panel2OnNavigateTo = useCallback((ids: string[]) => {
+    const { targetId } = resolveNavigateTarget(ids, true);
     setActivePanelIdx(0);
-    handleNavigateTo(ids);
-  }, [handleNavigateTo]);
+    setColFilters((prev) => ({ ...prev, id: targetId }));
+  }, [setColFilters]);
 
   const panel2PanelCtx: PanelContextValue = {
     panelId: 2,

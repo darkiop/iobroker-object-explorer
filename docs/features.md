@@ -66,7 +66,7 @@
 - Right-click context menu: copy ID / name / value, show history, set as filter, edit room/function, edit object, copy datapoint, rename, move, create alias, replace alias target (`alias.*` only), open in other panel, delete datapoint
 - Right-click a folder/device/channel group row: copy path, set as filter, expand/collapse, select/deselect all, auto-create aliases, replace alias target (`alias.*` groups only), open in other panel, optimize, delete all in group
 - Hovering the ID cell reveals copy ID, rename, move, delete and edit-object icons — rename/move open their dialogs directly, without going through the context menu or object editor
-- Clicking an alias's Source/Target sub-row link filters the table to that id (single-pane), or — in dual-pane mode — navigates the *other* panel to it and switches focus there, leaving the panel you clicked in untouched
+- Clicking an alias's Source/Target sub-row link searches the table for that id (single-pane), or — in dual-pane mode — sets the *other* panel's ID column filter to it and switches focus there, leaving the panel you clicked in untouched
 - Inline editing of name, role, unit, type and value directly in the table
 - Inline editing of room and function with enum assignment (portal dropdown)
 - All seven inline cell editors (name, role, unit, type, value, room, function) lock — read-only, pencils hidden — while the object editor drawer is open for that row's table; the value cell's boolean switch/trigger button and the batch bar keep working
@@ -223,7 +223,7 @@ Grenzen: Objekt zuerst wiederherstellen, dann die History — ohne Datenpunkt in
 - The sidebar's search box always controls whichever panel is currently active (click a panel to activate it) — each panel's own toolbar also shows its search pattern as a small chip (with a ✕ to clear it) whenever one is set, so you can see (and clear) either panel's search without switching to it first
 - Drag & drop between the two panes works the same as everywhere else — see "Creating & Managing Datapoints" above; it is not limited to dual-pane
 - "Open in other panel" action in the context menu (row or group), available even in single-pane — it turns dual-pane on first
-- Clicking an alias's Source/Target sub-row link also crosses panels while dual-pane is on — see "Row Actions & Context Menu" under Table above
+- Clicking an alias's Source/Target sub-row link sets the *other* panel's ID column filter while dual-pane is on — see "Row Actions & Context Menu" under Table above
 - Opening the object editor while dual-pane is on always uses the full-screen dialog — an overlay that touches neither panel — regardless of the "Open the object editor as a dialog" setting, since two lists plus a drawer would leave nothing usable of either. If the drawer was already open before dual-pane was turned on, it stays open (taking the right slot, hiding the other panel) until it's closed
 
 ## Realtime Transport

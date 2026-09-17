@@ -148,7 +148,7 @@ Toggle with the **Columns2** icon in the header. Shows two independent datapoint
 - **Reduced default columns** in dual-pane: ID, Room, Function, Type, Role, Value, Unit (to save horizontal space); each panel's column selection is saved independently
 - **Stretch to 100%** is automatically triggered when dual-pane is closed
 - **Cross-panel**: right-click a row, or a folder/device/channel group row → **"Open in other panel"** navigates the other panel to that namespace; if dual-pane is off, it turns dual-pane on first
-- **Cross-panel alias links**: with dual-pane on, clicking an alias's Source/Target sub-row link (see [Row Actions](#row-actions)) navigates the *other* panel to that id and switches focus there, instead of filtering the panel you clicked in — the panel you clicked stays exactly as it was
+- **Cross-panel alias links**: with dual-pane on, clicking an alias's Source/Target sub-row link (see [Row Actions](#row-actions)) sets the *other* panel's ID column filter to that id and switches focus there, instead of searching the panel you clicked in — the panel you clicked stays exactly as it was, filter and all
 - **Drag & drop** (opt-in) also works between the two panes — it is not limited to dual-pane, see [Drag & drop](#drag--drop)
 - **Reset Filters** button resets both panels simultaneously
 - **Hidden column tooltips**: when columns are hidden (e.g. Name, Ack, Timestamp), their values appear highlighted in blue at the top of the row hover tooltip
@@ -236,7 +236,7 @@ Name, Room, Function, Role, Type, Value, and Unit are the seven inline-editable 
 - **Move icon** (ID cell, on hover): opens MoveDatapointModal directly, without going through the object editor
 - **Delete icon** (far right): shows confirmation dialog before irreversible deletion
 - **Checkbox**: multi-select for bulk delete
-- **Alias Source/Target sub-row link** (when alias sub-rows aren't hidden — see "Hide alias sub-rows" toggle): click the source or target id shown beneath an alias/aliased row to filter the table to that id. In dual-pane view, this instead navigates the *other* panel to that id and switches focus there — see [Dual-Pane View](#dual-pane-view)
+- **Alias Source/Target sub-row link** (when alias sub-rows aren't hidden — see "Hide alias sub-rows" toggle): click the source or target id shown beneath an alias/aliased row to search the table for that id. In dual-pane view, this instead sets the *other* panel's ID column filter to that id and switches focus there — see [Dual-Pane View](#dual-pane-view)
 
 #### Right-click Context Menu (Table)
 
