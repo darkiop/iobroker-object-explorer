@@ -504,6 +504,11 @@ function AppContent() {
     }
   }, [appSettings.panel2Open, handleNavigateTo, setP2Pattern]);
 
+  const panel2OnNavigateTo = useCallback((ids: string[]) => {
+    setActivePanelIdx(0);
+    handleNavigateTo(ids);
+  }, [handleNavigateTo]);
+
   const panel2PanelCtx: PanelContextValue = {
     panelId: 2,
     colFilters: p2ColFilters,
@@ -1134,10 +1139,7 @@ function AppContent() {
                   aliasMap={aliasMap}
                   allObjectIds={existingIds}
                   exportIds={p2TableIds}
-                  onNavigateTo={(ids) => {
-                    const pat = ids.length === 1 ? ids[0] : ids[0] ? ids[0].split('.').slice(0, -1).join('.') + '.*' : '*';
-                    setP2Pattern(pat);
-                  }}
+                  onNavigateTo={panel2OnNavigateTo}
                   onOpenInOtherPanel={(pattern: string) => {
                     setActivePanelIdx(0);
                     handleSearch(pattern);
