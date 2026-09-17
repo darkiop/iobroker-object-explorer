@@ -53,6 +53,7 @@ import Modal from './components/ui/Modal';
 import { hasOpenModal } from './hooks/useModalStack';
 import { useTrash } from './hooks/useTrash';
 import { resolveDropAction } from './utils/dropAction';
+import { resolveNavigateTarget } from './utils/navigateTarget';
 import { getLocalizedName } from './utils/i18n';
 
 const PANEL2_DEFAULT_COLS: SortKey[] = DEFAULT_COLS.filter(
@@ -491,6 +492,17 @@ function AppContent() {
     setP2ColFilters({});
     setP2TreeFilter(null);
   }, [setP2Pattern]);
+
+  const panel1OnNavigateTo = useCallback((ids: string[]) => {
+    const { pane, pattern } = resolveNavigateTarget(ids, appSettings.panel2Open);
+    if (pane === 'other') {
+      setActivePanelIdx(1);
+      setP2Pattern(pattern);
+      setP2ColFilters({});
+    } else {
+      handleNavigateTo(ids);
+    }
+  }, [appSettings.panel2Open, handleNavigateTo, setP2Pattern]);
 
   const panel2PanelCtx: PanelContextValue = {
     panelId: 2,
@@ -1055,7 +1067,7 @@ function AppContent() {
               aliasMap={aliasMap}
               allObjectIds={existingIds}
               exportIds={tableIds}
-              onNavigateTo={handleNavigateTo}
+              onNavigateTo={panel1OnNavigateTo}
               onOpenInOtherPanel={(pattern: string) => {
                 if (!appSettings.panel2Open) {
                   persistSettings({ ...appSettings, panel2Open: true });
