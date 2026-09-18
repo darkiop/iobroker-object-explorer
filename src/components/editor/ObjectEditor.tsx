@@ -9,6 +9,7 @@ import MoveDatapointModal from '../modals/MoveDatapointModal';
 import type { IoBrokerObject, IoBrokerObjectCommon } from '../../types/iobroker';
 import { useToast } from '../../context/ToastContext';
 import { useAppSettingsContext } from '../../context/UIContext';
+import { useSelectionContext } from '../../context/SelectionContext';
 import ModalTitle from '../ui/ModalTitle';
 import DetailsTab from '../tabs/DetailsTab';
 const HistoryTab = lazy(() => import('../tabs/HistoryTab'));
@@ -70,6 +71,7 @@ export default function ObjectEditor({
   const isEn = language === 'en';
   const showToast = useToast();
   const { appSettings } = useAppSettingsContext();
+  const { setSelectedId } = useSelectionContext();
   const adminBaseUrl = (() => {
     const raw = localStorage.getItem('ioBrokerHost') ?? window.__CONFIG__?.ioBrokerHost ?? '';
     const host = raw ? raw.split(':')[0] : window.location.hostname;
@@ -561,6 +563,7 @@ export default function ObjectEditor({
                 refetchScripts={refetchScripts}
                 aliasUsages={aliasUsages}
                 customUsages={customUsages}
+                onNavigateToAlias={setSelectedId}
               />
             )}
           </div>

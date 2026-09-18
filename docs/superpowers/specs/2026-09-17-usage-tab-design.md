@@ -61,7 +61,7 @@ Behavior:
 
 Three independent sections, each with its own empty state (no shared "nothing found" — the three sources are independent and load/compute at different times):
 
-1. **Alias references** — one row per `alias.0.*` id from the reverse map. (Shipped without the jump-to link floated here — no `onNavigateTo`-style callback exists inside the editor's tabs, so this matches the rest of the tab: a copy-to-clipboard button only, same as the existing Scripts section's affordance.)
+1. **Alias references** — one row per `alias.0.*` id from the reverse map. Clicking the id calls `onSelectionContext().setSelectedId(aliasId)`, staying in the (shared, single) editor rather than jumping the table — reuses the existing dirty-gate-safe selection-change path (`useEditorSelection.ts`'s watch on `selectedId !== shownId`), the same mechanism `StateList`'s `onAliasClick` already uses, so no dual-pane-aware plumbing was needed. A copy-to-clipboard button stays alongside it, same as the other two sections.
 2. **Custom references** — one row per matching object: id, name, and the matching `common.custom` instance keys.
 3. **Scripts** — unchanged from today's `ScriptsTab` (search button, reload, per-script enabled/disabled indicator, copy id, open-in-admin link).
 

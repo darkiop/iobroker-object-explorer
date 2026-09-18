@@ -11,10 +11,11 @@ interface UsageTabProps {
   refetchScripts: () => void;
   aliasUsages: string[];
   customUsages: CustomUsage[];
+  onNavigateToAlias: (aliasId: string) => void;
 }
 
 export default function UsageTab({
-  language, adminBaseUrl, scriptUsages, scriptsFetching, refetchScripts, aliasUsages, customUsages,
+  language, adminBaseUrl, scriptUsages, scriptsFetching, refetchScripts, aliasUsages, customUsages, onNavigateToAlias,
 }: UsageTabProps) {
   const isEn = language === 'en';
   const showToast = useToast();
@@ -42,7 +43,13 @@ export default function UsageTab({
           <div className="flex flex-col gap-1">
             {aliasUsages.map((aliasId) => (
               <div key={aliasId} className="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50">
-                <span className="font-mono text-[11px] text-gray-600 dark:text-gray-300 truncate flex-1">{aliasId}</span>
+                <button
+                  onClick={() => onNavigateToAlias(aliasId)}
+                  className="font-mono text-[11px] text-gray-600 dark:text-gray-300 truncate flex-1 text-left underline decoration-dotted hover:text-blue-500 dark:hover:text-blue-400 transition-colors"
+                  title={isEn ? 'Open this alias in the editor' : 'Diesen Alias im Editor öffnen'}
+                >
+                  {aliasId}
+                </button>
                 <button
                   onClick={() => copyIdSegment(aliasId)}
                   className="shrink-0 p-1 rounded text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"

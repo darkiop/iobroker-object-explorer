@@ -50,6 +50,10 @@ vi.mock('../../context/ThemeContext', () => ({
   useTheme: () => ({ dark: false }),
 }))
 
+vi.mock('../../context/SelectionContext', () => ({
+  useSelectionContext: () => ({ setSelectedId: vi.fn() }),
+}))
+
 vi.mock('../../utils/coloredId', () => ({
   ColoredId: ({ id }: { id: string }) => <span data-testid="colored-id">{id}</span>,
 }))

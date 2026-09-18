@@ -1,5 +1,5 @@
-import { describe, it, expect, afterEach } from 'vitest'
-import { render, screen, cleanup } from '@testing-library/react'
+import { describe, it, expect, afterEach, vi } from 'vitest'
+import { render, screen, cleanup, fireEvent } from '@testing-library/react'
 import { ToastProvider } from '../../context/ToastContext'
 import UsageTab from './UsageTab'
 import type { ScriptUsage, CustomUsage } from '../../api/iobroker'
@@ -15,6 +15,7 @@ function renderTab(props: Partial<Parameters<typeof UsageTab>[0]> = {}) {
     refetchScripts: () => {},
     aliasUsages: [],
     customUsages: [],
+    onNavigateToAlias: () => {},
   }
   return render(<ToastProvider><UsageTab {...defaults} {...props} /></ToastProvider>)
 }
@@ -29,6 +30,13 @@ describe('UsageTab — alias references', () => {
     renderTab({ aliasUsages: ['alias.0.a', 'alias.0.b'] })
     expect(screen.getByText('alias.0.a')).toBeDefined()
     expect(screen.getByText('alias.0.b')).toBeDefined()
+  })
+
+  it('clicking an alias id calls onNavigateToAlias with that id', () => {
+    const onNavigateToAlias = vi.fn()
+    renderTab({ aliasUsages: ['alias.0.a'], onNavigateToAlias })
+    fireEvent.click(screen.getByText('alias.0.a'))
+    expect(onNavigateToAlias).toHaveBeenCalledWith('alias.0.a')
   })
 })
 
