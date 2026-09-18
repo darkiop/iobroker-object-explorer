@@ -84,6 +84,7 @@ interface Panel2FilterState {
   pattern: string;
   colFilters: Partial<Record<SortKey, string>>;
   treeFilter: string | null;
+  treeSearch: string;
   fulltextEnabled: boolean;
   visibleCols: SortKey[];
   groupByPath: boolean;
@@ -91,7 +92,7 @@ interface Panel2FilterState {
 }
 
 function loadPanel2State(): Panel2FilterState {
-  const defaults: Panel2FilterState = { _v: PANEL2_STATE_VERSION, pattern: '*', colFilters: {}, treeFilter: null, fulltextEnabled: false, visibleCols: PANEL2_DEFAULT_COLS, groupByPath: true, p1Width: 50 };
+  const defaults: Panel2FilterState = { _v: PANEL2_STATE_VERSION, pattern: '*', colFilters: {}, treeFilter: null, treeSearch: '', fulltextEnabled: false, visibleCols: PANEL2_DEFAULT_COLS, groupByPath: true, p1Width: 50 };
   try {
     const raw = localStorage.getItem(LS_PANEL2_STATE);
     if (!raw) return defaults;
@@ -143,7 +144,7 @@ function AppContent() {
     pattern, historyOnly, setHistoryOnly, smartOnly, setSmartOnly,
     danglingAliasFilter, setDanglingAliasFilter,
     colFilters, setColFilters, roomFilters, functionFilters, quickPatterns,
-    treeFilter, treeSearch,
+    treeFilter, treeSearch, setTreeSearch,
     fulltextEnabled, exactEnabled, idSuggestEnabled, setIdSuggestEnabled,
     idFilter, nameFilter, descFilter,
     savedFiltersList, savedFiltersOpen, setSavedFiltersOpen,
@@ -188,6 +189,7 @@ function AppContent() {
   const [p2Pattern, setP2PatternRaw] = useState(() => loadPanel2State().pattern);
   const [p2ColFilters, setP2ColFilters] = useState<Partial<Record<SortKey, string>>>(() => loadPanel2State().colFilters);
   const [p2TreeFilter, setP2TreeFilter] = useState<string | null>(() => loadPanel2State().treeFilter);
+  const [p2TreeSearch, setP2TreeSearch] = useState<string>(() => loadPanel2State().treeSearch);
   const [p2FulltextEnabled, setP2FulltextEnabled] = useState(() => loadPanel2State().fulltextEnabled);
   const [p2VisibleCols, setP2VisibleCols] = useState<SortKey[]>(() => loadPanel2State().visibleCols);
   const [p1DualCols, setP1DualColsRaw] = useState<SortKey[]>(() => loadPanel1DualCols());
@@ -220,8 +222,8 @@ function AppContent() {
   }, []);
 
   useEffect(() => {
-    savePanel2State({ _v: PANEL2_STATE_VERSION, pattern: p2Pattern, colFilters: p2ColFilters, treeFilter: p2TreeFilter, fulltextEnabled: p2FulltextEnabled, visibleCols: p2VisibleCols, groupByPath: p2GroupByPath, p1Width });
-  }, [p2Pattern, p2ColFilters, p2TreeFilter, p2FulltextEnabled, p2VisibleCols, p2GroupByPath, p1Width]);
+    savePanel2State({ _v: PANEL2_STATE_VERSION, pattern: p2Pattern, colFilters: p2ColFilters, treeFilter: p2TreeFilter, treeSearch: p2TreeSearch, fulltextEnabled: p2FulltextEnabled, visibleCols: p2VisibleCols, groupByPath: p2GroupByPath, p1Width });
+  }, [p2Pattern, p2ColFilters, p2TreeFilter, p2TreeSearch, p2FulltextEnabled, p2VisibleCols, p2GroupByPath, p1Width]);
 
   // Close panel 2 → reset active panel. The columns refit themselves: each
   // StateList watches its own container width (B-21).
@@ -471,10 +473,15 @@ function AppContent() {
     });
   }, [p2StateObjects, roomMap, functionMap, aliasMap, p2ColFilters, existingIds]);
 
-  const p2TableIds = useMemo(
-    () => p2TreeFilter ? p2ObjectIds.filter((id) => id.startsWith(p2TreeFilter!)) : p2ObjectIds,
-    [p2ObjectIds, p2TreeFilter]
-  );
+  const p2TableIds = useMemo(() => {
+    let ids = p2TreeFilter ? p2ObjectIds.filter((id) => id.startsWith(p2TreeFilter!)) : p2ObjectIds;
+    if (p2TreeSearch) {
+      const lower = p2TreeSearch.toLowerCase();
+      const mode = appSettings.treeViewMode ?? 'adapter';
+      ids = ids.filter((id) => matchesTreeSearchStandalone(id, lower, mode));
+    }
+    return ids;
+  }, [p2ObjectIds, p2TreeFilter, p2TreeSearch, appSettings.treeViewMode]);
 
   const p2PageIds = p2TableIds;
 
@@ -491,6 +498,7 @@ function AppContent() {
     setP2Pattern('*');
     setP2ColFilters({});
     setP2TreeFilter(null);
+    setP2TreeSearch('');
   }, [setP2Pattern]);
 
   const panel1OnNavigateTo = useCallback((ids: string[]) => {
@@ -633,7 +641,7 @@ function AppContent() {
               key={`searchbar-p${activePanelIdx}-r${resetSeq}`}
               onSearch={activePanelIdx === 0 ? handleSearch : setP2Pattern}
               initialPattern={activePanelIdx === 0 ? pattern : p2Pattern}
-              onReset={activePanelIdx === 0 ? resetAllFilters : () => { setP2Pattern('*'); setP2ColFilters({}); setP2TreeFilter(null); }}
+              onReset={activePanelIdx === 0 ? resetAllFilters : p2ResetAllFilters}
               fulltextEnabled={activePanelIdx === 0 ? fulltextEnabled : p2FulltextEnabled}
               onFulltextChange={activePanelIdx === 0 ? setFulltextEnabled : setP2FulltextEnabled}
               exactEnabled={exactEnabled}
@@ -866,6 +874,8 @@ function AppContent() {
                 : (id: string) => setP2ColFilters((prev) => ({ ...prev, id }))}
               onTreeScope={activePanelIdx === 0 ? handleTreeScope : p2HandleTreeScope}
               onRowDrop={handleRowDrop}
+              treeSearch={activePanelIdx === 0 ? treeSearch : p2TreeSearch}
+              setTreeSearch={activePanelIdx === 0 ? setTreeSearch : setP2TreeSearch}
             />
           </div>
         </div>

@@ -26,6 +26,13 @@ interface StateTreeProps {
   onSetIdFilter: (id: string) => void;
   onTreeScope: (prefix: string) => void;
   onRowDrop?: (sourceId: string, targetPath: string) => void;
+  /** The "Filter tree…" quick-search box's value and setter, resolved by the
+   *  caller to whichever pane is active — this component renders once and is
+   *  shared across both panes in dual-pane mode, so it can't read these
+   *  straight off FilterContext (that's always panel 1's copy) the way
+   *  treeFilter/pattern still do (a separate, pre-existing gap). */
+  treeSearch: string;
+  setTreeSearch: (value: string) => void;
 }
 
 
@@ -496,8 +503,8 @@ const TreeNodeComponent = memo(function TreeNodeComponent({
 });
 
 
-function StateTree({ stateIds, allObjects, historyIds, smartIds, onCreateAtPath, onSetIdFilter, onTreeScope, onRowDrop }: StateTreeProps) {
-  const { treeFilter, treeSearch, setTreeSearch, treeExpandSignal, pattern, historyOnly, smartOnly } = useFilterContext();
+function StateTree({ stateIds, allObjects, historyIds, smartIds, onCreateAtPath, onSetIdFilter, onTreeScope, onRowDrop, treeSearch, setTreeSearch }: StateTreeProps) {
+  const { treeFilter, treeExpandSignal, pattern, historyOnly, smartOnly } = useFilterContext();
   // Instant local typing, 300ms-debounced commit into FilterContext — treeSearch
   // drives both this tree's own node filtering and App.tsx's tableIds memo, so an
   // undebounced commit re-scanned both on every keystroke. Mirrors the colFilters
