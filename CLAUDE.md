@@ -40,7 +40,7 @@ SearchBar (pattern)
   → useAllObjects() → objects cached in IndexedDB + memory, filtered client-side
   → useStateValues(tableIds) → batched fetch, 30s polling (or realtime push)
   → StateList (virtualized table) + StateTree (hierarchical nav)
-  → row click / context menu → ObjectDrawer (default, resizable right column) or ObjectEditModal (opt-in full-screen dialog, `AppSettings.editorAsModal`) → ObjectEditor (Details / JSON / Alias / Custom / Scripts / SmartName / History tabs)
+  → row click / context menu → ObjectDrawer (default, resizable right column) or ObjectEditModal (opt-in full-screen dialog, `AppSettings.editorAsModal`) → ObjectEditor (Details / JSON / Alias / Custom / Usage / SmartName / History tabs)
   → history icon → HistoryModal → HistoryChart (sql.0 adapter only)
 ```
 
