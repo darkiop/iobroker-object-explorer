@@ -423,13 +423,13 @@ Opened via **row click**, **right-click → "Edit object"**, the tree's folder p
 - **Dual-pane view forces the dialog**: two lists plus a drawer would leave nothing usable of either, so turning on dual-pane view selects the dialog surface even with the setting off. See [Dual-Pane View](#dual-pane-view)
 - **The surface is frozen for the lifetime of an editor session**: flipping the setting, or toggling dual-pane view, while the editor is open does nothing until you close and reopen it. This is deliberate — it stops the frame from being swapped out from under an unsaved draft. Concretely: opening the drawer in single-pane mode and then turning dual-pane on keeps the drawer mounted (coexisting with both panels) until you close it
 - **Escape**: closes the editor, either surface (after a confirm if there are unsaved changes); Escape in the table still just clears the focus ring
-- **Tabs**: Details, JSON, Alias (only for `alias.*` ids), Custom Settings, SmartName, Scripts, and History (only when history is configured)
+- **Tabs**: Details, JSON, Alias (only for `alias.*` ids), Custom Settings, SmartName, Usage, and History (only when history is configured)
   - **Details**: editable fields (name, type, role, unit, description, min/max, read/write); live value with controls (switch/button/number/boolean/text based on type and role); expert mode (wrench icon) for free-form value input. Fields save individually as you leave them, like before
   - **JSON**: raw JSON editor with syntax error display; save via `PUT`
   - **Alias**: set or remove alias target; supports **separate read/write IDs** (`alias.id` as `{read, write}`); read/write JS conversion formulas (`alias.read`, `alias.write`) with inline formula tester
   - **Custom Settings**: edit `common.custom` adapter-specific settings as JSON
   - **SmartName**: smart-home name configuration
-  - **Scripts**: javascript.0 scripts that reference the current datapoint
+  - **Usage**: everything referencing the current datapoint — incoming alias references, `common.custom` mentions on other objects, and javascript.0 scripts (text-match search, so false positives are possible for the custom and script sections; VIS views, Node-RED flows, and Blockly aren't covered — not visible through the REST API)
   - **History**: the history chart, shown only when history is configured (sql.0)
 - **Saving**: JSON / Alias / Custom Settings / SmartName have an explicit Save button and a "Saved" toast — the editor stays open afterward, so you can keep working on the same or the next datapoint
 - **Rename / Move**: the editor follows the object to its new id instead of closing
@@ -813,7 +813,7 @@ SearchBar (pattern input)
 
 Row click / Right-click → Edit object
   → ObjectDrawer (default) or ObjectEditModal (opt-in setting), frozen for the editor session
-     → ObjectEditor         — Details / JSON / Alias / Custom Settings / SmartName / Scripts / History tabs
+     → ObjectEditor         — Details / JSON / Alias / Custom Settings / SmartName / Usage / History tabs
 
 History icon / menu entry
   → HistoryModal            — multi-series chart with zoom, pan, export, comparison
@@ -1085,7 +1085,7 @@ All writes go directly to the REST API. React Query optimistic updates (`onMutat
 | `src/components/editor/ObjectDrawer.tsx` | Resizable right-hand drawer frame (default surface): width (`AppSettings.drawerWidth`), scoped Escape handler, divider drag; selection-following and the dirty gate come from `useEditorSelection` |
 | `src/components/editor/ObjectEditModal.tsx` | Full-screen dialog frame (opt-in via `AppSettings.editorAsModal`), the pre-drawer behavior; same `useEditorSelection` hook, renders through the shared `ui/Modal` shell |
 | `src/components/editor/useEditorSelection.ts` | Shared selection-following + dirty-gate hook consumed by both frames: `shownId` (lags the selection while a draft is dirty), the discard-changes prompt, rename/move follow, delete-elsewhere close |
-| `src/components/editor/ObjectEditor.tsx` | Editor body (tabs: Details, JSON, Alias, Custom Settings, SmartName, Scripts, History), frame-agnostic; opened on row click, context menu, tree folder pencil, or the "Toggle object editor" palette command |
+| `src/components/editor/ObjectEditor.tsx` | Editor body (tabs: Details, JSON, Alias, Custom Settings, SmartName, Usage, History), frame-agnostic; opened on row click, context menu, tree folder pencil, or the "Toggle object editor" palette command |
 | `src/utils/panelSlots.ts` | IO-free `panelSlotClasses()`: which pane gets `order`/`hidden` classes when the drawer surface is open in dual-pane mode (a no-op when the dialog surface is active) |
 | `src/components/modals/HistoryModal.tsx` | Full-size history modal with extra series management (up to 4 additional datapoints) |
 | `src/components/modals/NewDatapointModal.tsx` | Form for creating new datapoints |
@@ -1113,7 +1113,7 @@ All writes go directly to the REST API. React Query optimistic updates (`onMutat
 | `src/components/tabs/AliasTab.tsx` | Alias tab; supports separate read/write IDs and JS conversion formulas with inline tester |
 | `src/components/tabs/JsonTab.tsx` | Raw JSON editor tab |
 | `src/components/tabs/CustomTab.tsx` | `common.custom` adapter settings tab |
-| `src/components/tabs/ScriptsTab.tsx` | Shows javascript.0 scripts that reference the current datapoint ID |
+| `src/components/tabs/UsageTab.tsx` | Usage tab: incoming alias references, `common.custom` mentions on other objects, javascript.0 scripts that reference the current datapoint ID |
 | `src/components/ui/ContextMenu.tsx` | Portal-based right-click menu |
 | `src/components/ui/ColPicker.tsx` | Column visibility picker dropdown |
 | `src/components/ui/SortHeader.tsx` | Sortable column header with resize handle |

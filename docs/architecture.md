@@ -168,7 +168,7 @@ flowchart TD
     LAYOUT --> OEDLG["ObjectEditModal<br/>(opt-in dialog, editorAsModal)"]
     OED --> OEM["ObjectEditor"]
     OEDLG --> OEM
-    OEM --> TABS["Tabs: Details / JSON / Alias /<br/>Custom / Scripts / History / SmartName"]
+    OEM --> TABS["Tabs: Details / JSON / Alias /<br/>Custom / Usage / History / SmartName"]
 
     SLM --> M1["History / Value / New / Import"]
     SLM --> M2["CreateAlias / AutoCreateAlias /<br/>AliasReplace / Copy / Rename / Move"]
