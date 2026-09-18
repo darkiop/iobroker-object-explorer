@@ -91,7 +91,7 @@
   - **Dialog** (opt-in via the setting, or forced by dual-pane view): the pre-drawer full-screen overlay. The table stays behind it and is not reachable — ↑/↓ only move the focus ring, no pane is hidden in dual-pane mode, and the sidebar does not auto-collapse
   - **Dual-pane view always forces the dialog**, regardless of the setting — two lists plus a drawer would leave nothing usable of either
   - The chosen surface is **frozen for the lifetime of an open editor** — flipping the setting, or toggling dual-pane view, takes effect only the next time the editor opens, never mid-session. Opening the drawer in single-pane mode and then turning dual-pane on keeps the drawer mounted until it's closed, so an in-progress edit isn't dropped
-- Escape closes the editor on either surface (confirms first if there are unsaved changes); Escape in the table still just clears the focus ring
+- Escape closes the editor on either surface (confirms first if there are unsaved changes); Escape in the table (not focused in a filter input) clears every column filter set in that pane's header, on top of the focus ring it already cleared. A filter input focused directly (currently ID/name) clears just that field on Escape
 - **Details** tab: metadata (name, type, role, unit, min/max, read/write), live value with ack/quality/timestamp, value controls (switch, button, number, text, boolean); fields save individually as you leave them
 - Expert mode: free-form input field with automatic type conversion
 - Number inputs validated against `common.min`/`common.max`, in both the number control and the expert control

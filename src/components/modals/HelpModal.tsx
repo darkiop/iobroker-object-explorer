@@ -31,7 +31,7 @@ const SHORTCUTS: Shortcut[] = [
   { keys: ['↑', '↓'], descEn: 'Navigate rows (drawer follows if open)', descDe: 'Zeilen navigieren (Drawer zieht mit, falls offen)' },
   { keys: ['Enter'], descEn: 'Open focused row in the object editor', descDe: 'Fokussierte Zeile im Objekt-Editor öffnen' },
   { keys: ['Tab'], descEn: 'Switch active panel (dual-pane mode)', descDe: 'Aktives Panel wechseln (Zwei-Panel-Ansicht)' },
-  { keys: ['Esc'], descEn: 'Clear focused column filter input', descDe: 'Fokussierten Spaltenfilter leeren' },
+  { keys: ['Esc'], descEn: 'Clear focused column filter input, or (table focused) every column filter in that pane', descDe: 'Fokussierten Spaltenfilter leeren, oder (Tabelle fokussiert) alle Spaltenfilter dieses Panes' },
 ];
 
 const SEARCH_COMMANDS: SearchCommand[] = [

@@ -899,6 +899,13 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
         setEditorOpen(true);
       }
     } else if (e.key === 'Escape') {
+      // Table-wide Escape (not focused in a filter input — those have their
+      // own per-field Escape-clear, see the id/name filter inputs below)
+      // also clears every column filter set in this pane, on top of the
+      // focus ring it already cleared.
+      if (Object.values(colFiltersDraft).some((v) => v?.trim())) {
+        setDraftAndPropagate({});
+      }
       setFocusedId(null);
     }
   }

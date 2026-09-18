@@ -235,6 +235,22 @@ describe('StateList — keyboard', () => {
   });
 });
 
+describe('StateList — Escape clears header filters', () => {
+  it('clears every column filter set in this pane, on top of the focus ring', () => {
+    renderList({}, { colFilters: { id: 'foo', name: 'bar' } });
+    const container = tableContainer();
+    fireEvent.keyDown(container, { key: 'Escape' });
+    expect(handleColFilterChangeSpy).toHaveBeenCalledWith({});
+  });
+
+  it('does nothing (no spurious commit) when no column filter is set', () => {
+    renderList({}, { colFilters: {} });
+    const container = tableContainer();
+    fireEvent.keyDown(container, { key: 'Escape' });
+    expect(handleColFilterChangeSpy).not.toHaveBeenCalled();
+  });
+});
+
 describe('StateList — group separator row', () => {
   // B-29: groups start collapsed, so the only separator row is the outermost
   // one, `test`. useAllObjects is stubbed empty, so it has no object of its own
