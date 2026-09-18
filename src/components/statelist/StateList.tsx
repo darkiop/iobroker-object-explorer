@@ -110,7 +110,7 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
   const onOpenEnumManager = React.useCallback(() => setEnumManagerOpen(true), [setEnumManagerOpen]);
   const onOpenAliasReplace = React.useCallback((initialStr?: string) => setAliasReplaceInitialStr(initialStr ?? null), [setAliasReplaceInitialStr]);
   const onEditClick = React.useCallback((id: string) => { onSelect(id); setEditInitialTab('details'); setEditorOpen(true); }, [onSelect, setEditInitialTab, setEditorOpen]);
-  const onScriptsClick = React.useCallback((id: string) => { onSelect(id); setEditInitialTab('scripts'); setEditorOpen(true); }, [onSelect, setEditInitialTab, setEditorOpen]);
+  const onScriptsClick = React.useCallback((id: string) => { onSelect(id); setEditInitialTab('usage'); setEditorOpen(true); }, [onSelect, setEditInitialTab, setEditorOpen]);
   const onCustomClick = React.useCallback((id: string) => { onSelect(id); setEditInitialTab('custom'); setEditorOpen(true); }, [onSelect, setEditInitialTab, setEditorOpen]);
   const onAliasClick = React.useCallback((id: string) => { onSelect(id); setEditInitialTab('alias'); setEditorOpen(true); }, [onSelect, setEditInitialTab, setEditorOpen]);
   const onSmartNameClick = React.useCallback((id: string) => { onSelect(id); setEditInitialTab('smartname'); setEditorOpen(true); }, [onSelect, setEditInitialTab, setEditorOpen]);

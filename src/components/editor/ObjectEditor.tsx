@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo, lazy, Suspense } from 'react';
 import { X, Save, Wrench, Trash2, Copy, PenLine, FolderInput, Lock, AlertTriangle } from 'lucide-react';
-import { usePutObject, useExtendObject, useStateDetail, useSetState, useAllRoles, useAllUnits, useDeleteObject, useAllObjects, useRoomEnums, useFunctionEnums, useUpdateRoomMembership, useUpdateFunctionMembership, useCustomSupportedInstances, useObjectFresh, useScriptUsages } from '../../hooks/useStates';
-import { hasHistory } from '../../api/iobroker';
+import { usePutObject, useExtendObject, useStateDetail, useSetState, useAllRoles, useAllUnits, useDeleteObject, useAllObjects, useAliasMap, useRoomEnums, useFunctionEnums, useUpdateRoomMembership, useUpdateFunctionMembership, useCustomSupportedInstances, useObjectFresh, useScriptUsages } from '../../hooks/useStates';
+import { hasHistory, findCustomReferences } from '../../api/iobroker';
 import DeleteConfirmDialog from '../modals/DeleteConfirmDialog';
 import CopyDatapointModal from '../modals/CopyDatapointModal';
 import RenameDatapointModal from '../modals/RenameDatapointModal';
@@ -15,7 +15,7 @@ const HistoryTab = lazy(() => import('../tabs/HistoryTab'));
 import JsonTab from '../tabs/JsonTab';
 import AliasTab from '../tabs/AliasTab';
 import CustomTab from '../tabs/CustomTab';
-import ScriptsTab from '../tabs/ScriptsTab';
+import UsageTab from '../tabs/UsageTab';
 import SmartNameTab, { initSmartNameDraft, smartNameDraftToValue } from '../tabs/SmartNameTab';
 import { useDerivedDraft } from './useDerivedDraft';
 
@@ -26,7 +26,7 @@ interface Props {
   onOpenHistory?: () => void;
   language?: 'en' | 'de';
   dateFormat?: 'de' | 'us' | 'iso';
-  initialTab?: 'details' | 'history' | 'json' | 'alias' | 'custom' | 'scripts' | 'smartname';
+  initialTab?: 'details' | 'history' | 'json' | 'alias' | 'custom' | 'usage' | 'smartname';
   /** Called after a rename or move so the host can follow the object to its
    *  new id instead of closing. */
   onRelocated?: (newId: string) => void;
@@ -40,7 +40,7 @@ interface Props {
   onDirtyChange?: (dirty: boolean) => void;
 }
 
-type Tab = 'details' | 'history' | 'json' | 'alias' | 'custom' | 'scripts' | 'smartname';
+type Tab = 'details' | 'history' | 'json' | 'alias' | 'custom' | 'usage' | 'smartname';
 
 /** The alias tab's editable state, kept as one value so "was it touched?" has
  *  an answer — see `useDerivedDraft`. */
@@ -57,7 +57,7 @@ interface AliasDraft {
  *  a serialize-and-compare is cheaper to read than a hand-rolled deep equal. */
 const deepEqual = <T,>(a: T, b: T) => JSON.stringify(a) === JSON.stringify(b);
 
-// Tabs `handleSave` actually knows how to save. Details/History/Scripts have
+// Tabs `handleSave` actually knows how to save. Details/History/Usage have
 // no draft of their own — the old full-screen dialog fell back to onClose()
 // on Save for those, but that fallback was deliberately dropped, so without
 // this the footer button just did nothing on those three tabs.
@@ -166,7 +166,10 @@ export default function ObjectEditor({
     [allObjects],
   );
   const { data: customInstances = [] } = useCustomSupportedInstances();
-  const { data: scriptUsages, isFetching: scriptsFetching, refetch: refetchScripts } = useScriptUsages(id, tab === 'scripts');
+  const { data: scriptUsages, isFetching: scriptsFetching, refetch: refetchScripts } = useScriptUsages(id, tab === 'usage');
+  const { data: aliasMap } = useAliasMap();
+  const aliasUsages = useMemo(() => aliasMap?.get(id) ?? [], [aliasMap, id]);
+  const customUsages = useMemo(() => findCustomReferences(id, allObjects ?? {}), [id, allObjects]);
 
   const isWritable = obj.common?.write === true;
 
@@ -419,7 +422,7 @@ export default function ObjectEditor({
 
           {/* Tabs */}
           <div className="flex border-b border-gray-200 dark:border-gray-700 shrink-0 px-5">
-            {(['details', ...(hasHistory(obj) ? ['history'] : []), 'json', ...(id.startsWith('alias.') ? ['alias'] : []), 'custom', 'smartname', 'scripts'] as Tab[]).map((t) => (
+            {(['details', ...(hasHistory(obj) ? ['history'] : []), 'json', ...(id.startsWith('alias.') ? ['alias'] : []), 'custom', 'smartname', 'usage'] as Tab[]).map((t) => (
               <button
                 key={t}
                 onClick={() => { setTab(t); setJsonError(null); }}
@@ -429,7 +432,7 @@ export default function ObjectEditor({
                     : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'
                 }`}
               >
-                {t === 'details' ? 'Details' : t === 'history' ? (isEn ? 'History' : 'Verlauf') : t === 'json' ? 'JSON' : t === 'alias' ? 'Alias' : t === 'custom' ? 'Custom' : t === 'smartname' ? 'SmartName' : (isEn ? 'Scripts' : 'Skripte')}
+                {t === 'details' ? 'Details' : t === 'history' ? (isEn ? 'History' : 'Verlauf') : t === 'json' ? 'JSON' : t === 'alias' ? 'Alias' : t === 'custom' ? 'Custom' : t === 'smartname' ? 'SmartName' : (isEn ? 'Usage' : 'Verwendung')}
               </button>
             ))}
           </div>
@@ -544,14 +547,15 @@ export default function ObjectEditor({
               />
             )}
 
-            {tab === 'scripts' && (
-              <ScriptsTab
-                id={id}
+            {tab === 'usage' && (
+              <UsageTab
                 language={language}
                 adminBaseUrl={adminBaseUrl}
                 scriptUsages={scriptUsages}
                 scriptsFetching={scriptsFetching}
                 refetchScripts={refetchScripts}
+                aliasUsages={aliasUsages}
+                customUsages={customUsages}
               />
             )}
           </div>

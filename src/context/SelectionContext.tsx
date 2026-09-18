@@ -1,7 +1,7 @@
 import { createContext, useContext, useState, useMemo, type ReactNode } from 'react';
 import { useAppSettingsContext } from './UIContext';
 
-type EditTab = 'details' | 'json' | 'alias' | 'custom' | 'scripts' | 'smartname';
+type EditTab = 'details' | 'json' | 'alias' | 'custom' | 'usage' | 'smartname';
 
 /** Which frame renders the object editor. */
 export type EditorSurface = 'drawer' | 'modal';

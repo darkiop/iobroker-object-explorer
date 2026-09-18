@@ -20,6 +20,7 @@ vi.mock('../../hooks/useStates', () => ({
   useAllUnits: () => ({ data: [] }),
   useDeleteObject: () => ({ mutate: vi.fn(), isPending: false }),
   useAllObjects: () => ({ data: {} }),
+  useAliasMap: () => ({ data: new Map() }),
   useRoomEnums: () => ({ data: [] }),
   useFunctionEnums: () => ({ data: [] }),
   useUpdateRoomMembership: () => ({ mutate: vi.fn() }),
@@ -74,8 +75,8 @@ vi.mock('../tabs/AliasTab', () => ({
 vi.mock('../tabs/CustomTab', () => ({
   default: () => <div data-testid="custom-tab-content">Custom</div>,
 }))
-vi.mock('../tabs/ScriptsTab', () => ({
-  default: () => <div data-testid="scripts-tab-content">Scripts</div>,
+vi.mock('../tabs/UsageTab', () => ({
+  default: () => <div data-testid="usage-tab-content">Usage</div>,
 }))
 
 // Stub child modals
@@ -153,10 +154,10 @@ describe('ObjectEditor — tab navigation', () => {
     expect(screen.getByTestId('custom-tab-content')).toBeDefined()
   })
 
-  it('clicking Scripts tab switches to Scripts content', () => {
+  it('clicking Usage tab switches to Usage content', () => {
     renderEditor()
-    fireEvent.click(screen.getByRole('button', { name: 'Scripts' }))
-    expect(screen.getByTestId('scripts-tab-content')).toBeDefined()
+    fireEvent.click(screen.getByRole('button', { name: 'Usage' }))
+    expect(screen.getByTestId('usage-tab-content')).toBeDefined()
   })
 
   it('Alias tab visible for alias.0.* IDs', () => {
@@ -219,7 +220,7 @@ describe('ObjectEditor — drawer contract', () => {
   })
 
   it('disables Save on tabs with nothing to save', () => {
-    // Details/History/Scripts have no draft — handleSave silently no-ops for
+    // Details/History/Usage have no draft — handleSave silently no-ops for
     // them, so the button must be visibly inert instead of doing nothing.
     renderEditor({ initialTab: 'details' })
     expect((screen.getByRole('button', { name: /Save/ }) as HTMLButtonElement).disabled).toBe(true)
