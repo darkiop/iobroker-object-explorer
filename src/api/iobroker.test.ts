@@ -4,6 +4,7 @@ import {
   compilePattern,
   scoreObject,
   buildAliasReverseMap,
+  findCustomReferences,
   collectDirectEnumMembers,
   hasHistory,
   hasSmartName,
@@ -153,6 +154,68 @@ describe('buildAliasReverseMap', () => {
 
   it('empty objects → empty map', () => {
     expect(buildAliasReverseMap({}).size).toBe(0)
+  })
+})
+
+describe('findCustomReferences', () => {
+  it('object with a matching custom instance → included, with name and instance key', () => {
+    const objects: Record<string, IoBrokerObject> = {
+      'sql.0.overview': makeObj({ custom: { 'sql.0': { enabled: true, aggregate: ['hm-rpc.0.bar'] } } }),
+      'hm-rpc.0.bar': makeObj(),
+    }
+    const result = findCustomReferences('hm-rpc.0.bar', objects)
+    expect(result).toHaveLength(1)
+    expect(result[0].objectId).toBe('sql.0.overview')
+    expect(result[0].name).toBe('Test')
+    expect(result[0].instances).toEqual(['sql.0'])
+  })
+
+  it('object whose custom settings do not mention the id → excluded', () => {
+    const objects: Record<string, IoBrokerObject> = {
+      'sql.0.overview': makeObj({ custom: { 'sql.0': { enabled: true, aggregate: ['other.id'] } } }),
+    }
+    expect(findCustomReferences('hm-rpc.0.bar', objects)).toEqual([])
+  })
+
+  it('object with no common.custom → excluded, no crash', () => {
+    const objects: Record<string, IoBrokerObject> = {
+      'hm-rpc.0.bar': makeObj(),
+    }
+    expect(findCustomReferences('hm-rpc.0.bar', objects)).toEqual([])
+  })
+
+  it('the searched object itself is skipped even if its own custom mentions its own id', () => {
+    const objects: Record<string, IoBrokerObject> = {
+      'hm-rpc.0.bar': makeObj({ custom: { 'sql.0': { enabled: true, note: 'hm-rpc.0.bar' } } }),
+    }
+    expect(findCustomReferences('hm-rpc.0.bar', objects)).toEqual([])
+  })
+
+  it('multiple instance keys matching within one object → one entry listing all matching keys', () => {
+    const objects: Record<string, IoBrokerObject> = {
+      'multi.0.x': makeObj({
+        custom: {
+          'sql.0': { enabled: true, ref: 'hm-rpc.0.bar' },
+          'history.0': { enabled: true, ref: 'hm-rpc.0.bar' },
+        },
+      }),
+    }
+    const result = findCustomReferences('hm-rpc.0.bar', objects)
+    expect(result).toHaveLength(1)
+    expect(result[0].instances).toEqual(['sql.0', 'history.0'])
+  })
+
+  it('empty objects → empty result', () => {
+    expect(findCustomReferences('hm-rpc.0.bar', {})).toEqual([])
+  })
+
+  it('results sorted by objectId', () => {
+    const objects: Record<string, IoBrokerObject> = {
+      'zzz.0.late': makeObj({ custom: { 'sql.0': { ref: 'target.0.x' } } }),
+      'aaa.0.early': makeObj({ custom: { 'sql.0': { ref: 'target.0.x' } } }),
+    }
+    const result = findCustomReferences('target.0.x', objects)
+    expect(result.map((r) => r.objectId)).toEqual(['aaa.0.early', 'zzz.0.late'])
   })
 })
 
