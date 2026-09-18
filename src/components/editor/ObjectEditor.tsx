@@ -169,7 +169,12 @@ export default function ObjectEditor({
   const { data: scriptUsages, isFetching: scriptsFetching, refetch: refetchScripts } = useScriptUsages(id, tab === 'usage');
   const { data: aliasMap } = useAliasMap();
   const aliasUsages = useMemo(() => aliasMap?.get(id) ?? [], [aliasMap, id]);
-  const customUsages = useMemo(() => findCustomReferences(id, allObjects ?? {}), [id, allObjects]);
+  // Gated like scriptUsages above — an O(n) scan over allObjects, so it only
+  // runs while the Usage tab is actually open, not on every editor open.
+  const customUsages = useMemo(
+    () => (tab === 'usage' ? findCustomReferences(id, allObjects ?? {}) : []),
+    [tab, id, allObjects],
+  );
 
   const isWritable = obj.common?.write === true;
 
