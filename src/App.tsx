@@ -861,7 +861,9 @@ function AppContent() {
               historyIds={treeHistoryIds}
               smartIds={treeSmartIds}
               onCreateAtPath={handleCreateDatapointAtPath}
-              onSearch={activePanelIdx === 0 ? handleSearch : setP2Pattern}
+              onSetIdFilter={activePanelIdx === 0
+                ? (id: string) => setColFilters((prev) => ({ ...prev, id }))
+                : (id: string) => setP2ColFilters((prev) => ({ ...prev, id }))}
               onTreeScope={activePanelIdx === 0 ? handleTreeScope : p2HandleTreeScope}
               onRowDrop={handleRowDrop}
             />

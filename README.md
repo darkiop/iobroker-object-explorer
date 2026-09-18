@@ -179,7 +179,7 @@ Toggle with the **Columns2** icon in the header. Shows two independent datapoint
 - **Copy icon**: copies the ID or pattern (e.g. `folder.*`) to clipboard with visual feedback
 - **Expand / Collapse all**: buttons in the sidebar toolbar
 - Responds live to history and SmartName filters
-- **Right-click context menu**: copy ID, set as filter, edit object, rename, move, delete datapoint; on device/channel nodes: **"Auto-create aliases…"**; on `alias.*` nodes: **"Find & Replace in targets…"**
+- **Right-click context menu**: copy ID, set as filter (datapoint nodes: sets the table's ID column filter, same as the table's own "Set as filter" — not the search pattern, unlike the folder magnifier icon above), edit object, rename, move, delete datapoint; on device/channel nodes: **"Auto-create aliases…"**; on `alias.*` nodes: **"Find & Replace in targets…"**
 
 ---
 

@@ -20,7 +20,10 @@ interface StateTreeProps {
   historyIds: Set<string>;
   smartIds: Set<string>;
   onCreateAtPath: (prefix: string) => void;
-  onSearch: (pattern: string) => void;
+  /** "Set as filter" on a leaf node — sets the ID column filter, same as
+   *  StateList's own row/separator "Set as filter" entries (colFilters.id,
+   *  not the global search pattern; those two used to disagree). */
+  onSetIdFilter: (id: string) => void;
   onTreeScope: (prefix: string) => void;
   onRowDrop?: (sourceId: string, targetPath: string) => void;
 }
@@ -31,7 +34,7 @@ const TreeNodeComponent = memo(function TreeNodeComponent({
   depth,
   selectedId,
   onSelect,
-  onSearch,
+  onSetIdFilter,
   onTreeScope,
   onCreateAtPath,
   historyIds,
@@ -56,7 +59,7 @@ const TreeNodeComponent = memo(function TreeNodeComponent({
   depth: number;
   selectedId: string | null;
   onSelect: (id: string) => void;
-  onSearch: (pattern: string) => void;
+  onSetIdFilter: (id: string) => void;
   onTreeScope: (prefix: string) => void;
   onCreateAtPath: (prefix: string) => void;
   historyIds: Set<string>;
@@ -197,7 +200,7 @@ const TreeNodeComponent = memo(function TreeNodeComponent({
             depth={depth}
             selectedId={selectedId}
             onSelect={onSelect}
-            onSearch={onSearch}
+            onSetIdFilter={onSetIdFilter}
             onTreeScope={onTreeScope}
             onCreateAtPath={onCreateAtPath}
             historyIds={historyIds}
@@ -240,7 +243,7 @@ const TreeNodeComponent = memo(function TreeNodeComponent({
       {ctxMenu && (() => {
         const items: ContextMenuEntry[] = [];
         if (node.isLeaf) {
-          items.push({ icon: <Search size={13} />, label: isEn ? 'Set as filter' : 'Als Filter setzen', onClick: () => onSearch(node.fullPath) });
+          items.push({ icon: <Search size={13} />, label: isEn ? 'Set as filter' : 'Als Filter setzen', onClick: () => onSetIdFilter(node.fullPath) });
           items.push({ icon: <Filter size={13} />, label: isEn ? 'Add path to tree filter' : 'Pfad zum Baum-Filter hinzufügen', onClick: () => onAddToTreeFilter(node.fullPath) });
           items.push({ separator: true } as const);
           items.push({ icon: <Check size={13} />, label: isEn ? 'Select' : 'Auswählen', onClick: () => onSelect(node.fullPath) });
@@ -430,7 +433,7 @@ const TreeNodeComponent = memo(function TreeNodeComponent({
             depth={depth + 1}
             selectedId={selectedId}
             onSelect={onSelect}
-            onSearch={onSearch}
+            onSetIdFilter={onSetIdFilter}
             onTreeScope={onTreeScope}
             onCreateAtPath={onCreateAtPath}
             historyIds={historyIds}
@@ -471,7 +474,7 @@ const TreeNodeComponent = memo(function TreeNodeComponent({
     prev.pattern !== next.pattern ||
     prev.language !== next.language ||
     prev.onSelect !== next.onSelect ||
-    prev.onSearch !== next.onSearch ||
+    prev.onSetIdFilter !== next.onSetIdFilter ||
     prev.onTreeScope !== next.onTreeScope ||
     prev.onCreateAtPath !== next.onCreateAtPath ||
     prev.onOpenAliasReplace !== next.onOpenAliasReplace ||
@@ -493,7 +496,7 @@ const TreeNodeComponent = memo(function TreeNodeComponent({
 });
 
 
-function StateTree({ stateIds, allObjects, historyIds, smartIds, onCreateAtPath, onSearch, onTreeScope, onRowDrop }: StateTreeProps) {
+function StateTree({ stateIds, allObjects, historyIds, smartIds, onCreateAtPath, onSetIdFilter, onTreeScope, onRowDrop }: StateTreeProps) {
   const { treeFilter, treeSearch, setTreeSearch, treeExpandSignal, pattern, historyOnly, smartOnly } = useFilterContext();
   // Instant local typing, 300ms-debounced commit into FilterContext — treeSearch
   // drives both this tree's own node filtering and App.tsx's tableIds memo, so an
@@ -608,7 +611,7 @@ function StateTree({ stateIds, allObjects, historyIds, smartIds, onCreateAtPath,
               depth={0}
               selectedId={selectedId}
               onSelect={setSelectedId}
-              onSearch={onSearch}
+              onSetIdFilter={onSetIdFilter}
               onTreeScope={onTreeScope}
               onCreateAtPath={onCreateAtPath}
               historyIds={historyIds}
