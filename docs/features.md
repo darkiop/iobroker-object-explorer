@@ -100,7 +100,7 @@
 - **Alias** tab: set or clear target ID, read and write formulas; separate read/write IDs
 - **Custom** tab: adapter-specific settings (`common.custom`)
 - **SmartName** tab: smart-home name configuration
-- **Scripts** tab: javascript.0 scripts that reference the current datapoint
+- **Usage** tab: everything the app can see referencing the current datapoint — incoming alias references, `common.custom` mentions on other objects, and javascript.0 scripts (text-match search, so false positives are possible for the custom and script sections; VIS views, Node-RED flows, and Blockly are not visible through the REST API and are not covered)
 - Saving on JSON / Alias / Custom / SmartName shows a "Saved" toast and keeps the editor open; renaming or moving follows the object to its new id instead of closing it
 - Delete datapoint directly from the editor, which then closes
 

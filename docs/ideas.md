@@ -114,6 +114,7 @@ Gaps in the object tree that the app can see but currently only reports in a ded
 <thead><tr><th align="left">#</th><th align="left">Idea</th><th align="left">What it changes</th><th align="left">Evidence</th><th align="left">2026-08-04</th></tr></thead>
 <tbody>
 <tr><td><a href="#j--materialise-virtual-ancestors-from-the-editor">J</a></td><td>Materialise virtual ancestors from the editor</td><td>When the open datapoint has a virtual (object-less) ancestor, the editor offers to create it as folder / device / channel — the same action <code>VirtualFoldersModal</code> already has, but in context instead of in a separate dialog</td><td>Enumeration + create in <a href="../src/components/modals/VirtualFoldersModal.tsx#L25">VirtualFoldersModal.tsx:25</a> and <a href="../src/components/modals/VirtualFoldersModal.tsx#L43">:43</a>; the editor already synthesises a folder skeleton for a virtual folder that is opened <em>directly</em> (<a href="../src/components/editor/useEditorSelection.ts#L135">useEditorSelection.ts:135</a>) but never looks at the ancestors of a state</td><td>⬜</td></tr>
+<tr><td><a href="#v--usage-tab">V</a></td><td>Usage tab</td><td>The object editor's Scripts tab became a Usage tab: alias-reverse references and <code>common.custom</code> mentions on other objects now sit alongside the existing script-source search, all reusing already-cached data (no new REST calls)</td><td><code>src/api/iobroker.ts</code> <code>findCustomReferences</code>; <code>src/components/tabs/UsageTab.tsx</code> (renamed from <code>ScriptsTab.tsx</code>); wired in <a href="../src/components/editor/ObjectEditor.tsx">ObjectEditor.tsx</a></td><td>✅</td></tr>
 </tbody>
 </table>
 
@@ -261,6 +262,12 @@ Open points:
 - **How many levels at once.** Three missing ancestors means either three buttons or a "create all missing levels as folder" action. The bulk version is what most users want, but it also creates objects the user never looked at.
 - **Depth floor.** Same rule as the modal and the separator rows: skip depth ≤ 2 (`alias`, `alias.0`) — those are adapter namespaces, not user folders, and are legitimately object-less.
 - **Read-only case.** The hint must not appear for a datapoint whose ancestors exist as `device`/`channel` — only for genuinely absent ones.
+
+### V · Usage tab
+
+The editor's `ScriptsTab` only answered "does a script reference this id?" — the alias-reverse map and `common.custom` were both already computed/cached elsewhere in the app (`StateList`'s Alias column, nowhere for custom) but never surfaced per-object. Renamed to `UsageTab` and extended with two more independent sections, no new network calls since both new sources reuse data the editor already had cached.
+
+Explicit non-goal: no `StateList` table column or bulk used/unused indicator — this stays a per-object lookup tool, like the script search it grew out of. VIS views, Node-RED flows, and Blockly configuration live outside the ioBroker object tree and aren't reachable through the REST API — stated as a known limitation in the tab itself rather than worked around.
 
 ### K · React 19 upgrade
 
