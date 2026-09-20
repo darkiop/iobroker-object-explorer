@@ -96,6 +96,7 @@ When a change is written back to ioBroker — immediately or on an explicit Save
 <tbody>
 <tr><td><a href="#i--autosave-toggle-in-the-details-tab">I</a></td><td>Autosave toggle in the Details tab</td><td>A checkbox in the Details tab that turns the tab’s write-on-change behaviour off, collecting the fields into a draft that an explicit Save button commits</td><td><code>src/components/tabs/DetailsTab.tsx</code> — <code>saveField()</code> fires from <code>onChange</code>/<code>onBlur</code> per field (<a href="../src/components/tabs/DetailsTab.tsx#L229">DetailsTab.tsx:229</a>); the tab has no draft and never reports dirty, so <code>ObjectEditor</code>’s <code>isDirty</code>/<code>handleSave</code> skip it entirely (<a href="../src/components/editor/ObjectEditor.tsx#L135">ObjectEditor.tsx:135</a>)</td><td>⬜</td></tr>
 <tr><td><a href="#t--rethink-and-define-expert-mode">T</a></td><td>Rethink and define expert mode</td><td>Decide what expert mode <em>is</em>. Today there are two unrelated flags with the same name, the global one changes exactly one widget, and out of the box it cannot be toggled at all</td><td>Global <code>expertMode</code> lives outside <code>AppSettings</code> in its own <code>localStorage</code> key (<a href="../src/context/UIContext.tsx#L352">UIContext.tsx:352</a>), reaches only <a href="../src/components/cells/EditableValueCell.tsx#L67">EditableValueCell.tsx:67</a>, and its one toggle is the header wrench (<a href="../src/App.tsx#L581">App.tsx:581</a>) behind <code>showExpertButton</code>, which defaults to <strong>false</strong>. A second, unrelated <code>useState(false)</code> named <code>expertMode</code> sits in <a href="../src/components/editor/ObjectEditor.tsx#L69">ObjectEditor.tsx:69</a></td><td>⬜</td></tr>
+<tr><td><a href="#w--device-type-templates-when-creating-a-device">W</a></td><td>Device type templates when creating a device</td><td>Creating a <code>device</code> or <code>channel</code> can apply one of 37 ioBroker device types and create its states in one submit, instead of nine trips through the dialog</td><td><code>src/utils/deviceTemplatesData.ts</code> (generated from <code>iobroker.type-detector@3.0.5</code> by <code>scripts/gen-device-templates.mjs</code>) behind <code>src/utils/deviceTemplates.ts</code>, rules in <code>src/utils/templateSelection.ts</code>, UI in <code>src/components/modals/DeviceTemplatePicker.tsx</code>, write path <code>useCreateObjectsMany</code> in <code>src/hooks/useObjectMutations.ts</code></td><td>✅ 2026-09-20</td></tr>
 </tbody>
 </table>
 
@@ -479,6 +480,43 @@ Open points:
 - **Keep or replace the header button.** Two controls for the same state in two places is how the old toolbar got confusing. If the levels move to the toolbar, the header button should either go or become the "all" end of the same control.
 
 ---
+
+### W — Device type templates when creating a device
+
+ioBroker Admin offers a device type when creating a device and materialises the
+matching states from it. This app created exactly one object per dialog, so a
+dimmer meant nine trips through it with the roles remembered by hand.
+
+- **Why the catalog is generated and committed, not a dependency.**
+  `iobroker.type-detector` exports only `Types` and `ChannelDetector`; the
+  `patterns` object holding the states is a `var` inside the `ChannelDetector()`
+  function body and cannot be imported. `scripts/gen-device-templates.mjs`
+  slices that source range out and sandbox-evaluates it. A runtime dependency
+  would buy nothing: the package is a *detector*, its `role` entries are
+  RegExps, and only the fields upstream marks "for detection irrelevant … used
+  by iobroker.devices" (`defaultRole`, `defaultUnit`, `defaultStates`,
+  `defaultType`) can create an object at all.
+- **Why the catalog is two files.** The generator rewrites its output wholesale,
+  so hand-written helpers could not live in it — `deviceTemplatesData.ts` is
+  generated, `deviceTemplates.ts` is the hand-written import surface.
+- **Why 37 and not 39.** States without a `defaultRole` are dropped (upstream:
+  "only states WITH defaultRole will show up in UI"), which empties `chart`
+  entirely. A pattern whose surviving states are *all* indicators is dropped
+  too, because it could only create maintenance flags and never a value — that
+  removes `image`, whose substance is a `URL` state carrying no `defaultRole`.
+  What is left has, by construction, at least one required and one non-indicator
+  state, which is what lets the picker have no empty-selection case.
+- **`airCondition.SWING` exists twice upstream** — a numeric multi-position
+  swing and a boolean toggle, both with a `defaultRole`. The generator throws on
+  a conflicting duplicate rather than silently keeping the first; this one is
+  resolved by a curated exception that keeps the numeric variant.
+- **Known and deferred:** the catalog is sorted by `label.en`, so the dropdown
+  is not alphabetical in German.
+- **Left out of scope:** applying a template to an *existing* device. It needs a
+  merge rule for states that already exist and a second entry point; neither
+  question was answered here.
+
+Planned in: [superpowers/plans/2026-09-20-device-type-templates.md](superpowers/plans/2026-09-20-device-type-templates.md) — design: [superpowers/specs/2026-09-20-device-type-templates-design.md](superpowers/specs/2026-09-20-device-type-templates-design.md)
 
 ## 2026-07-21 observations
 

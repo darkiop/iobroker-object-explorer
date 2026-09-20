@@ -336,6 +336,30 @@ Drag & Drop und die Drawer-Markierung malen beide auf dieselbe Zeile, seit `ee0b
 
 ---
 
+## O · Gerätetyp-Vorlagen
+
+Der Vorlagen-Block im Dialog „Neuer Datenpunkt" (Objekttyp `device`/`channel` → „Gerätetyp-Vorlage verwenden"). Deckt ab, was die Suite nicht sieht: ob die Liste im Dialog scrollt statt ihn zu sprengen, ob das Dropdown am Bildschirmrand im Bild bleibt, und wie sich der Fehlerbericht bedienen lässt.
+
+<table width="100%">
+<colgroup>
+<col style="width: 4.5rem">
+<col style="width: 16rem">
+<col>
+<col>
+<col>
+</colgroup>
+<thead><tr><th align="left">#</th><th align="left">Test</th><th align="left">Schritte</th><th align="left">Erwartet</th><th align="left">2026-09-20</th></tr></thead>
+<tbody>
+<tr><td>O1</td><td>Lange Liste scrollt im Dialog</td><td>Neuer Datenpunkt → <code>Gerät</code> → Vorlage anhaken → <code>Media player</code> (24 States). Fensterhöhe ca. 900 px</td><td>Die State-Liste scrollt in ihrem eigenen Kasten, der Dialog bleibt bei <code>min(760px, 92vh)</code>, „Anlegen" bleibt sichtbar</td><td>⬜</td></tr>
+<tr><td>O2</td><td>Dropdown am unteren Rand</td><td>Dialog so öffnen, dass er am unteren Bildschirmrand endet, dann das Gerätetyp-Dropdown aufklappen</td><td>Liste bleibt im Bild, Filter-Feld hat direkt den Fokus, Tippen filtert, ↑/↓ bewegen die Markierung, Enter wählt, Escape schließt <strong>nur</strong> das Dropdown</td><td>⬜</td></tr>
+<tr><td>O3</td><td>Klick daneben schließt das Dropdown</td><td>Dropdown aufklappen, dann ins ID-Feld klicken</td><td>Dropdown schließt, ohne die Auswahl zu ändern</td><td>⬜</td></tr>
+<tr><td>O4</td><td>Fehlerbericht bedienbar</td><td>Vorlage gegen einen Namespace anlegen, in dem ein Ziel-State schon existiert und nicht überschrieben werden kann (Teilfehler erzwingen)</td><td>Bericht bleibt stehen, „Erneut versuchen" und „Schließen" sind per Tab erreichbar, Escape schließt den Dialog</td><td>⬜</td></tr>
+<tr><td>O5</td><td>Während des Anlegens nicht wegklickbar</td><td>Vorlage mit vielen States gegen eine langsame Instanz anlegen und währenddessen Escape drücken bzw. neben den Dialog klicken</td><td>Dialog bleibt stehen, „Anlegen" ist ausgegraut, kein zweiter Durchlauf startbar</td><td>⬜</td></tr>
+</tbody>
+</table>
+
+---
+
 ## Ohne automatische Abdeckung
 
 Diese haben keinen Test hinter sich und verdienen besondere Aufmerksamkeit:
