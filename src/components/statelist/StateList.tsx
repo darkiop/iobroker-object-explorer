@@ -1816,6 +1816,7 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
         if (allChecked) groupIds.forEach((id) => next.delete(id)); else groupIds.forEach((id) => next.add(id));
         return next;
       })}
+      onSepCopySource={(prefix) => setCopySourceId(prefix)}
       onSepAutoAlias={(prefix) => { setAutoAliasSourceIds(null); setAutoAliasDeviceId(prefix); }}
       onSepOptimize={(prefix) => { setOptimizePath(prefix + '.*'); setOptimizeOpen(true); setSepCtxMenu(null); }}
       onSepDelete={(prefix) => setDeletingGroupPrefix(prefix)}

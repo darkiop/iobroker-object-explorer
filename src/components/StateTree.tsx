@@ -4,6 +4,7 @@ import type { TreeNode, IoBrokerObject } from '../types/iobroker';
 import ContextMenu from './ui/ContextMenu';
 import type { ContextMenuEntry } from './ui/ContextMenu';
 import DeleteConfirmDialog from './modals/DeleteConfirmDialog';
+import CopyDatapointModal from './modals/CopyDatapointModal';
 import { useDeleteSubtree } from '../hooks/useStates';
 import { useToast } from '../context/ToastContext';
 import { copyText } from '../utils/clipboard';
@@ -92,6 +93,11 @@ const TreeNodeComponent = memo(function TreeNodeComponent({
   const [copied, setCopied] = useState(false);
   const [ctxMenu, setCtxMenu] = useState<{ x: number; y: number } | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [copyOpen, setCopyOpen] = useState(false);
+  const copyExistingIds = useMemo(
+    () => (copyOpen ? new Set(Object.keys(allObjects)) : new Set<string>()),
+    [copyOpen, allObjects]
+  );
   const deleteSubtree = useDeleteSubtree();
   const showToast = useToast();
   const { deleteCount, deleteStateCount } = useMemo(() => {
@@ -247,6 +253,15 @@ const TreeNodeComponent = memo(function TreeNodeComponent({
           language={language}
         />
       )}
+      {copyOpen && (
+        <CopyDatapointModal
+          sourceId={node.fullPath}
+          sourceObj={allObjects[node.fullPath]}
+          existingIds={copyExistingIds}
+          language={language}
+          onClose={() => setCopyOpen(false)}
+        />
+      )}
       {ctxMenu && (() => {
         const items: ContextMenuEntry[] = [];
         if (node.isLeaf) {
@@ -268,6 +283,7 @@ const TreeNodeComponent = memo(function TreeNodeComponent({
           items.push({ icon: <Copy size={13} />, label: isEn ? 'Copy pattern' : 'Muster kopieren', onClick: () => copyText(`${node.fullPath}.*`) });
           items.push({ separator: true } as const);
           items.push({ icon: <Pencil size={13} />, label: isEn ? 'Edit object' : 'Objekt bearbeiten', onClick: () => openInDrawer(node.fullPath) });
+          items.push({ icon: <Copy size={13} />, label: isEn ? 'Copy datapoint…' : 'Datenpunkt kopieren…', onClick: () => setCopyOpen(true) });
           // Auto-create aliases for any non-leaf node that has child states
           if (onAutoCreateAlias && (node.count ?? 0) > 0 && !node.fullPath.startsWith('alias.')) {
             items.push({ separator: true } as const);

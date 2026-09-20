@@ -125,6 +125,7 @@ export interface StateListModalsProps {
   onSepSetFilter: (prefix: string) => void;
   onSepToggleCollapse: (prefix: string, isCollapsed: boolean) => void;
   onSepSelectAll: (prefix: string, groupIds: string[], allChecked: boolean) => void;
+  onSepCopySource: (prefix: string) => void;
   onSepAutoAlias: (prefix: string) => void;
   onSepOptimize: (prefix: string) => void;
   onSepDelete: (prefix: string) => void;
@@ -162,7 +163,7 @@ export default function StateListModals({
   onCtxSetFilter, onCtxOptimize, onCtxEditRoom, onCtxEditFunction,
   onCtxEditObject, onCtxCopySource, onCtxRename, onCtxMove,
   onCtxCreateAlias, onCtxAliasReplace, onCtxExportJson, onCtxDelete, onCtxShowHistory,
-  onSepSetFilter, onSepToggleCollapse, onSepSelectAll,
+  onSepSetFilter, onSepToggleCollapse, onSepSelectAll, onSepCopySource,
   onSepAutoAlias, onSepOptimize, onSepDelete,
   onStatsSelectNamespace, onStatsIncludeScriptsChange,
   onStatsScriptUsedIdsChange, onStatsRequestRefreshScripts,
@@ -294,7 +295,7 @@ export default function StateListModals({
       {copySourceId && (
         <CopyDatapointModal
           sourceId={copySourceId}
-          sourceObj={objects[copySourceId]}
+          sourceObj={objects[copySourceId] ?? allObjects[copySourceId]}
           existingIds={existingIds}
           language={language}
           onClose={onCloseCopySource}
@@ -413,6 +414,7 @@ export default function StateListModals({
         });
         if (prefix) {
           sepItems.push({ separator: true } as const);
+          sepItems.push({ icon: <Copy size={13} />, label: isEn ? 'Copy datapoint…' : 'Datenpunkt kopieren…', onClick: () => onSepCopySource(prefix) });
           sepItems.push({ icon: <Link2 size={13} />, label: isEn ? 'Auto-create aliases…' : 'Aliases auto-erstellen…', onClick: () => onSepAutoAlias(prefix) });
           if (prefix.startsWith('alias.')) {
             const rawTarget = allObjects[prefix]?.common?.alias?.id;
