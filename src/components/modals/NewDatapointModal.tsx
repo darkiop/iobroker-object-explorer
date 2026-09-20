@@ -100,29 +100,39 @@ export default function NewDatapointModal({ onClose, existingIds, initialId = ''
     idRef.current?.focus();
   }, []);
 
-  // Rebuild the rows when the template changes; revalidate them (collisions only)
-  // while the id is being typed. Two effects rather than one because a template
-  // switch deliberately discards inline renames and a keystroke must not.
-  useEffect(() => {
-    if (!templateApplies) return;
-    const template = DEVICE_TEMPLATES_BY_KEY.get(templateKey);
-    if (!template) return;
-    // Derives rows from the picked template, which is external input to this
-    // component, not from props/state React already renders with; see
-    // useEditorSelection.ts:115 for the same precedent.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setTemplateRows(initialSelection(template, id.trim(), existingIds));
-    // `id` is intentionally not a dependency — see the effect below.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [templateApplies, templateKey, existingIds]);
+  // Rows for the template picker are adjusted in render, not in an effect —
+  // React's documented pattern for "derive state from a prop/state change"
+  // (https://react.dev/learn/you-might-not-need-an-effect#adjusting-some-state-when-a-prop-changes).
+  // `rowsTemplateKey` / `rowsParentId` remember what the current `templateRows`
+  // were last built for, so a change is detected and handled before this
+  // render commits — no extra render/commit pass, unlike the effect version.
+  const [rowsTemplateKey, setRowsTemplateKey] = useState<string | null>(null);
+  const [rowsParentId, setRowsParentId] = useState(id);
 
-  useEffect(() => {
-    if (!templateApplies) return;
-    // Revalidates the existing rows against the id as it's typed; same
-    // rationale as above.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
+  if (!templateApplies) {
+    // Forget the tracked key while the template section is off (checkbox
+    // unticked, or the object type left device/channel), so re-enabling it —
+    // same template or not — always starts from a clean required-only
+    // selection, the same as the old effect re-running on that transition.
+    if (rowsTemplateKey !== null) setRowsTemplateKey(null);
+  } else if (rowsTemplateKey !== templateKey) {
+    // The template changed (or the section was just enabled): rebuild the
+    // rows for it. This branch must win over the id-revalidation one below
+    // when both changed in the same render — a fresh `initialSelection`
+    // already accounts for the current id, so revalidating on top of it would
+    // be redundant, not incorrect, but the ordering here is what guarantees
+    // that rather than leaving it to chance.
+    setRowsTemplateKey(templateKey);
+    setRowsParentId(id);
+    const template = DEVICE_TEMPLATES_BY_KEY.get(templateKey);
+    setTemplateRows(template ? initialSelection(template, id.trim(), existingIds) : []);
+  } else if (rowsParentId !== id) {
+    // Only the id changed: revalidate collisions without discarding an
+    // inline rename — never call initialSelection here, or a renamed row
+    // would reset back to its template name on every keystroke.
+    setRowsParentId(id);
     setTemplateRows((rows) => (rows.length ? revalidate(rows, id.trim(), existingIds) : rows));
-  }, [templateApplies, id, existingIds]);
+  }
 
   const filteredRoles = role.trim()
     ? roles.filter((r) => r.toLowerCase().includes(role.toLowerCase()))
