@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { renderHook, act, waitFor } from '@testing-library/react'
 import React from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { useSetState, useCreateDatapoint, useDeleteObject, useDeleteObjectsMany } from './useObjectMutations'
+import { useSetState, useCreateDatapoint, useCreateObjectsMany, useDeleteObject, useDeleteObjectsMany } from './useObjectMutations'
 import { queryKeys } from './queryKeys'
 import type { IoBrokerState, IoBrokerObject } from '../types/iobroker'
 
@@ -223,5 +223,107 @@ describe('delete mutations — trash capture', () => {
       objects: { 'test.0.a': OBJ_A, 'test.0.b': OBJ_B },
       source: 'multi',
     })
+  })
+})
+
+describe('useCreateObjectsMany', () => {
+  let qc: QueryClient
+
+  const parent = { id: 'alias.0.Lamp', objectType: 'device' as const, common: { name: 'Lamp' } }
+  const child = (name: string) => ({
+    id: `alias.0.Lamp.${name}`,
+    objectType: 'state' as const,
+    common: { name, type: 'boolean', role: 'switch.light', read: true, write: true },
+  })
+
+  beforeEach(() => {
+    qc = makeQueryClient()
+    vi.clearAllMocks()
+  })
+
+  it('creates the parent first, then every child, in order', async () => {
+    mockCreateObject.mockResolvedValue(undefined)
+    const { result } = renderHook(() => useCreateObjectsMany(), { wrapper: makeWrapper(qc) })
+
+    await act(async () => {
+      await result.current.mutateAsync({ parent, children: [child('SET'), child('ACTUAL')] })
+    })
+
+    expect(mockCreateObject.mock.calls.map((c) => c[0])).toEqual([
+      'alias.0.Lamp', 'alias.0.Lamp.SET', 'alias.0.Lamp.ACTUAL',
+    ])
+    expect(mockCreateObject.mock.calls[0][2]).toBe('device')
+    expect(mockCreateObject.mock.calls[1][2]).toBe('state')
+  })
+
+  it('reports every id it created', async () => {
+    mockCreateObject.mockResolvedValue(undefined)
+    const { result } = renderHook(() => useCreateObjectsMany(), { wrapper: makeWrapper(qc) })
+
+    let outcome!: Awaited<ReturnType<typeof result.current.mutateAsync>>
+    await act(async () => {
+      outcome = await result.current.mutateAsync({ parent, children: [child('SET')] })
+    })
+
+    expect(outcome.created).toEqual(['alias.0.Lamp', 'alias.0.Lamp.SET'])
+    expect(outcome.failed).toEqual([])
+  })
+
+  it('skips the children when the parent fails, and reports them as blocked', async () => {
+    mockCreateObject.mockRejectedValueOnce(new Error('API error: 500 Server Error'))
+    const { result } = renderHook(() => useCreateObjectsMany(), { wrapper: makeWrapper(qc) })
+
+    let outcome!: Awaited<ReturnType<typeof result.current.mutateAsync>>
+    await act(async () => {
+      outcome = await result.current.mutateAsync({ parent, children: [child('SET'), child('ACTUAL')] })
+    })
+
+    expect(mockCreateObject).toHaveBeenCalledTimes(1)
+    expect(outcome.created).toEqual([])
+    expect(outcome.failed.map((f) => f.id)).toEqual(['alias.0.Lamp', 'alias.0.Lamp.SET', 'alias.0.Lamp.ACTUAL'])
+    expect(outcome.failed[0].message).toContain('500')
+  })
+
+  it('keeps going when one child fails and resolves instead of throwing', async () => {
+    mockCreateObject
+      .mockResolvedValueOnce(undefined)                                   // parent
+      .mockRejectedValueOnce(new Error('API error: 404 Not Found'))       // SET
+      .mockResolvedValueOnce(undefined)                                  // ACTUAL
+    const { result } = renderHook(() => useCreateObjectsMany(), { wrapper: makeWrapper(qc) })
+
+    let outcome!: Awaited<ReturnType<typeof result.current.mutateAsync>>
+    await act(async () => {
+      outcome = await result.current.mutateAsync({ parent, children: [child('SET'), child('ACTUAL')] })
+    })
+
+    expect(outcome.created).toEqual(['alias.0.Lamp', 'alias.0.Lamp.ACTUAL'])
+    expect(outcome.failed).toEqual([{ id: 'alias.0.Lamp.SET', message: 'API error: 404 Not Found' }])
+  })
+
+  it('patches the objects cache once, with every created object', async () => {
+    mockCreateObject.mockResolvedValue(undefined)
+    qc.setQueryData(queryKeys.objects.all, { 'existing.0.a': { _id: 'existing.0.a', type: 'state', common: {}, native: {} } })
+    const setSpy = vi.spyOn(qc, 'setQueriesData')
+
+    const { result } = renderHook(() => useCreateObjectsMany(), { wrapper: makeWrapper(qc) })
+    await act(async () => {
+      await result.current.mutateAsync({ parent, children: [child('SET'), child('ACTUAL')] })
+    })
+
+    await waitFor(() => expect(setSpy).toHaveBeenCalledTimes(1))
+    const cached = qc.getQueryData<Record<string, unknown>>(queryKeys.objects.all)
+    expect(Object.keys(cached!).sort()).toEqual(['alias.0.Lamp', 'alias.0.Lamp.ACTUAL', 'alias.0.Lamp.SET', 'existing.0.a'])
+  })
+
+  it('does not patch the cache when nothing was created', async () => {
+    mockCreateObject.mockRejectedValue(new Error('API error: 500 Server Error'))
+    const setSpy = vi.spyOn(qc, 'setQueriesData')
+
+    const { result } = renderHook(() => useCreateObjectsMany(), { wrapper: makeWrapper(qc) })
+    await act(async () => {
+      await result.current.mutateAsync({ parent, children: [child('SET')] })
+    })
+
+    expect(setSpy).not.toHaveBeenCalled()
   })
 })

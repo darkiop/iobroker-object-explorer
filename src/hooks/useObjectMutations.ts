@@ -145,6 +145,92 @@ export function useCreateDatapoint() {
   });
 }
 
+export interface CreateManyItem {
+  id: string;
+  objectType: 'state' | 'folder' | 'device' | 'channel';
+  common: Partial<IoBrokerObjectCommon>;
+}
+
+export interface CreateManyResult {
+  created: string[];
+  failed: { id: string; message: string }[];
+}
+
+function errorMessage(e: unknown): string {
+  return e instanceof Error ? e.message : String(e);
+}
+
+/**
+ * Creates a parent object and its children in one run.
+ *
+ * Three deliberate differences from `useCreateDatapoint`:
+ *  - it never rejects. Every failure is collected into `CreateManyResult.failed`
+ *    so the dialog can show a per-id report and offer a retry of just those.
+ *  - the children run sequentially. Each `createObject` is its own REST request;
+ *    a 24-state template fired in parallel is needless pressure on one instance,
+ *    and a partial failure would no longer be readable in order.
+ *  - the cache is patched once at the end, not once per object. Patching per
+ *    object would be N cache writes and N renders across the whole table — the
+ *    pattern realtimePatch.ts exists to avoid.
+ *
+ * No `setState` call: template states get no initial value. A state without a
+ * value is valid in ioBroker, and an invented default would be a claim about the
+ * device that nothing supports.
+ */
+export function useCreateObjectsMany() {
+  const queryClient = useQueryClient();
+  return useMutation<CreateManyResult, never, { parent: CreateManyItem; children: CreateManyItem[] }>({
+    mutationFn: async ({ parent, children }) => {
+      const created: string[] = [];
+      const failed: { id: string; message: string }[] = [];
+
+      try {
+        await createObject(parent.id, parent.common, parent.objectType);
+        created.push(parent.id);
+      } catch (e) {
+        const message = errorMessage(e);
+        failed.push({ id: parent.id, message });
+        for (const c of children) {
+          failed.push({ id: c.id, message: `Parent ${parent.id} failed: ${message}` });
+        }
+        return { created, failed };
+      }
+
+      for (const c of children) {
+        try {
+          await createObject(c.id, c.common, c.objectType);
+          created.push(c.id);
+        } catch (e) {
+          failed.push({ id: c.id, message: errorMessage(e) });
+        }
+      }
+      return { created, failed };
+    },
+    onSuccess: (result, { parent, children }) => {
+      if (result.created.length === 0) return;
+      const byId = new Map<string, CreateManyItem>([parent, ...children].map((i) => [i.id, i]));
+      queryClient.setQueriesData(
+        { queryKey: queryKeys.objects.root },
+        (old: Record<string, IoBrokerObject> | undefined) => {
+          if (!old) return old;
+          const next = { ...old };
+          for (const id of result.created) {
+            const item = byId.get(id);
+            if (!item) continue;
+            next[id] = {
+              _id: id,
+              type: item.objectType,
+              common: item.common as IoBrokerObjectCommon,
+              native: {},
+            } as IoBrokerObject;
+          }
+          return next;
+        }
+      );
+    },
+  });
+}
+
 export function useImportDatapoints() {
   const queryClient = useQueryClient();
   return useMutation({
