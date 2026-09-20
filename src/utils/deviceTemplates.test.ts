@@ -51,6 +51,12 @@ describe('DEVICE_TEMPLATES catalog', () => {
     expect(DEVICE_TEMPLATES_BY_KEY.get('dimmer')?.label.en).toBe('Dimmer');
     expect(DEVICE_TEMPLATES_BY_KEY.get('nope')).toBeUndefined();
   });
+
+  it('is sorted by label.en, ascending', () => {
+    const labels = DEVICE_TEMPLATES.map((t) => t.label.en);
+    const sorted = [...labels].sort((a, b) => a.localeCompare(b));
+    expect(labels).toEqual(sorted);
+  });
 });
 
 describe('dimmer template', () => {
