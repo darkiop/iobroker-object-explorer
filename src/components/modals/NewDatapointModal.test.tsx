@@ -143,4 +143,66 @@ describe('NewDatapointModal template section', () => {
     expect(second.children).toEqual([]);
     await waitFor(() => expect(onClose).toHaveBeenCalled());
   });
+
+  // Pins: the id-revalidation branch must call `revalidate`, never
+  // `initialSelection` — the latter would reset a renamed row back to its
+  // template name on every keystroke.
+  it('keeps an inline rename after a further keystroke in the ID field', () => {
+    renderModal({ initialId: 'alias.0.Lamp' });
+    fireEvent.click(screen.getByRole('button', { name: 'Device' }));
+    fireEvent.click(screen.getByLabelText(templateLabel));
+    fireEvent.click(screen.getByRole('button', { name: /Dimmer|Air conditioner/ }));
+    fireEvent.click(screen.getByRole('option', { name: 'Dimmer' }));
+
+    fireEvent.change(screen.getByDisplayValue('SET'), { target: { value: 'Level' } });
+    expect(screen.getByDisplayValue('Level')).toBeTruthy();
+
+    fireEvent.change(screen.getByPlaceholderText('e.g. javascript.0.myValue'), { target: { value: 'alias.0.Lamp2' } });
+
+    expect(screen.getByDisplayValue('Level')).toBeTruthy();
+    expect(screen.queryByDisplayValue('SET')).toBeNull();
+  });
+
+  // Pins: switching the template must rebuild the rows from scratch
+  // (required-only), not carry over a prior checked state. Socket also has an
+  // ACTUAL row (same name as Dimmer's), so this only proves the reset if that
+  // row comes back unchecked — a template swap that merely swapped labels
+  // while keeping old `checked` flags would pass a same-name-free version of
+  // this test but fail here.
+  it('resets rows to required-only when the template is switched, even for a same-named row', () => {
+    renderModal({ initialId: 'alias.0.Lamp' });
+    fireEvent.click(screen.getByRole('button', { name: 'Device' }));
+    fireEvent.click(screen.getByLabelText(templateLabel));
+    fireEvent.click(screen.getByRole('button', { name: /Dimmer|Air conditioner/ }));
+    fireEvent.click(screen.getByRole('option', { name: 'Dimmer' }));
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'ACTUAL' }));
+    expect((screen.getByRole('checkbox', { name: 'ACTUAL' }) as HTMLInputElement).checked).toBe(true);
+
+    fireEvent.click(screen.getByRole('button', { name: /Dimmer/ }));
+    fireEvent.click(screen.getByRole('option', { name: 'Socket' }));
+
+    expect((screen.getByRole('checkbox', { name: 'ACTUAL' }) as HTMLInputElement).checked).toBe(false);
+  });
+
+  // Pins: `rowsTemplateKey` must reset to `null` when the template section is
+  // disabled, not just when `templateKey` itself changes — otherwise
+  // re-ticking the same template would skip the rebuild branch entirely and
+  // silently keep the stale rows (including their `checked` state).
+  it('rebuilds from required-only when re-enabling the same template after unticking', () => {
+    renderModal({ initialId: 'alias.0.Lamp' });
+    fireEvent.click(screen.getByRole('button', { name: 'Device' }));
+    const box = screen.getByLabelText(templateLabel);
+    fireEvent.click(box);
+    fireEvent.click(screen.getByRole('button', { name: /Dimmer|Air conditioner/ }));
+    fireEvent.click(screen.getByRole('option', { name: 'Dimmer' }));
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'ACTUAL' }));
+    expect((screen.getByRole('checkbox', { name: 'ACTUAL' }) as HTMLInputElement).checked).toBe(true);
+
+    fireEvent.click(box); // untick
+    fireEvent.click(box); // retick, same template key
+
+    expect((screen.getByRole('checkbox', { name: 'ACTUAL' }) as HTMLInputElement).checked).toBe(false);
+  });
 });
