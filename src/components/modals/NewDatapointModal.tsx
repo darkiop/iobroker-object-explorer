@@ -1,8 +1,14 @@
 import { useState, useRef, useEffect } from 'react';
 import { X, FileText, Folder, Cpu, Layers, Hash, CaseSensitive, ToggleLeft, Shapes, Eye, Pencil, Brackets, File, FileJson, Box } from 'lucide-react';
-import { useCreateDatapoint, useAllRoles, useAllUnits } from '../../hooks/useStates';
+import { useCreateDatapoint, useCreateObjectsMany, useAllRoles, useAllUnits } from '../../hooks/useStates';
+import type { CreateManyItem } from '../../hooks/useObjectMutations';
 import { isValidIoBrokerId } from '../../utils/validation';
 import { getTypeColor } from '../../utils/typeColor';
+import { useToast } from '../../context/ToastContext';
+import DeviceTemplatePicker from './DeviceTemplatePicker';
+import { DEVICE_TEMPLATES, DEVICE_TEMPLATES_BY_KEY } from '../../utils/deviceTemplates';
+import type { TemplateRow } from '../../utils/templateSelection';
+import { initialSelection, revalidate, selectedCreateItems, hasBlockingError } from '../../utils/templateSelection';
 import Modal from '../ui/Modal';
 
 const STATE_TYPES = ['array', 'boolean', 'file', 'json', 'mixed', 'number', 'object', 'string'] as const;
@@ -61,11 +67,22 @@ export default function NewDatapointModal({ onClose, existingIds, initialId = ''
   const [idSuggestionsOpen, setIdSuggestionsOpen] = useState(false);
   const [idActiveIndex, setIdActiveIndex] = useState(-1);
   const [error, setError] = useState('');
+  const [templateEnabled, setTemplateEnabled] = useState(false);
+  const [templateKey, setTemplateKey] = useState(DEVICE_TEMPLATES[0].key);
+  const [templateRows, setTemplateRows] = useState<TemplateRow[]>([]);
+  const [report, setReport] = useState<{ created: string[]; failed: { id: string; message: string }[] } | null>(null);
+  // Kept so a retry can reuse the original items — rebuilding them from the failed
+  // ids alone would lose each one's objectType and common.
+  const [lastBatch, setLastBatch] = useState<{ parent: CreateManyItem; children: CreateManyItem[] } | null>(null);
 
   const { data: roles = [] } = useAllRoles();
   const { data: units = [] } = useAllUnits();
   const createDatapoint = useCreateDatapoint();
+  const createObjectsMany = useCreateObjectsMany();
+  const showToast = useToast();
   const idRef = useRef<HTMLInputElement>(null);
+
+  const templateApplies = templateEnabled && (objectType === 'device' || objectType === 'channel');
 
   const existingIdsSorted = useState(() => [...existingIds].sort())[0];
   const filteredIdSuggestions = id.trim()
@@ -83,6 +100,29 @@ export default function NewDatapointModal({ onClose, existingIds, initialId = ''
     idRef.current?.focus();
   }, []);
 
+  // Rebuild the rows when the template changes; revalidate them (collisions only)
+  // while the id is being typed. Two effects rather than one because a template
+  // switch deliberately discards inline renames and a keystroke must not.
+  useEffect(() => {
+    if (!templateApplies) return;
+    const template = DEVICE_TEMPLATES_BY_KEY.get(templateKey);
+    if (!template) return;
+    // Derives rows from the picked template, which is external input to this
+    // component, not from props/state React already renders with; see
+    // useEditorSelection.ts:115 for the same precedent.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setTemplateRows(initialSelection(template, id.trim(), existingIds));
+    // `id` is intentionally not a dependency — see the effect below.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [templateApplies, templateKey, existingIds]);
+
+  useEffect(() => {
+    if (!templateApplies) return;
+    // Revalidates the existing rows against the id as it's typed; same
+    // rationale as above.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setTemplateRows((rows) => (rows.length ? revalidate(rows, id.trim(), existingIds) : rows));
+  }, [templateApplies, id, existingIds]);
 
   const filteredRoles = role.trim()
     ? roles.filter((r) => r.toLowerCase().includes(role.toLowerCase()))
@@ -111,6 +151,19 @@ export default function NewDatapointModal({ onClose, existingIds, initialId = ''
     const err = validate();
     if (err) { setError(err); return; }
 
+    if (templateApplies) {
+      if (hasBlockingError(templateRows)) {
+        setError(isEn ? 'Fix the marked template states first.' : 'Markierte Vorlagen-States zuerst korrigieren.');
+        return;
+      }
+      const children = selectedCreateItems(templateRows, id.trim());
+      void runBatch(
+        { id: id.trim(), objectType, common: { name: name.trim() } },
+        children
+      );
+      return;
+    }
+
     const aliasCommon = isAlias && aliasTarget.trim() ? { alias: { id: aliasTarget.trim() } } : {};
     createDatapoint.mutate(
       {
@@ -138,6 +191,22 @@ export default function NewDatapointModal({ onClose, existingIds, initialId = ''
     );
   }
 
+  async function runBatch(parent: CreateManyItem, children: CreateManyItem[]) {
+    setLastBatch({ parent, children });
+    const result = await createObjectsMany.mutateAsync({ parent, children });
+    if (result.failed.length === 0) {
+      showToast(
+        isEn
+          ? `Created ${parent.id} and ${children.length} state(s)`
+          : `${parent.id} und ${children.length} State(s) angelegt`,
+        'success'
+      );
+      onClose();
+      return;
+    }
+    setReport(result);
+  }
+
   return (
     <Modal
       onClose={onClose}
@@ -152,7 +221,53 @@ export default function NewDatapointModal({ onClose, existingIds, initialId = ''
           </button>
         </div>
 
-        {/* Form */}
+        {report !== null ? (
+          <div className="flex flex-col flex-1 min-h-0">
+            <div className="px-5 py-4 flex-1 overflow-y-auto flex flex-col gap-2">
+              <p className="text-xs text-amber-600 dark:text-amber-400">
+                {isEn
+                  ? `${report.created.length} of ${report.created.length + report.failed.length} objects created`
+                  : `${report.created.length} von ${report.created.length + report.failed.length} Objekten angelegt`}
+              </p>
+              {report.created.map((cid) => (
+                <div key={cid} className="flex items-center gap-2 text-xs text-gray-600 dark:text-gray-300">
+                  <span className="text-green-600 dark:text-green-400">✓</span>
+                  <span className="truncate">{cid}</span>
+                </div>
+              ))}
+              {report.failed.map((f) => (
+                <div key={f.id} className="flex items-center gap-2 text-xs text-gray-600 dark:text-gray-300">
+                  <span className="text-red-500">✗</span>
+                  <span className="truncate">{f.id}</span>
+                  <span className="ml-auto shrink-0 text-red-500">{f.message}</span>
+                </div>
+              ))}
+            </div>
+            <div className="px-5 py-3 border-t border-gray-200 dark:border-gray-700 shrink-0 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  if (!lastBatch) { onClose(); return; }
+                  const failedIds = new Set(report.failed.map((f) => f.id));
+                  const [first, ...rest] = [lastBatch.parent, ...lastBatch.children].filter((i) => failedIds.has(i.id));
+                  if (!first) { onClose(); return; }
+                  setReport(null);
+                  void runBatch(first, rest);
+                }}
+                className="px-4 py-1.5 text-sm rounded border border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700"
+              >
+                {isEn ? 'Retry' : 'Erneut versuchen'}
+              </button>
+              <button
+                type="button"
+                onClick={onClose}
+                className="px-4 py-1.5 text-sm rounded bg-blue-600 text-white hover:bg-blue-700"
+              >
+                {isEn ? 'Close' : 'Schließen'}
+              </button>
+            </div>
+          </div>
+        ) : (
         <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0">
         <div className="px-5 py-4 flex flex-col gap-3 flex-1 overflow-y-auto overflow-x-hidden">
           {/* Object type */}
@@ -182,6 +297,30 @@ export default function NewDatapointModal({ onClose, existingIds, initialId = ''
               })}
             </div>
           </div>
+
+          {(objectType === 'device' || objectType === 'channel') && (
+            <div className="flex flex-col gap-2 p-2 rounded border border-gray-200 dark:border-gray-700">
+              <label className="flex items-center gap-2 text-xs text-gray-600 dark:text-gray-300">
+                <input
+                  type="checkbox"
+                  checked={templateEnabled}
+                  onChange={(e) => setTemplateEnabled(e.target.checked)}
+                />
+                {isEn ? 'Use device type template' : 'Gerätetyp-Vorlage verwenden'}
+              </label>
+              {templateApplies && (
+                <DeviceTemplatePicker
+                  templateKey={templateKey}
+                  rows={templateRows}
+                  parentId={id.trim()}
+                  existingIds={existingIds}
+                  language={language}
+                  onTemplateChange={setTemplateKey}
+                  onRowsChange={setTemplateRows}
+                />
+              )}
+            </div>
+          )}
 
           {/* ID */}
           <div className="flex flex-col gap-1 relative">
@@ -219,11 +358,18 @@ export default function NewDatapointModal({ onClose, existingIds, initialId = ''
             )}
           </div>
 
+          {templateApplies && id.trim() !== '' && selectedCreateItems(templateRows, id.trim()).length > 0 && (
+            <p className="text-xs text-gray-500 dark:text-gray-400">
+              {isEn ? 'Creates' : 'Legt an'}: {selectedCreateItems(templateRows, id.trim()).map((i) => i.id).join(', ')}
+            </p>
+          )}
+
           {/* Name */}
           <label className="flex flex-col gap-1">
             <span className="text-xs font-medium text-gray-500 dark:text-gray-400">Name <span className="text-red-500">*</span></span>
             <input
               type="text"
+              aria-label="Name"
               value={name}
               onChange={(e) => { setName(e.target.value); setError(''); }}
               placeholder={isEn ? 'Display name' : 'Anzeigename'}
@@ -451,6 +597,7 @@ export default function NewDatapointModal({ onClose, existingIds, initialId = ''
             </div>
           </div>
         </form>
+        )}
     </Modal>
   );
 }
