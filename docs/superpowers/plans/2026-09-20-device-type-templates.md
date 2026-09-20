@@ -432,7 +432,7 @@ Expected: `38 templates, 367 states -> …/src/utils/deviceTemplates.ts`
 - [ ] **Step 5: Run the test to verify it passes**
 
 Run: `npx vitest run src/utils/deviceTemplates.test.ts`
-Expected: PASS, 12 tests.
+Expected: PASS, 14 tests.
 
 If the count assertions fail, the upstream version resolved to something other than 3.0.5 — pin it and regenerate rather than adjusting the numbers.
 
@@ -739,7 +739,7 @@ Note on `revalidate`'s id check: it validates `x.0.y.<name>` rather than the rea
 - [ ] **Step 4: Run the test to verify it passes**
 
 Run: `npx vitest run src/utils/templateSelection.test.ts`
-Expected: PASS, 18 tests.
+Expected: PASS, 20 tests.
 
 - [ ] **Step 5: Type check and lint**
 
