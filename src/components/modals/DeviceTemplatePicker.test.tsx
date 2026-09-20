@@ -4,6 +4,8 @@ import { DEVICE_TEMPLATES_BY_KEY } from '../../utils/deviceTemplates';
 import { initialSelection, renameRow } from '../../utils/templateSelection';
 import DeviceTemplatePicker from './DeviceTemplatePicker';
 
+const warning = DEVICE_TEMPLATES_BY_KEY.get('warning')!;
+
 const dimmer = DEVICE_TEMPLATES_BY_KEY.get('dimmer')!;
 
 afterEach(() => {
@@ -116,5 +118,77 @@ describe('DeviceTemplatePicker', () => {
     renderPicker({ language: 'de' });
     expect(screen.getByText('1 von 9')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Alle' })).toBeTruthy();
+  });
+
+  it('closes the dropdown when clicking outside it', () => {
+    renderPicker();
+    fireEvent.click(screen.getByRole('button', { name: /Dimmer/ }));
+    expect(screen.getByRole('listbox')).toBeTruthy();
+
+    fireEvent.mouseDown(document.body);
+    expect(screen.queryByRole('listbox')).toBeNull();
+  });
+
+  it('closes the dropdown on Escape without letting it reach a parent handler', () => {
+    const parentKeyDown = vi.fn();
+    render(
+      <div onKeyDown={parentKeyDown}>
+        <DeviceTemplatePicker
+          templateKey="dimmer"
+          rows={initialSelection(dimmer, 'alias.0.Lamp', new Set())}
+          parentId="alias.0.Lamp"
+          existingIds={new Set<string>()}
+          language="en"
+          onTemplateChange={vi.fn()}
+          onRowsChange={vi.fn()}
+        />
+      </div>
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Dimmer/ }));
+    fireEvent.keyDown(screen.getByPlaceholderText('Filter…'), { key: 'Escape' });
+
+    expect(screen.queryByRole('listbox')).toBeNull();
+    expect(parentKeyDown).not.toHaveBeenCalled();
+  });
+
+  it('selects a template via ArrowDown + Enter', () => {
+    const { onTemplateChange } = renderPicker();
+    fireEvent.click(screen.getByRole('button', { name: /Dimmer/ }));
+    const input = screen.getByPlaceholderText('Filter…');
+
+    fireEvent.keyDown(input, { key: 'ArrowDown' });
+    fireEvent.keyDown(input, { key: 'Enter' });
+
+    expect(onTemplateChange).toHaveBeenCalledWith('airCondition'); // first entry, catalog order
+  });
+
+  it('renders an empty list without crashing when the filter matches nothing', () => {
+    renderPicker();
+    fireEvent.click(screen.getByRole('button', { name: /Dimmer/ }));
+    fireEvent.change(screen.getByPlaceholderText('Filter…'), { target: { value: 'zzz-no-match' } });
+
+    const list = screen.getByRole('listbox');
+    expect(within(list).queryAllByRole('option')).toHaveLength(0);
+  });
+
+  it('renders no indicator separator for a template with no indicator states', () => {
+    renderPicker({
+      templateKey: 'warning',
+      rows: initialSelection(warning, 'alias.0.Lamp', new Set()),
+    });
+    expect(screen.queryByText('Indicators')).toBeNull();
+  });
+
+  it('renders the invalid error marker', () => {
+    const rows = renameRow(initialSelection(dimmer, 'alias.0.Lamp', new Set()), 'SET', 'a b', 'alias.0.Lamp', new Set());
+    renderPicker({ rows });
+    expect(screen.getByText('invalid')).toBeTruthy();
+  });
+
+  it('renders the duplicate error marker', () => {
+    // Renaming SET onto ACTUAL's name marks both rows duplicate, so there are two.
+    const rows = renameRow(initialSelection(dimmer, 'alias.0.Lamp', new Set()), 'SET', 'ACTUAL', 'alias.0.Lamp', new Set());
+    renderPicker({ rows });
+    expect(screen.getAllByText('duplicate')).toHaveLength(2);
   });
 });

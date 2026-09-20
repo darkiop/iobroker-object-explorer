@@ -1,8 +1,13 @@
-import { useState } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { ChevronDown, AlertTriangle } from 'lucide-react';
 import { DEVICE_TEMPLATES, DEVICE_TEMPLATES_BY_KEY } from '../../utils/deviceTemplates';
 import type { TemplateRow } from '../../utils/templateSelection';
 import { setRowChecked, setAllChecked, renameRow, checkedCount } from '../../utils/templateSelection';
+
+const LISTBOX_ID = 'device-template-listbox';
+function optionId(key: string): string {
+  return `device-template-option-${key}`;
+}
 
 interface Props {
   templateKey: string;
@@ -21,6 +26,8 @@ export default function DeviceTemplatePicker({
   const isEn = language === 'en';
   const [open, setOpen] = useState(false);
   const [filter, setFilter] = useState('');
+  const [activeIndex, setActiveIndex] = useState(-1);
+  const dropdownRef = useRef<HTMLDivElement>(null);
 
   const selected = DEVICE_TEMPLATES_BY_KEY.get(templateKey);
   const label = selected ? (isEn ? selected.label.en : selected.label.de) : '';
@@ -28,6 +35,25 @@ export default function DeviceTemplatePicker({
     ? DEVICE_TEMPLATES.filter((t) =>
         `${t.label.en} ${t.label.de} ${t.key}`.toLowerCase().includes(filter.toLowerCase()))
     : DEVICE_TEMPLATES;
+
+  useEffect(() => {
+    function onOutside(e: MouseEvent) {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) setOpen(false);
+    }
+    document.addEventListener('mousedown', onOutside);
+    return () => document.removeEventListener('mousedown', onOutside);
+  }, []);
+
+  function toggleOpen() {
+    setOpen((o) => !o);
+    setFilter('');
+    setActiveIndex(-1);
+  }
+
+  function selectTemplate(key: string) {
+    onTemplateChange(key);
+    setOpen(false);
+  }
 
   // Indicator states are listed last, behind a separator — they are the same
   // five on almost every template and would otherwise bury the real ones.
@@ -39,7 +65,7 @@ export default function DeviceTemplatePicker({
       <div key={row.source.name} className="flex items-center gap-2 px-2 py-1">
         <input
           type="checkbox"
-          aria-label={row.name}
+          aria-label={row.source.name}
           checked={row.checked}
           disabled={row.collision}
           onChange={(e) => onRowsChange(setRowChecked(rows, row.source.name, e.target.checked))}
@@ -51,7 +77,7 @@ export default function DeviceTemplatePicker({
           aria-label={`${isEn ? 'ID segment for' : 'ID-Segment für'} ${row.source.name}`}
           onChange={(e) => onRowsChange(renameRow(rows, row.source.name, e.target.value, parentId, existingIds))}
           className={`w-28 shrink-0 px-1 py-0.5 text-xs rounded border bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 ${
-            row.error ? 'border-red-400 dark:border-red-500' : 'border-gray-300 dark:border-gray-600'
+            row.error ? 'border-red-400 dark:border-red-600' : 'border-gray-300 dark:border-gray-600'
           }`}
         />
         {/* The template's own state key, shown only once the row no longer
@@ -78,12 +104,14 @@ export default function DeviceTemplatePicker({
 
   return (
     <div className="flex flex-col gap-1">
-      {/* Device type dropdown */}
       <span className="text-xs font-medium text-gray-500 dark:text-gray-400">{isEn ? 'Device type' : 'Gerätetyp'}</span>
-      <div className="relative">
+      <div className="relative" ref={dropdownRef}>
         <button
           type="button"
-          onClick={() => { setOpen((o) => !o); setFilter(''); }}
+          onClick={toggleOpen}
+          aria-haspopup="listbox"
+          aria-expanded={open}
+          aria-controls={LISTBOX_ID}
           className="w-full flex items-center justify-between px-2 py-1.5 rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-xs text-gray-700 dark:text-gray-200"
         >
           <span>{label}</span>
@@ -96,19 +124,33 @@ export default function DeviceTemplatePicker({
               autoFocus
               value={filter}
               placeholder={isEn ? 'Filter…' : 'Filtern…'}
-              onChange={(e) => setFilter(e.target.value)}
+              onChange={(e) => { setFilter(e.target.value); setActiveIndex(-1); }}
+              onKeyDown={(e) => {
+                if (e.key === 'ArrowDown') { e.preventDefault(); setActiveIndex((i) => Math.min(i + 1, visible.length - 1)); }
+                else if (e.key === 'ArrowUp') { e.preventDefault(); setActiveIndex((i) => Math.max(i - 1, -1)); }
+                else if (e.key === 'Enter') {
+                  if (activeIndex >= 0 && visible[activeIndex]) { e.preventDefault(); selectTemplate(visible[activeIndex].key); }
+                } else if (e.key === 'Escape') { e.stopPropagation(); setOpen(false); }
+              }}
+              aria-activedescendant={activeIndex >= 0 && visible[activeIndex] ? optionId(visible[activeIndex].key) : undefined}
               className="w-full px-2 py-1 text-xs border-b border-gray-200 dark:border-gray-700 bg-transparent text-gray-700 dark:text-gray-200"
             />
-            <div role="listbox" className="max-h-48 overflow-y-auto">
-              {visible.map((t) => (
+            <div id={LISTBOX_ID} role="listbox" className="max-h-48 overflow-y-auto">
+              {visible.map((t, i) => (
                 <button
                   key={t.key}
+                  id={optionId(t.key)}
                   type="button"
                   role="option"
                   aria-selected={t.key === templateKey}
-                  onClick={() => { onTemplateChange(t.key); setOpen(false); }}
-                  className={`w-full text-left px-2 py-1 text-xs hover:bg-gray-100 dark:hover:bg-gray-700 ${
-                    t.key === templateKey ? 'text-blue-600 dark:text-blue-400' : 'text-gray-700 dark:text-gray-200'
+                  onClick={() => selectTemplate(t.key)}
+                  onMouseEnter={() => setActiveIndex(i)}
+                  className={`w-full text-left px-2 py-1 text-xs ${
+                    i === activeIndex
+                      ? 'bg-blue-600 text-white'
+                      : t.key === templateKey
+                        ? 'text-blue-600 dark:text-blue-400 hover:bg-gray-100 dark:hover:bg-gray-700'
+                        : 'text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700'
                   }`}
                 >
                   {isEn ? t.label.en : t.label.de}
@@ -119,7 +161,6 @@ export default function DeviceTemplatePicker({
         )}
       </div>
 
-      {/* State list */}
       <div className="flex items-center justify-between mt-1">
         <span className="text-xs font-medium text-gray-500 dark:text-gray-400">
           {isEn ? 'States' : 'States'}{' '}
