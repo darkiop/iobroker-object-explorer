@@ -1,6 +1,6 @@
 import type { DeviceTemplate, TemplateState } from './deviceTemplates';
 import { templateStateId, templateCommon } from './deviceTemplates';
-import { isValidIoBrokerId } from './validation';
+import { isValidIdSegment } from './validation';
 import type { IoBrokerObjectCommon } from '../types/iobroker';
 
 /** One line in the device template picker. */
@@ -41,12 +41,17 @@ export function initialSelection(
   });
 }
 
-export function setRowChecked(rows: TemplateRow[], name: string, checked: boolean): TemplateRow[] {
-  return rows.map((r) => (r.name === name && !r.collision ? { ...r, checked } : r));
+/** Checks/unchecks the row for the given template state, addressed by its
+ *  stable `source.name` — not its current (renamed) display name, since two
+ *  rows can transiently share a display name (the `duplicate` case). */
+export function setRowChecked(rows: TemplateRow[], sourceName: string, checked: boolean): TemplateRow[] {
+  return rows.map((r) => (r.source.name === sourceName && !r.collision ? { ...r, checked } : r));
 }
 
+/** Neither a colliding nor an errored row can be created, so "All" never
+ *  checks either — the same rule `revalidate` applies to a single row. */
 export function setAllChecked(rows: TemplateRow[], checked: boolean): TemplateRow[] {
-  return rows.map((r) => ({ ...r, checked: checked ? !r.collision : false }));
+  return rows.map((r) => ({ ...r, checked: checked ? !r.collision && r.error === undefined : false }));
 }
 
 export function checkedCount(rows: TemplateRow[]): number {
@@ -80,7 +85,12 @@ export function revalidate(
 
   return rows.map((r) => {
     let error: TemplateRow['error'];
-    if (r.name.trim() === '' || !isValidIoBrokerId(templateStateId('x.0.y', r.name))) {
+    // Validated as a single id *segment*, not against the real parent id: the
+    // parent id is often half-typed while the user is still entering it, and
+    // that must not make every row look invalid. `isValidIdSegment` also
+    // rejects a dotted name, which would otherwise nest under the parent
+    // instead of creating one flat state.
+    if (r.name.trim() === '' || !isValidIdSegment(r.name)) {
       error = 'invalid';
     } else if ((counts.get(r.name) ?? 0) > 1) {
       error = 'duplicate';
@@ -98,9 +108,14 @@ export function hasBlockingError(rows: TemplateRow[]): boolean {
 export function selectedCreateItems(rows: TemplateRow[], parentId: string): TemplateCreateItem[] {
   return rows
     .filter((r) => r.checked && r.error === undefined)
-    .map((r) => ({
-      id: templateStateId(parentId, r.name),
-      objectType: 'state' as const,
-      common: templateCommon(r.source, r.name),
-    }));
+    .map((r) => {
+      // `isValidIdSegment` trims before testing, so a padded name passed
+      // validation — the created object must not carry that padding.
+      const name = r.name.trim();
+      return {
+        id: templateStateId(parentId, name),
+        objectType: 'state' as const,
+        common: templateCommon(r.source, name),
+      };
+    });
 }
