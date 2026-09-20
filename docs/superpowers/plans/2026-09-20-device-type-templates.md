@@ -60,7 +60,7 @@ Commands:
 | Path | Change |
 |---|---|
 | `src/hooks/useObjectMutations.ts` | Add `useCreateObjectsMany` beside `useCreateDatapoint`. |
-| `src/hooks/useObjectMutations.test.ts` | Add the batch-mutation cases (create the file if absent). |
+| `src/hooks/useObjectMutations.test.tsx` | Append the batch-mutation cases. The file exists with 9 tests for `useSetState` / `useCreateDatapoint` / the delete mutations, and already has `mockCreateObject` / `makeWrapper` / `makeQueryClient` helpers plus a `vi.mock('../api/iobroker')` — reuse them, do not add a second mock. Note the `.tsx` extension: the tests render a provider, and esbuild's `.ts` loader does not parse JSX. |
 | `src/hooks/useStates.ts` | Re-export `useCreateObjectsMany` from the barrel. |
 | `src/components/modals/NewDatapointModal.tsx` | Template checkbox, picker, preview line, batch submit, result list. |
 | `docs/ideas.md`, `docs/features.md`, `docs/manuel-tests.md`, `CLAUDE.md` | Documentation. |
@@ -785,11 +785,11 @@ picker component keeps no rules of its own."
 **Files:**
 - Modify: `src/hooks/useObjectMutations.ts` (add after `useCreateDatapoint`, which ends at line 145)
 - Modify: `src/hooks/useStates.ts` (barrel re-export)
-- Create or modify: `src/hooks/useObjectMutations.test.ts`
+- Modify: `src/hooks/useObjectMutations.test.tsx` (exists, with helpers to reuse — see the File Structure table)
 
 - [ ] **Step 1: Write the failing test**
 
-If `src/hooks/useObjectMutations.test.ts` already exists, append the `describe` block; otherwise create the file with this content:
+Append this `describe` block to `src/hooks/useObjectMutations.test.tsx`, adapting it to the file's existing `mockCreateObject` / `makeWrapper` / `makeQueryClient` helpers rather than re-declaring the mock and wrapper shown here:
 
 ```tsx
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -920,7 +920,7 @@ Note on the keys: both are plain const arrays in `src/hooks/queryKeys.ts:29-34`,
 
 - [ ] **Step 2: Run the test to verify it fails**
 
-Run: `npx vitest run src/hooks/useObjectMutations.test.ts`
+Run: `npx vitest run src/hooks/useObjectMutations.test.tsx`
 Expected: FAIL — `useCreateObjectsMany` is not exported.
 
 - [ ] **Step 3: Write the implementation**
@@ -1015,13 +1015,13 @@ export function useCreateObjectsMany() {
 }
 ```
 
-- [ ] **Step 4: Re-export from the barrel**
+- [ ] **Step 4: Confirm the barrel needs no change**
 
-In `src/hooks/useStates.ts`, add `useCreateObjectsMany` to the existing re-export from `./useObjectMutations` (follow whatever form that file already uses — named list or `export *`).
+`src/hooks/useStates.ts` re-exports `./useObjectMutations` with `export *`, so the new hook is already exported. Verify and change nothing.
 
 - [ ] **Step 5: Run the test to verify it passes**
 
-Run: `npx vitest run src/hooks/useObjectMutations.test.ts`
+Run: `npx vitest run src/hooks/useObjectMutations.test.tsx`
 Expected: PASS, 6 tests in the `useCreateObjectsMany` block.
 
 - [ ] **Step 6: Type check and lint**
@@ -1032,7 +1032,7 @@ Expected: no errors.
 - [ ] **Step 7: Commit**
 
 ```bash
-git add src/hooks/useObjectMutations.ts src/hooks/useObjectMutations.test.ts src/hooks/useStates.ts
+git add src/hooks/useObjectMutations.ts src/hooks/useObjectMutations.test.tsx
 git commit -m "feat(hooks): add useCreateObjectsMany for template creation
 
 Parent first, children sequentially, failures collected rather than
