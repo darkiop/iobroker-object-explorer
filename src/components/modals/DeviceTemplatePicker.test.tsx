@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup, within } from '@testing-library/react';
 import { DEVICE_TEMPLATES_BY_KEY } from '../../utils/deviceTemplates';
-import { initialSelection } from '../../utils/templateSelection';
+import { initialSelection, renameRow } from '../../utils/templateSelection';
 import DeviceTemplatePicker from './DeviceTemplatePicker';
 
 const dimmer = DEVICE_TEMPLATES_BY_KEY.get('dimmer')!;
@@ -38,9 +38,29 @@ describe('DeviceTemplatePicker', () => {
 
   it('lists every template state, indicators included', () => {
     renderPicker();
-    expect(screen.getByText('SET')).toBeTruthy();
-    expect(screen.getByText('ON_ACTUAL')).toBeTruthy();
-    expect(screen.getByText('UNREACH')).toBeTruthy();
+    // Each row's name lives in its editable input, not in text content.
+    expect(screen.getByDisplayValue('SET')).toBeTruthy();
+    expect(screen.getByDisplayValue('ON_ACTUAL')).toBeTruthy();
+    expect(screen.getByDisplayValue('UNREACH')).toBeTruthy();
+    expect(screen.getAllByRole('checkbox')).toHaveLength(dimmer.states.length);
+  });
+
+  it('names the template state only once a row has been renamed away from it', () => {
+    const { rerender } = renderPicker();
+    expect(screen.queryByText('← SET')).toBeNull();
+
+    rerender(
+      <DeviceTemplatePicker
+        templateKey="dimmer"
+        rows={renameRow(initialSelection(dimmer, 'alias.0.Lamp', new Set()), 'SET', 'Level', 'alias.0.Lamp', new Set())}
+        parentId="alias.0.Lamp"
+        existingIds={new Set<string>()}
+        language="en"
+        onTemplateChange={vi.fn()}
+        onRowsChange={vi.fn()}
+      />
+    );
+    expect(screen.getByText('← SET')).toBeTruthy();
   });
 
   it('opens the dropdown and filters templates by label', () => {

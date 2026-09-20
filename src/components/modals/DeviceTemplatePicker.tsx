@@ -45,11 +45,6 @@ export default function DeviceTemplatePicker({
           onChange={(e) => onRowsChange(setRowChecked(rows, row.source.name, e.target.checked))}
           className="shrink-0 disabled:opacity-40"
         />
-        {/* Fixed origin state key — never edited; the input below is the editable
-            target ID segment, which starts out equal to this but can be renamed. */}
-        <span className="shrink-0 w-20 truncate font-mono text-[11px] text-gray-500 dark:text-gray-400" title={row.source.name}>
-          {row.source.name}
-        </span>
         <input
           type="text"
           value={row.name}
@@ -59,6 +54,13 @@ export default function DeviceTemplatePicker({
             row.error ? 'border-red-400 dark:border-red-500' : 'border-gray-300 dark:border-gray-600'
           }`}
         />
+        {/* The template's own state key, shown only once the row no longer
+            carries it — until then the input beside it says the same thing. */}
+        {row.name !== row.source.name && (
+          <span className="shrink-0 font-mono text-[11px] text-gray-400 dark:text-gray-500" title={isEn ? 'template state' : 'Vorlagen-State'}>
+            ← {row.source.name}
+          </span>
+        )}
         <span className="flex-1 min-w-0 truncate text-xs text-gray-500 dark:text-gray-400">{row.source.role}</span>
         <span className="shrink-0 text-xs text-gray-400 dark:text-gray-500">{row.source.type}</span>
         {row.source.unit && <span className="shrink-0 text-xs text-gray-400 dark:text-gray-500">{row.source.unit}</span>}
