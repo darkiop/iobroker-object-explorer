@@ -46,7 +46,8 @@ Commands:
 | Path | Responsibility |
 |---|---|
 | `scripts/gen-device-templates.mjs` | One-off generator. Reads an unpacked `iobroker.type-detector` tarball, writes the catalog. Never imported by the app, never run by a build. |
-| `src/utils/deviceTemplates.ts` | Generated catalog (`DEVICE_TEMPLATES`, 38 entries) + the two pure helpers `templateStateId` / `templateCommon`. No IO, no React. |
+| `src/utils/deviceTemplatesData.ts` | **Generated** catalog only: the `TemplateState` / `DeviceTemplate` interfaces and `DEVICE_TEMPLATES` (38 entries). Rewritten wholesale by every generator run — never hand-edit. |
+| `src/utils/deviceTemplates.ts` | Hand-written. Re-exports the types, derives `DEVICE_TEMPLATES_BY_KEY`, and holds the pure helpers `templateStateId` / `templateCommon`. The import surface for every consumer — nothing outside this file imports `deviceTemplatesData`. No IO, no React. |
 | `src/utils/deviceTemplates.test.ts` | Catalog invariants + helper behaviour. |
 | `src/utils/templateSelection.ts` | Pure selection state: preselect rule, rename validation, collision detection, mapping a selection to create items. No React. |
 | `src/utils/templateSelection.test.ts` | Selection logic. |
@@ -59,10 +60,12 @@ Commands:
 | Path | Change |
 |---|---|
 | `src/hooks/useObjectMutations.ts` | Add `useCreateObjectsMany` beside `useCreateDatapoint`. |
-| `src/hooks/useObjectMutations.test.ts` | Add the batch-mutation cases (create the file if absent). |
+| `src/hooks/useObjectMutations.test.tsx` | Append the batch-mutation cases. The file exists with 9 tests for `useSetState` / `useCreateDatapoint` / the delete mutations, and already has `mockCreateObject` / `makeWrapper` / `makeQueryClient` helpers plus a `vi.mock('../api/iobroker')` — reuse them, do not add a second mock. Note the `.tsx` extension: the tests render a provider, and esbuild's `.ts` loader does not parse JSX. |
 | `src/hooks/useStates.ts` | Re-export `useCreateObjectsMany` from the barrel. |
 | `src/components/modals/NewDatapointModal.tsx` | Template checkbox, picker, preview line, batch submit, result list. |
 | `docs/ideas.md`, `docs/features.md`, `docs/manuel-tests.md`, `CLAUDE.md` | Documentation. |
+
+Why the catalog is two files: the generator rewrites its output wholesale, so anything hand-written that lives in it is lost on the next run. Keeping `DEVICE_TEMPLATES` alone in `deviceTemplatesData.ts` means the helpers can be edited like ordinary code, and consumers still see one module (`deviceTemplates.ts`) rather than choosing between two.
 
 Why `templateSelection.ts` is separate from the picker: every rule worth testing (which rows start checked, what a rename does, when a row collides) is pure data-to-data. Keeping it out of the component means those tests need no DOM, and the picker's own tests only have to prove that clicks reach the right function.
 
@@ -109,8 +112,8 @@ import { DEVICE_TEMPLATES, DEVICE_TEMPLATES_BY_KEY, templateStateId, templateCom
 import { isValidIoBrokerId } from './validation';
 
 describe('DEVICE_TEMPLATES catalog', () => {
-  it('holds the 38 templates that survive the defaultRole filter', () => {
-    expect(DEVICE_TEMPLATES).toHaveLength(38);
+  it('holds the 37 templates that survive both filters', () => {
+    expect(DEVICE_TEMPLATES).toHaveLength(37);
   });
 
   it('has no duplicate keys', () => {
@@ -120,6 +123,12 @@ describe('DEVICE_TEMPLATES catalog', () => {
 
   it('drops the chart pattern, which has no state with a defaultRole', () => {
     expect(DEVICE_TEMPLATES.some((t) => t.key === 'chart')).toBe(false);
+  });
+
+  it('drops the image pattern, which keeps only indicator states', () => {
+    // Upstream `image` is a URL plus maintenance flags. The URL state carries no
+    // defaultRole, so the filter leaves four indicators and nothing to create.
+    expect(DEVICE_TEMPLATES.some((t) => t.key === 'image')).toBe(false);
   });
 
   it('has no duplicate state name inside one template', () => {
@@ -146,11 +155,16 @@ describe('DEVICE_TEMPLATES catalog', () => {
     }
   });
 
-  // Not an invariant: `image` has no required state, because its required URL
-  // state carries no defaultRole. templateSelection's preselect rule covers it.
-  it('has exactly one template without a required state', () => {
-    const without = DEVICE_TEMPLATES.filter((t) => !t.states.some((s) => s.required));
-    expect(without.map((t) => t.key)).toEqual(['image']);
+  it('gives every template at least one required state', () => {
+    for (const t of DEVICE_TEMPLATES) {
+      expect(t.states.some((s) => s.required), `${t.key} has no required state`).toBe(true);
+    }
+  });
+
+  it('gives every template at least one non-indicator state', () => {
+    for (const t of DEVICE_TEMPLATES) {
+      expect(t.states.some((s) => !s.indicator), `${t.key} is all indicators`).toBe(true);
+    }
   });
 
   it('indexes by key', () => {
@@ -311,6 +325,10 @@ const entries = [];
 for (const [key, pat] of Object.entries(patterns)) {
   const states = (pat.states || []).filter((s) => s.defaultRole);
   if (!states.length) continue; // drops `chart`
+  // A pattern whose surviving states are all indicators can only create
+  // maintenance flags — no device, no value, nothing worth offering. Drops
+  // `image`, whose URL state is the substance and carries no defaultRole.
+  if (!states.some((s) => !s.indicator)) continue;
   const label = LABELS[key];
   if (!label) throw new Error(`No label curated for pattern key "${key}"`);
   const seen = new Set();
@@ -427,12 +445,12 @@ node "$REPO/scripts/gen-device-templates.mjs" ./package/index.js "$REPO/src/util
 cd "$REPO" && rm -rf "$TMP"
 ```
 
-Expected: `38 templates, 367 states -> …/src/utils/deviceTemplates.ts`
+Expected: `37 templates, 363 states -> …/src/utils/deviceTemplatesData.ts`
 
 - [ ] **Step 5: Run the test to verify it passes**
 
 Run: `npx vitest run src/utils/deviceTemplates.test.ts`
-Expected: PASS, 12 tests.
+Expected: PASS, 17 tests.
 
 If the count assertions fail, the upstream version resolved to something other than 3.0.5 — pin it and regenerate rather than adjusting the numbers.
 
@@ -449,8 +467,8 @@ git commit -m "feat(templates): add generated device type catalog
 
 Derived from iobroker.type-detector@3.0.5's patterns object, which is not
 exported — the generator slices and sandbox-evaluates that source range.
-38 templates, 367 states; the chart pattern drops out because none of its
-states carries a defaultRole."
+37 templates, 363 states; `chart` drops out because no state of it carries
+a defaultRole, `image` because the ones that do are all indicators."
 ```
 
 ---
@@ -476,20 +494,12 @@ import {
 } from './templateSelection';
 
 const dimmer = DEVICE_TEMPLATES_BY_KEY.get('dimmer')!;
-const image = DEVICE_TEMPLATES_BY_KEY.get('image')!;
 const noIds = new Set<string>();
 
 describe('initialSelection', () => {
   it('checks the required states only', () => {
     const rows = initialSelection(dimmer, 'alias.0.Lamp', noIds);
     expect(rows.filter((r) => r.checked).map((r) => r.name)).toEqual(['SET']);
-  });
-
-  it('falls back to every non-indicator state when the template has no required one', () => {
-    const rows = initialSelection(image, 'alias.0.Cam', noIds);
-    const checked = rows.filter((r) => r.checked);
-    expect(checked.length).toBeGreaterThan(0);
-    expect(checked.every((r) => !r.source.indicator)).toBe(true);
   });
 
   it('keeps every state as a row, checked or not', () => {
@@ -607,7 +617,7 @@ describe('hasBlockingError', () => {
 
   it('ignores an error on an unchecked row', () => {
     let rows = renameRow(initialSelection(dimmer, 'alias.0.Lamp', noIds), 'SET', 'a b', 'alias.0.Lamp', noIds);
-    rows = setRowChecked(rows, 'a b', false);
+    rows = setRowChecked(rows, 'SET', false); // addressed by source name, not the edited one
     expect(hasBlockingError(rows)).toBe(false);
   });
 });
@@ -625,7 +635,7 @@ Create `src/utils/templateSelection.ts`:
 ```ts
 import type { DeviceTemplate, TemplateState } from './deviceTemplates';
 import { templateStateId, templateCommon } from './deviceTemplates';
-import { isValidIoBrokerId } from './validation';
+import { isValidIdSegment } from './validation';
 import type { IoBrokerObjectCommon } from '../types/iobroker';
 
 /** One line in the device template picker. */
@@ -651,30 +661,33 @@ function collides(name: string, parentId: string, existingIds: Set<string>): boo
 }
 
 /**
- * Rows for a freshly picked template. Every required state starts checked; a
- * template with no required state at all (only `image`, whose required URL state
- * carries no defaultRole) falls back to every non-indicator state, so it is not
- * offered as an empty selection.
+ * Rows for a freshly picked template, with the required states checked. Every
+ * template in the catalog has at least one — the generator drops the ones that
+ * do not, so there is no empty-selection case to guard here.
  */
 export function initialSelection(
   template: DeviceTemplate,
   parentId: string,
   existingIds: Set<string>
 ): TemplateRow[] {
-  const hasRequired = template.states.some((s) => s.required);
   return template.states.map((source) => {
     const collision = collides(source.name, parentId, existingIds);
-    const wanted = hasRequired ? source.required : !source.indicator;
-    return { name: source.name, source, checked: wanted && !collision, collision };
+    return { name: source.name, source, checked: source.required && !collision, collision };
   });
 }
 
-export function setRowChecked(rows: TemplateRow[], name: string, checked: boolean): TemplateRow[] {
-  return rows.map((r) => (r.name === name && !r.collision ? { ...r, checked } : r));
+/**
+ * Checks or unchecks one row, addressed by its **template state name** — not by
+ * its current display name, which the user can edit into a duplicate of another
+ * row's. Matching on the editable name would toggle both of them at once.
+ */
+export function setRowChecked(rows: TemplateRow[], sourceName: string, checked: boolean): TemplateRow[] {
+  return rows.map((r) => (r.source.name === sourceName && !r.collision ? { ...r, checked } : r));
 }
 
+/** Neither an errored nor a colliding row can be created, so "All" skips both. */
 export function setAllChecked(rows: TemplateRow[], checked: boolean): TemplateRow[] {
-  return rows.map((r) => ({ ...r, checked: checked ? !r.collision : false }));
+  return rows.map((r) => ({ ...r, checked: checked ? (!r.collision && r.error === undefined) : false }));
 }
 
 export function checkedCount(rows: TemplateRow[]): number {
@@ -708,7 +721,10 @@ export function revalidate(
 
   return rows.map((r) => {
     let error: TemplateRow['error'];
-    if (r.name.trim() === '' || !isValidIoBrokerId(templateStateId('x.0.y', r.name))) {
+    // A row's name is one ID segment, so dots are invalid here even though they
+    // are legal in a full id. Validating the segment alone also means a
+    // half-typed parent id cannot make every row look broken.
+    if (r.name.trim() === '' || !isValidIdSegment(r.name)) {
       error = 'invalid';
     } else if ((counts.get(r.name) ?? 0) > 1) {
       error = 'duplicate';
@@ -726,20 +742,25 @@ export function hasBlockingError(rows: TemplateRow[]): boolean {
 export function selectedCreateItems(rows: TemplateRow[], parentId: string): TemplateCreateItem[] {
   return rows
     .filter((r) => r.checked && r.error === undefined)
-    .map((r) => ({
-      id: templateStateId(parentId, r.name),
-      objectType: 'state' as const,
-      common: templateCommon(r.source, r.name),
-    }));
+    .map((r) => {
+      // isValidIdSegment trims before testing, so a padded name validates clean
+      // — the created object must not carry the padding.
+      const name = r.name.trim();
+      return {
+        id: templateStateId(parentId, name),
+        objectType: 'state' as const,
+        common: templateCommon(r.source, name),
+      };
+    });
 }
 ```
 
-Note on `revalidate`'s id check: it validates `x.0.y.<name>` rather than the real parent id so that an empty or half-typed parent id in the modal does not make every row look invalid. The real collision check separately requires a non-empty `parentId`.
+Note on the name check: a row's name is a single ID segment, so it goes through `isValidIdSegment` (`src/utils/validation.ts:17`, already used for the same "rename to one segment" case in `MoveDatapointModal.tsx:50`) rather than the full-id `isValidIoBrokerId`. Using the full-id check would accept a dotted name and quietly create a nested state instead of a flat one. The collision check is separate and requires a non-empty `parentId`, so a half-typed id marks nothing invalid.
 
 - [ ] **Step 4: Run the test to verify it passes**
 
 Run: `npx vitest run src/utils/templateSelection.test.ts`
-Expected: PASS, 18 tests.
+Expected: PASS, 19 tests.
 
 - [ ] **Step 5: Type check and lint**
 
@@ -764,11 +785,11 @@ picker component keeps no rules of its own."
 **Files:**
 - Modify: `src/hooks/useObjectMutations.ts` (add after `useCreateDatapoint`, which ends at line 145)
 - Modify: `src/hooks/useStates.ts` (barrel re-export)
-- Create or modify: `src/hooks/useObjectMutations.test.ts`
+- Modify: `src/hooks/useObjectMutations.test.tsx` (exists, with helpers to reuse — see the File Structure table)
 
 - [ ] **Step 1: Write the failing test**
 
-If `src/hooks/useObjectMutations.test.ts` already exists, append the `describe` block; otherwise create the file with this content:
+Append this `describe` block to `src/hooks/useObjectMutations.test.tsx`, adapting it to the file's existing `mockCreateObject` / `makeWrapper` / `makeQueryClient` helpers rather than re-declaring the mock and wrapper shown here:
 
 ```tsx
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -899,7 +920,7 @@ Note on the keys: both are plain const arrays in `src/hooks/queryKeys.ts:29-34`,
 
 - [ ] **Step 2: Run the test to verify it fails**
 
-Run: `npx vitest run src/hooks/useObjectMutations.test.ts`
+Run: `npx vitest run src/hooks/useObjectMutations.test.tsx`
 Expected: FAIL — `useCreateObjectsMany` is not exported.
 
 - [ ] **Step 3: Write the implementation**
@@ -994,13 +1015,13 @@ export function useCreateObjectsMany() {
 }
 ```
 
-- [ ] **Step 4: Re-export from the barrel**
+- [ ] **Step 4: Confirm the barrel needs no change**
 
-In `src/hooks/useStates.ts`, add `useCreateObjectsMany` to the existing re-export from `./useObjectMutations` (follow whatever form that file already uses — named list or `export *`).
+`src/hooks/useStates.ts` re-exports `./useObjectMutations` with `export *`, so the new hook is already exported. Verify and change nothing.
 
 - [ ] **Step 5: Run the test to verify it passes**
 
-Run: `npx vitest run src/hooks/useObjectMutations.test.ts`
+Run: `npx vitest run src/hooks/useObjectMutations.test.tsx`
 Expected: PASS, 6 tests in the `useCreateObjectsMany` block.
 
 - [ ] **Step 6: Type check and lint**
@@ -1011,7 +1032,7 @@ Expected: no errors.
 - [ ] **Step 7: Commit**
 
 ```bash
-git add src/hooks/useObjectMutations.ts src/hooks/useObjectMutations.test.ts src/hooks/useStates.ts
+git add src/hooks/useObjectMutations.ts src/hooks/useObjectMutations.test.tsx
 git commit -m "feat(hooks): add useCreateObjectsMany for template creation
 
 Parent first, children sequentially, failures collected rather than
@@ -1098,7 +1119,7 @@ describe('DeviceTemplatePicker', () => {
     const { onRowsChange } = renderPicker();
     fireEvent.click(screen.getByRole('checkbox', { name: 'ACTUAL' }));
     const rows = onRowsChange.mock.calls[0][0];
-    expect(rows.find((r: { name: string }) => r.name === 'ACTUAL').checked).toBe(true);
+    expect(rows.find((r: { source: { name: string } }) => r.source.name === 'ACTUAL').checked).toBe(true);
   });
 
   it('checks and unchecks everything', () => {
@@ -1189,7 +1210,7 @@ export default function DeviceTemplatePicker({
           aria-label={row.name}
           checked={row.checked}
           disabled={row.collision}
-          onChange={(e) => onRowsChange(setRowChecked(rows, row.name, e.target.checked))}
+          onChange={(e) => onRowsChange(setRowChecked(rows, row.source.name, e.target.checked))}
           className="shrink-0 disabled:opacity-40"
         />
         <input

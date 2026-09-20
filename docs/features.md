@@ -107,6 +107,7 @@
 ## Creating & Managing Datapoints
 
 - New datapoint: ID, name, type, role, unit, initial value, min/max, read/write; ID pre-filled from the active search path
+- Device type template (optional, when creating a `device` or `channel`): pick one of 37 ioBroker device types derived from `iobroker.type-detector` and create its states in one submit — per-state checkboxes with the required ones pre-checked, inline-editable ID segments, ids that already exist marked and skipped, and a per-id result report with a retry for the failures
 - Copy datapoint: new ID and name pre-filled; copies type, role, unit, read/write, min/max, description, states mapping
 - Rename datapoint: dialog with a new ID (POST + DELETE)
 - Move datapoint: path change with validation
