@@ -349,7 +349,9 @@ export default function NewDatapointModal({ onClose, existingIds, initialId = ''
                   <button
                     key={t}
                     type="button"
-                    onClick={() => setObjectType(t)}
+                    // Hand focus straight back to the ID field: picking a type
+                    // is never the last thing anyone does in this dialog.
+                    onClick={() => { setObjectType(t); idRef.current?.focus(); }}
                     aria-pressed={active}
                     className={`flex items-center justify-center gap-1.5 py-1.5 rounded border text-xs transition-colors ${
                       active
@@ -395,6 +397,7 @@ export default function NewDatapointModal({ onClose, existingIds, initialId = ''
             <input
               ref={idRef}
               type="text"
+              aria-label="ID"
               value={id}
               onChange={(e) => { setId(e.target.value); setError(''); setIdActiveIndex(-1); setIdSuggestionsOpen(true); }}
               onFocus={() => setIdSuggestionsOpen(true)}

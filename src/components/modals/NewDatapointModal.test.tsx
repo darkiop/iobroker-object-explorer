@@ -39,6 +39,26 @@ function renderModal(props: Partial<React.ComponentProps<typeof NewDatapointModa
 
 const templateLabel = /Use device type template/;
 
+describe('NewDatapointModal object type', () => {
+  it('returns focus to the ID field after picking a type', () => {
+    renderModal();
+    const idInput = screen.getByLabelText('ID');
+    const nameInput = screen.getByLabelText('Name');
+
+    // The dialog focuses the ID field on mount and jsdom's click does not move
+    // focus, so the focus has to be taken away first or this proves nothing.
+    nameInput.focus();
+    expect(document.activeElement).toBe(nameInput);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Device' }));
+    expect(document.activeElement).toBe(idInput);
+
+    nameInput.focus();
+    fireEvent.click(screen.getByRole('button', { name: 'Folder' }));
+    expect(document.activeElement).toBe(idInput);
+  });
+});
+
 describe('NewDatapointModal template section', () => {
   it('is hidden for the default state object type', () => {
     renderModal();
