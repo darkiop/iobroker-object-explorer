@@ -212,7 +212,11 @@ export function useCreateObjectsMany() {
       queryClient.setQueriesData(
         { queryKey: queryKeys.objects.root },
         (old: Record<string, IoBrokerObject> | undefined) => {
-          if (!old) return old;
+          // `objects.root` is a prefix, so this also matches objects.detail(id),
+          // whose cached value is a single IoBrokerObject rather than a map of
+          // them. Spreading that and adding id keys would corrupt the entry, so
+          // skip anything that looks like one object instead of a record.
+          if (!old || '_id' in old) return old;
           const next = { ...old };
           for (const id of result.created) {
             const item = byId.get(id);

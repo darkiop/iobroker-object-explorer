@@ -326,4 +326,35 @@ describe('useCreateObjectsMany', () => {
 
     expect(setSpy).not.toHaveBeenCalled()
   })
+
+  it('patches only what was created when part of the batch failed', async () => {
+    mockCreateObject
+      .mockResolvedValueOnce(undefined)                              // parent
+      .mockRejectedValueOnce(new Error('API error: 404 Not Found'))  // SET
+      .mockResolvedValueOnce(undefined)                              // ACTUAL
+    qc.setQueryData(queryKeys.objects.all, {})
+
+    const { result } = renderHook(() => useCreateObjectsMany(), { wrapper: makeWrapper(qc) })
+    await act(async () => {
+      await result.current.mutateAsync({ parent, children: [child('SET'), child('ACTUAL')] })
+    })
+
+    const cached = qc.getQueryData<Record<string, unknown>>(queryKeys.objects.all)
+    expect(Object.keys(cached!).sort()).toEqual(['alias.0.Lamp', 'alias.0.Lamp.ACTUAL'])
+  })
+
+  it('leaves a single-object detail cache entry alone', async () => {
+    // objects.root is a prefix key, so the patch also visits objects.detail(id),
+    // whose value is one IoBrokerObject rather than a map of them.
+    mockCreateObject.mockResolvedValue(undefined)
+    const detail = { _id: 'other.0.x', type: 'state', common: { name: 'x' }, native: {} }
+    qc.setQueryData(queryKeys.objects.detail('other.0.x'), detail)
+
+    const { result } = renderHook(() => useCreateObjectsMany(), { wrapper: makeWrapper(qc) })
+    await act(async () => {
+      await result.current.mutateAsync({ parent, children: [child('SET')] })
+    })
+
+    expect(qc.getQueryData(queryKeys.objects.detail('other.0.x'))).toEqual(detail)
+  })
 })
