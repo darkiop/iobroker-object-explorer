@@ -79,6 +79,10 @@ export default function NewDatapointModal({ onClose, existingIds, initialId = ''
   const { data: units = [] } = useAllUnits();
   const createDatapoint = useCreateDatapoint();
   const createObjectsMany = useCreateObjectsMany();
+  // A template batch is N sequential REST calls. Everything that could dismiss
+  // the dialog or start a second run is gated on this, per the modal-shell rule
+  // in CLAUDE.md.
+  const batchPending = createObjectsMany.isPending;
   const showToast = useToast();
   const idRef = useRef<HTMLInputElement>(null);
 
@@ -162,11 +166,31 @@ export default function NewDatapointModal({ onClose, existingIds, initialId = ''
     if (err) { setError(err); return; }
 
     if (templateApplies) {
-      if (hasBlockingError(templateRows)) {
+      // One-shot recompute against the current existingIds. The rows are not
+      // rebuilt on that prop's identity (it is a fresh Set on most parent
+      // renders), but realtimePatch pushes socket-delivered objects into it, so
+      // a collision can appear while this dialog sits open. Revalidating here
+      // means the submit decides on current data, and the user sees what
+      // blocked it.
+      const rows = revalidate(templateRows, id.trim(), existingIds);
+      setTemplateRows(rows);
+      // A collision only unchecks its row, it does not error. If one appeared
+      // just now, silently creating the rest would drop a state the user had
+      // selected without ever saying so — stop and let them see the marking.
+      const lostToCollision = templateRows.filter(
+        (before) => before.checked && rows.some((after) => after.source.name === before.source.name && after.collision)
+      );
+      if (lostToCollision.length > 0) {
+        setError(isEn
+          ? `Already exists in the meantime: ${lostToCollision.map((r) => r.name).join(', ')}. Review the marked states.`
+          : `Existiert inzwischen bereits: ${lostToCollision.map((r) => r.name).join(', ')}. Markierte States prüfen.`);
+        return;
+      }
+      if (hasBlockingError(rows)) {
         setError(isEn ? 'Fix the marked template states first.' : 'Markierte Vorlagen-States zuerst korrigieren.');
         return;
       }
-      const children = selectedCreateItems(templateRows, id.trim());
+      const children = selectedCreateItems(rows, id.trim());
       void runBatch(
         { id: id.trim(), objectType, common: { name: name.trim() } },
         children
@@ -201,6 +225,14 @@ export default function NewDatapointModal({ onClose, existingIds, initialId = ''
     );
   }
 
+  // A failed parent is reported on its own; its children were never attempted,
+  // so they are listed as skipped rather than as N copies of the same error.
+  const parentFailedId = report && lastBatch && report.failed.some((f) => f.id === lastBatch.parent.id)
+    ? lastBatch.parent.id
+    : null;
+  const reportFailures = report ? report.failed.filter((f) => parentFailedId === null || f.id === parentFailedId) : [];
+  const reportSkipped = report && parentFailedId !== null ? report.failed.filter((f) => f.id !== parentFailedId) : [];
+
   async function runBatch(parent: CreateManyItem, children: CreateManyItem[]) {
     setLastBatch({ parent, children });
     const result = await createObjectsMany.mutateAsync({ parent, children });
@@ -214,12 +246,20 @@ export default function NewDatapointModal({ onClose, existingIds, initialId = ''
       onClose();
       return;
     }
-    setReport(result);
+    // Accumulate what exists on the server across retry rounds; only `failed`
+    // describes the latest attempt. Replacing both would drop everything an
+    // earlier round created from the user's view, and the "N of M" line with it.
+    setReport((prev) => ({
+      created: [...(prev?.created ?? []), ...result.created],
+      failed: result.failed,
+    }));
   }
 
   return (
     <Modal
       onClose={onClose}
+      closeOnEscape={!batchPending}
+      closeOnBackdrop={!batchPending}
       panelClassName="w-full max-w-[562px] h-[min(760px,92vh)] flex flex-col overflow-hidden"
       titleId="new-datapoint-title"
     >
@@ -245,13 +285,26 @@ export default function NewDatapointModal({ onClose, existingIds, initialId = ''
                   <span className="truncate">{cid}</span>
                 </div>
               ))}
-              {report.failed.map((f) => (
+              {reportFailures.map((f) => (
                 <div key={f.id} className="flex items-center gap-2 text-xs text-gray-600 dark:text-gray-300">
                   <span className="text-red-500">✗</span>
                   <span className="truncate">{f.id}</span>
                   <span className="ml-auto shrink-0 text-red-500">{f.message}</span>
                 </div>
               ))}
+              {/* Every child of a failed parent carries the same synthesised
+                  sentence, so a 24-state template would repeat it 23 times.
+                  One line plus the ids says the same thing. */}
+              {reportSkipped.length > 0 && (
+                <div className="flex flex-col gap-1 text-xs text-gray-500 dark:text-gray-400">
+                  <span>
+                    {isEn
+                      ? `${reportSkipped.length} state(s) not attempted, because the parent failed:`
+                      : `${reportSkipped.length} State(s) nicht versucht, weil das übergeordnete Objekt fehlschlug:`}
+                  </span>
+                  <span className="break-all">{reportSkipped.map((f) => f.id).join(', ')}</span>
+                </div>
+              )}
             </div>
             <div className="px-5 py-3 border-t border-gray-200 dark:border-gray-700 shrink-0 flex justify-end gap-2">
               <button
@@ -261,17 +314,21 @@ export default function NewDatapointModal({ onClose, existingIds, initialId = ''
                   const failedIds = new Set(report.failed.map((f) => f.id));
                   const [first, ...rest] = [lastBatch.parent, ...lastBatch.children].filter((i) => failedIds.has(i.id));
                   if (!first) { onClose(); return; }
-                  setReport(null);
+                  // The report is left standing rather than cleared: runBatch
+                  // merges into it, so clearing here would discard what earlier
+                  // rounds already created.
                   void runBatch(first, rest);
                 }}
-                className="px-4 py-1.5 text-sm rounded border border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700"
+                disabled={batchPending}
+                className="px-4 py-1.5 text-sm rounded border border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                {isEn ? 'Retry' : 'Erneut versuchen'}
+                {batchPending ? (isEn ? 'Retrying…' : 'Wird wiederholt…') : (isEn ? 'Retry' : 'Erneut versuchen')}
               </button>
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-1.5 text-sm rounded bg-blue-600 text-white hover:bg-blue-700"
+                disabled={batchPending}
+                className="px-4 py-1.5 text-sm rounded bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {isEn ? 'Close' : 'Schließen'}
               </button>
@@ -599,10 +656,10 @@ export default function NewDatapointModal({ onClose, existingIds, initialId = ''
               </button>
               <button
                 type="submit"
-                disabled={createDatapoint.isPending}
+                disabled={createDatapoint.isPending || batchPending}
                 className="px-4 py-1.5 text-sm rounded bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                {createDatapoint.isPending ? (isEn ? 'Create…' : 'Anlegen…') : (isEn ? 'Create' : 'Anlegen')}
+                {createDatapoint.isPending || batchPending ? (isEn ? 'Create…' : 'Anlegen…') : (isEn ? 'Create' : 'Anlegen')}
               </button>
             </div>
           </div>

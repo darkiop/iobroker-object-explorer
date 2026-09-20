@@ -4,10 +4,12 @@ import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/re
 const createMutate = vi.hoisted(() => vi.fn());
 const createManyAsync = vi.hoisted(() => vi.fn());
 const showToast = vi.hoisted(() => vi.fn());
+// Mutable so a test can render with the batch mutation in flight.
+const manyState = vi.hoisted(() => ({ isPending: false }));
 
 vi.mock('../../hooks/useStates', () => ({
   useCreateDatapoint: () => ({ mutate: createMutate, isPending: false }),
-  useCreateObjectsMany: () => ({ mutateAsync: createManyAsync, isPending: false }),
+  useCreateObjectsMany: () => ({ mutateAsync: createManyAsync, isPending: manyState.isPending }),
   useAllRoles: () => ({ data: [] }),
   useAllUnits: () => ({ data: [] }),
 }));
@@ -19,6 +21,7 @@ import NewDatapointModal from './NewDatapointModal';
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  manyState.isPending = false;
 });
 
 function renderModal(props: Partial<React.ComponentProps<typeof NewDatapointModal>> = {}) {
@@ -204,5 +207,96 @@ describe('NewDatapointModal template section', () => {
     fireEvent.click(box); // retick, same template key
 
     expect((screen.getByRole('checkbox', { name: 'ACTUAL' }) as HTMLInputElement).checked).toBe(false);
+  });
+
+  /** Fills the form, ticks the template box and picks Dimmer. */
+  function openDimmerTemplate(props: Partial<React.ComponentProps<typeof NewDatapointModal>> = {}) {
+    const rendered = renderModal({ initialId: 'alias.0.Lamp', ...props });
+    fireEvent.click(screen.getByRole('button', { name: 'Device' }));
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Lamp' } });
+    fireEvent.click(screen.getByLabelText(templateLabel));
+    fireEvent.click(screen.getByRole('button', { name: /Dimmer|Air conditioner/ }));
+    fireEvent.click(screen.getByRole('option', { name: 'Dimmer' }));
+    return rendered;
+  }
+
+  // Pins: the report accumulates `created` across retry rounds. Replacing it
+  // would drop what round 1 put on the server from the user's view.
+  it('keeps ids created by an earlier round in the report after a partial retry', async () => {
+    createManyAsync
+      .mockResolvedValueOnce({
+        created: ['alias.0.Lamp'],
+        failed: [
+          { id: 'alias.0.Lamp.SET', message: 'API error: 404 Not Found' },
+          { id: 'alias.0.Lamp.ACTUAL', message: 'API error: 404 Not Found' },
+        ],
+      })
+      .mockResolvedValueOnce({
+        created: ['alias.0.Lamp.SET'],
+        failed: [{ id: 'alias.0.Lamp.ACTUAL', message: 'API error: 404 Not Found' }],
+      });
+
+    openDimmerTemplate();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'ACTUAL' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy());
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+
+    await waitFor(() => expect(createManyAsync).toHaveBeenCalledTimes(2));
+    // Both rounds' creations stay listed, not just the last one's.
+    await waitFor(() => expect(screen.getByText('alias.0.Lamp')).toBeTruthy());
+    expect(screen.getByText('alias.0.Lamp.SET')).toBeTruthy();
+  });
+
+  // Pins: a failed parent is explained once, with its children listed as
+  // skipped — not repeated per child, which is 23 identical lines on a large
+  // template.
+  it('groups the children skipped because the parent failed', async () => {
+    createManyAsync.mockResolvedValue({
+      created: [],
+      failed: [
+        { id: 'alias.0.Lamp', message: 'API error: 500 Server Error' },
+        { id: 'alias.0.Lamp.SET', message: 'Parent alias.0.Lamp failed: API error: 500 Server Error' },
+        { id: 'alias.0.Lamp.ACTUAL', message: 'Parent alias.0.Lamp failed: API error: 500 Server Error' },
+      ],
+    });
+
+    openDimmerTemplate();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'ACTUAL' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+
+    await waitFor(() => expect(screen.getByText(/2 state\(s\) not attempted/)).toBeTruthy());
+    expect(screen.getByText('alias.0.Lamp.SET, alias.0.Lamp.ACTUAL')).toBeTruthy();
+    // The synthesised sentence is not repeated per child.
+    expect(screen.queryAllByText(/Parent alias\.0\.Lamp failed/)).toHaveLength(0);
+  });
+
+  // Pins: nothing can start a second batch while one is running.
+  it('disables the submit while a batch is in flight', () => {
+    manyState.isPending = true;
+    openDimmerTemplate();
+    expect((screen.getByRole('button', { name: /Create/ }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  // Pins: the submit revalidates against the current existingIds. The rows are
+  // not rebuilt on that prop's identity, so a collision arriving over the
+  // socket while the dialog is open would otherwise go unnoticed until the
+  // user touched the id.
+  it('blocks the submit on a collision that appeared after the rows were built', () => {
+    const { rerender } = openDimmerTemplate();
+
+    rerender(
+      <NewDatapointModal
+        onClose={vi.fn()}
+        existingIds={new Set(['alias.0.Lamp.SET'])}
+        initialId="alias.0.Lamp"
+        language="en"
+      />
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+
+    expect(createManyAsync).not.toHaveBeenCalled();
+    expect(screen.getByText(/Already exists in the meantime: SET/)).toBeTruthy();
   });
 });
