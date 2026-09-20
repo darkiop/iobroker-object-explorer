@@ -102,6 +102,16 @@ describe('renameRow', () => {
     expect(set.common.name).toBe('SET');
   });
 
+  it('sees a collision through the padding of an untrimmed name', () => {
+    const rows = renameRow(
+      initialSelection(dimmer, 'alias.0.Lamp', noIds),
+      'ON_SET', 'ACTUAL ', 'alias.0.Lamp', new Set(['alias.0.Lamp.ACTUAL'])
+    );
+    const row = rows.find((r) => r.source.name === 'ON_SET')!;
+    expect(row.collision).toBe(true);
+    expect(row.checked).toBe(false);
+  });
+
   it('flags a name that duplicates another row', () => {
     const rows = renameRow(initialSelection(dimmer, 'alias.0.Lamp', noIds), 'SET', 'ACTUAL', 'alias.0.Lamp', noIds);
     expect(rows.find((r) => r.source.name === 'SET')!.error).toBe('duplicate');

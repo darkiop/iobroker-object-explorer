@@ -22,7 +22,10 @@ export interface TemplateCreateItem {
 }
 
 function collides(name: string, parentId: string, existingIds: Set<string>): boolean {
-  return parentId.trim() !== '' && existingIds.has(templateStateId(parentId, name));
+  // Trimmed, because selectedCreateItems trims too: a padded name would
+  // otherwise miss the collision here and then be created under the id it
+  // collides with.
+  return parentId.trim() !== '' && existingIds.has(templateStateId(parentId, name.trim()));
 }
 
 /**
