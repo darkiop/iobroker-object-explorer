@@ -46,7 +46,8 @@ Commands:
 | Path | Responsibility |
 |---|---|
 | `scripts/gen-device-templates.mjs` | One-off generator. Reads an unpacked `iobroker.type-detector` tarball, writes the catalog. Never imported by the app, never run by a build. |
-| `src/utils/deviceTemplates.ts` | Generated catalog (`DEVICE_TEMPLATES`, 38 entries) + the two pure helpers `templateStateId` / `templateCommon`. No IO, no React. |
+| `src/utils/deviceTemplatesData.ts` | **Generated** catalog only: the `TemplateState` / `DeviceTemplate` interfaces and `DEVICE_TEMPLATES` (38 entries). Rewritten wholesale by every generator run — never hand-edit. |
+| `src/utils/deviceTemplates.ts` | Hand-written. Re-exports the types, derives `DEVICE_TEMPLATES_BY_KEY`, and holds the pure helpers `templateStateId` / `templateCommon`. The import surface for every consumer — nothing outside this file imports `deviceTemplatesData`. No IO, no React. |
 | `src/utils/deviceTemplates.test.ts` | Catalog invariants + helper behaviour. |
 | `src/utils/templateSelection.ts` | Pure selection state: preselect rule, rename validation, collision detection, mapping a selection to create items. No React. |
 | `src/utils/templateSelection.test.ts` | Selection logic. |
@@ -63,6 +64,8 @@ Commands:
 | `src/hooks/useStates.ts` | Re-export `useCreateObjectsMany` from the barrel. |
 | `src/components/modals/NewDatapointModal.tsx` | Template checkbox, picker, preview line, batch submit, result list. |
 | `docs/ideas.md`, `docs/features.md`, `docs/manuel-tests.md`, `CLAUDE.md` | Documentation. |
+
+Why the catalog is two files: the generator rewrites its output wholesale, so anything hand-written that lives in it is lost on the next run. Keeping `DEVICE_TEMPLATES` alone in `deviceTemplatesData.ts` means the helpers can be edited like ordinary code, and consumers still see one module (`deviceTemplates.ts`) rather than choosing between two.
 
 Why `templateSelection.ts` is separate from the picker: every rule worth testing (which rows start checked, what a rename does, when a row collides) is pure data-to-data. Keeping it out of the component means those tests need no DOM, and the picker's own tests only have to prove that clicks reach the right function.
 
