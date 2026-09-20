@@ -1,11 +1,35 @@
 import { useState, useRef, useEffect } from 'react';
-import { X, Check } from 'lucide-react';
-import { useCreateDatapoint, useAllRoles } from '../../hooks/useStates';
+import { X, FileText, Folder, Cpu, Layers, Hash, CaseSensitive, ToggleLeft, Shapes, Eye, Pencil, Brackets, File, FileJson, Box } from 'lucide-react';
+import { useCreateDatapoint, useAllRoles, useAllUnits } from '../../hooks/useStates';
 import { isValidIoBrokerId } from '../../utils/validation';
+import { getTypeColor } from '../../utils/typeColor';
 import Modal from '../ui/Modal';
 
-const STATE_TYPES = ['number', 'string', 'boolean', 'mixed'] as const;
-const OBJECT_TYPES = ['state', 'folder', 'device', 'channel'] as const;
+const STATE_TYPES = ['array', 'boolean', 'file', 'json', 'mixed', 'number', 'object', 'string'] as const;
+const OBJECT_TYPES = ['device', 'channel', 'state', 'folder'] as const;
+const OBJECT_TYPE_ICONS: Record<typeof OBJECT_TYPES[number], typeof FileText> = {
+  state: FileText, folder: Folder, device: Cpu, channel: Layers,
+};
+const OBJECT_TYPE_LABELS: Record<typeof OBJECT_TYPES[number], { en: string; de: string }> = {
+  state:   { en: 'State',   de: 'State' },
+  folder:  { en: 'Folder',  de: 'Ordner' },
+  device:  { en: 'Device',  de: 'Gerät' },
+  channel: { en: 'Channel', de: 'Kanal' },
+};
+// Matches the Type column's per-type color in the state list (getTypeColor).
+// The bg/border tints aren't derivable from that text-only helper, so they're
+// spelled out here as literal Tailwind classes (dynamic construction from the
+// type name wouldn't survive Tailwind's content scan).
+const OBJECT_TYPE_ACTIVE_BG: Record<typeof OBJECT_TYPES[number], string> = {
+  device:  'bg-sky-500/15 border-sky-400 dark:border-sky-500',
+  channel: 'bg-indigo-500/15 border-indigo-400 dark:border-indigo-500',
+  folder:  'bg-yellow-500/15 border-yellow-400 dark:border-yellow-500',
+  state:   'bg-blue-500/15 border-blue-400 dark:border-blue-500',
+};
+const STATE_TYPE_ICONS: Record<typeof STATE_TYPES[number], typeof Hash> = {
+  array: Brackets, boolean: ToggleLeft, file: File, json: FileJson,
+  mixed: Shapes, number: Hash, object: Box, string: CaseSensitive,
+};
 
 interface Props {
   onClose: () => void;
@@ -21,7 +45,7 @@ export default function NewDatapointModal({ onClose, existingIds, initialId = ''
   const [id, setId] = useState(initialId);
   const [name, setName] = useState('');
   const [objectType, setObjectType] = useState<typeof OBJECT_TYPES[number]>('state');
-  const [stateType, setStateType] = useState<'number' | 'string' | 'boolean' | 'mixed'>('number');
+  const [stateType, setStateType] = useState<typeof STATE_TYPES[number]>('number');
   const [role, setRole] = useState('');
   const [unit, setUnit] = useState('');
   const [initialValue, setInitialValue] = useState('');
@@ -33,11 +57,13 @@ export default function NewDatapointModal({ onClose, existingIds, initialId = ''
   const [aliasSuggestionsOpen, setAliasSuggestionsOpen] = useState(false);
   const [aliasActiveIndex, setAliasActiveIndex] = useState(-1);
   const [roleSuggestionsOpen, setRoleSuggestionsOpen] = useState(false);
+  const [unitSuggestionsOpen, setUnitSuggestionsOpen] = useState(false);
   const [idSuggestionsOpen, setIdSuggestionsOpen] = useState(false);
   const [idActiveIndex, setIdActiveIndex] = useState(-1);
   const [error, setError] = useState('');
 
   const { data: roles = [] } = useAllRoles();
+  const { data: units = [] } = useAllUnits();
   const createDatapoint = useCreateDatapoint();
   const idRef = useRef<HTMLInputElement>(null);
 
@@ -61,6 +87,9 @@ export default function NewDatapointModal({ onClose, existingIds, initialId = ''
   const filteredRoles = role.trim()
     ? roles.filter((r) => r.toLowerCase().includes(role.toLowerCase()))
     : roles;
+  const filteredUnits = unit.trim()
+    ? units.filter((u) => u.toLowerCase().includes(unit.toLowerCase()))
+    : units;
 
   function validate(): string {
     if (!id.trim()) return isEn ? 'ID is required.' : 'ID ist erforderlich.';
@@ -112,11 +141,11 @@ export default function NewDatapointModal({ onClose, existingIds, initialId = ''
   return (
     <Modal
       onClose={onClose}
-      panelClassName="w-full max-w-md"
+      panelClassName="w-full max-w-[562px] h-[min(760px,92vh)] flex flex-col overflow-hidden"
       titleId="new-datapoint-title"
     >
         {/* Header */}
-        <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200 dark:border-gray-700">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200 dark:border-gray-700 shrink-0">
           <h2 id="new-datapoint-title" className="text-sm font-semibold text-gray-800 dark:text-gray-100">{isEn ? 'New datapoint' : 'Neuer Datenpunkt'}</h2>
           <button onClick={onClose} className="p-1 rounded text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700">
             <X size={16} />
@@ -124,7 +153,36 @@ export default function NewDatapointModal({ onClose, existingIds, initialId = ''
         </div>
 
         {/* Form */}
-        <form onSubmit={handleSubmit} className="px-5 py-4 flex flex-col gap-3">
+        <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0">
+        <div className="px-5 py-4 flex flex-col gap-3 flex-1 overflow-y-auto overflow-x-hidden">
+          {/* Object type */}
+          <div className="flex flex-col gap-1">
+            <span className="text-xs font-medium text-gray-500 dark:text-gray-400">{isEn ? 'Object type' : 'Objekttyp'}</span>
+            <div className="grid grid-cols-4 gap-1.5">
+              {OBJECT_TYPES.map((t) => {
+                const Icon = OBJECT_TYPE_ICONS[t];
+                const active = objectType === t;
+                const activeText = t === 'state' ? 'text-blue-600 dark:text-blue-400' : getTypeColor(t);
+                return (
+                  <button
+                    key={t}
+                    type="button"
+                    onClick={() => setObjectType(t)}
+                    aria-pressed={active}
+                    className={`flex items-center justify-center gap-1.5 py-1.5 rounded border text-xs transition-colors ${
+                      active
+                        ? `${OBJECT_TYPE_ACTIVE_BG[t]} ${activeText}`
+                        : 'bg-white dark:bg-gray-800 border-gray-300 dark:border-gray-600 text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700'
+                    }`}
+                  >
+                    <Icon size={14} />
+                    <span>{isEn ? OBJECT_TYPE_LABELS[t].en : OBJECT_TYPE_LABELS[t].de}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           {/* ID */}
           <div className="flex flex-col gap-1 relative">
             <span className="text-xs font-medium text-gray-500 dark:text-gray-400">ID <span className="text-red-500">*</span></span>
@@ -212,44 +270,60 @@ export default function NewDatapointModal({ onClose, existingIds, initialId = ''
             </div>
           )}
 
-          <div className="flex gap-3">
-            <label className="flex flex-col gap-1 flex-1">
-              <span className="text-xs font-medium text-gray-500 dark:text-gray-400">{isEn ? 'Object type' : 'Objekttyp'}</span>
-              <select
-                value={objectType}
-                onChange={(e) => setObjectType(e.target.value as typeof OBJECT_TYPES[number])}
-                className="px-2.5 py-1.5 h-[34px] text-sm rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-1 focus:ring-blue-400 dark:focus:ring-blue-500"
-              >
-                {OBJECT_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
-              </select>
-            </label>
-            {objectType === 'state' && (
-              <label className="flex flex-col gap-1 flex-1">
-                <span className="text-xs font-medium text-gray-500 dark:text-gray-400">{isEn ? 'State type' : 'State-Typ'}</span>
-                <select
-                  value={stateType}
-                  onChange={(e) => setStateType(e.target.value as typeof stateType)}
-                  className="px-2.5 py-1.5 h-[34px] text-sm rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-1 focus:ring-blue-400 dark:focus:ring-blue-500"
-                >
-                  {STATE_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
-                </select>
-              </label>
-            )}
-          </div>
-
           {objectType === 'state' && (
             <>
+              <div className="flex flex-col gap-1">
+                <span className="text-xs font-medium text-gray-500 dark:text-gray-400">{isEn ? 'State type' : 'State-Typ'}</span>
+                <div className="grid grid-cols-4 gap-1.5">
+                  {STATE_TYPES.map((t) => {
+                    const Icon = STATE_TYPE_ICONS[t];
+                    const active = stateType === t;
+                    return (
+                      <button
+                        key={t}
+                        type="button"
+                        onClick={() => setStateType(t)}
+                        aria-pressed={active}
+                        className={`flex items-center justify-center gap-1 py-1 rounded border text-[11px] transition-colors ${
+                          active
+                            ? 'bg-blue-500/15 border-blue-400 text-blue-600 dark:text-blue-400 dark:border-blue-500'
+                            : 'bg-white dark:bg-gray-800 border-gray-300 dark:border-gray-600 text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700'
+                        }`}
+                      >
+                        <Icon size={12} />
+                        <span>{t}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
               {stateType !== 'boolean' && (
                 <div className="flex gap-3">
-                  <label className="flex flex-col gap-1 flex-1">
+                  <label className="flex flex-col gap-1 flex-1 relative">
                     <span className="text-xs font-medium text-gray-500 dark:text-gray-400">{isEn ? 'Unit' : 'Einheit'}</span>
                     <input
                       type="text"
                       value={unit}
-                      onChange={(e) => setUnit(e.target.value)}
+                      onChange={(e) => { setUnit(e.target.value); setUnitSuggestionsOpen(true); }}
+                      onFocus={() => setUnitSuggestionsOpen(true)}
+                      onBlur={() => setTimeout(() => setUnitSuggestionsOpen(false), 150)}
                       placeholder="°C, %, …"
                       className="px-2.5 py-1.5 h-[34px] text-sm rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none focus:ring-1 focus:ring-blue-400 dark:focus:ring-blue-500"
                     />
+                    {unitSuggestionsOpen && filteredUnits.length > 0 && (
+                      <ul className="absolute top-full left-0 right-0 mt-1 max-h-36 overflow-y-auto bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 rounded shadow-lg z-50 text-sm">
+                        {filteredUnits.slice(0, 50).map((u) => (
+                          <li
+                            key={u}
+                            onMouseDown={() => { setUnit(u); setUnitSuggestionsOpen(false); }}
+                            className="px-2.5 py-1 cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-200 font-mono text-xs"
+                          >
+                            {u}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
                   </label>
                 </div>
               )}
@@ -281,103 +355,100 @@ export default function NewDatapointModal({ onClose, existingIds, initialId = ''
                 )}
               </label>
 
-              {/* Initialwert */}
-              <label className="flex flex-col gap-1">
-                <span className="text-xs font-medium text-gray-500 dark:text-gray-400">{isEn ? 'Initial value' : 'Initialwert'} <span className="text-gray-400 font-normal">({isEn ? 'optional' : 'optional'})</span></span>
-                <input
-                  type="text"
-                  value={initialValue}
-                  onChange={(e) => setInitialValue(e.target.value)}
-                  placeholder="0"
-                  className="px-2.5 py-1.5 text-sm rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none focus:ring-1 focus:ring-blue-400 dark:focus:ring-blue-500"
-                />
-              </label>
-
-              {/* Min / Max — nur bei State-Typ number */}
-              {stateType === 'number' && (
-                <div className="flex gap-3">
-                  <label className="flex flex-col gap-1 flex-1">
-                    <span className="text-xs font-medium text-gray-500 dark:text-gray-400">Min <span className="text-gray-400 font-normal">({isEn ? 'optional' : 'optional'})</span></span>
-                    <input
-                      type="number"
-                      value={min}
-                      onChange={(e) => setMin(e.target.value)}
-                      placeholder="0"
-                      className="px-2.5 py-1.5 h-[34px] text-sm rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none focus:ring-1 focus:ring-blue-400 dark:focus:ring-blue-500"
-                    />
-                  </label>
-                  <label className="flex flex-col gap-1 flex-1">
-                    <span className="text-xs font-medium text-gray-500 dark:text-gray-400">Max <span className="text-gray-400 font-normal">({isEn ? 'optional' : 'optional'})</span></span>
-                    <input
-                      type="number"
-                      value={max}
-                      onChange={(e) => setMax(e.target.value)}
-                      placeholder="100"
-                      className="px-2.5 py-1.5 h-[34px] text-sm rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none focus:ring-1 focus:ring-blue-400 dark:focus:ring-blue-500"
-                    />
-                  </label>
-                </div>
-              )}
+              {/* Initial value + Min/Max (Min/Max only for state type number) */}
+              <div className="flex gap-3">
+                <label className="flex flex-col gap-1 flex-1 min-w-0">
+                  <span className="text-xs font-medium text-gray-500 dark:text-gray-400">{isEn ? 'Initial value' : 'Initialwert'} <span className="text-gray-400 font-normal">({isEn ? 'optional' : 'optional'})</span></span>
+                  <input
+                    type="text"
+                    value={initialValue}
+                    onChange={(e) => setInitialValue(e.target.value)}
+                    placeholder="0"
+                    className="px-2.5 py-1.5 h-[34px] text-sm rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none focus:ring-1 focus:ring-blue-400 dark:focus:ring-blue-500"
+                  />
+                </label>
+                {stateType === 'number' && (
+                  <>
+                    <label className="flex flex-col gap-1 flex-1 min-w-0">
+                      <span className="text-xs font-medium text-gray-500 dark:text-gray-400">Min <span className="text-gray-400 font-normal">({isEn ? 'optional' : 'optional'})</span></span>
+                      <input
+                        type="number"
+                        value={min}
+                        onChange={(e) => setMin(e.target.value)}
+                        placeholder="0"
+                        className="px-2.5 py-1.5 h-[34px] text-sm rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none focus:ring-1 focus:ring-blue-400 dark:focus:ring-blue-500"
+                      />
+                    </label>
+                    <label className="flex flex-col gap-1 flex-1 min-w-0">
+                      <span className="text-xs font-medium text-gray-500 dark:text-gray-400">Max <span className="text-gray-400 font-normal">({isEn ? 'optional' : 'optional'})</span></span>
+                      <input
+                        type="number"
+                        value={max}
+                        onChange={(e) => setMax(e.target.value)}
+                        placeholder="100"
+                        className="px-2.5 py-1.5 h-[34px] text-sm rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none focus:ring-1 focus:ring-blue-400 dark:focus:ring-blue-500"
+                      />
+                    </label>
+                  </>
+                )}
+              </div>
 
               {/* Read / Write */}
-              <div className="flex gap-6">
-                <label className="flex items-center gap-2 cursor-pointer select-none">
-                  <input
-                    type="checkbox"
-                    checked={read}
-                    onChange={(e) => setRead(e.target.checked)}
-                    className="sr-only"
-                  />
-                  <span className={`w-4 h-4 rounded border flex items-center justify-center transition-colors ${
+              <div className="flex gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setRead(!read)}
+                  aria-pressed={read}
+                  title={isEn ? 'Readable' : 'Lesbar'}
+                  className={`flex items-center gap-1 px-2 py-1 rounded border text-[11px] transition-colors ${
                     read
-                      ? 'bg-blue-500 border-blue-500'
-                      : 'bg-gray-100 dark:bg-gray-700 border-gray-400 dark:border-gray-500'
-                  }`}>
-                    {read && <Check size={11} className="text-white" strokeWidth={3} />}
-                  </span>
-                  <span className="text-sm text-gray-700 dark:text-gray-200">{isEn ? 'Readable' : 'Lesbar'}</span>
-                </label>
-                <label className="flex items-center gap-2 cursor-pointer select-none">
-                  <input
-                    type="checkbox"
-                    checked={write}
-                    onChange={(e) => setWrite(e.target.checked)}
-                    className="sr-only"
-                  />
-                  <span className={`w-4 h-4 rounded border flex items-center justify-center transition-colors ${
+                      ? 'bg-blue-500/15 border-blue-400 text-blue-600 dark:text-blue-400 dark:border-blue-500'
+                      : 'bg-white dark:bg-gray-800 border-gray-300 dark:border-gray-600 text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700'
+                  }`}
+                >
+                  <Eye size={12} />
+                  {isEn ? 'Readable' : 'Lesbar'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setWrite(!write)}
+                  aria-pressed={write}
+                  title={isEn ? 'Writable' : 'Schreibbar'}
+                  className={`flex items-center gap-1 px-2 py-1 rounded border text-[11px] transition-colors ${
                     write
-                      ? 'bg-blue-500 border-blue-500'
-                      : 'bg-gray-100 dark:bg-gray-700 border-gray-400 dark:border-gray-500'
-                  }`}>
-                    {write && <Check size={11} className="text-white" strokeWidth={3} />}
-                  </span>
-                  <span className="text-sm text-gray-700 dark:text-gray-200">{isEn ? 'Writable' : 'Schreibbar'}</span>
-                </label>
+                      ? 'bg-blue-500/15 border-blue-400 text-blue-600 dark:text-blue-400 dark:border-blue-500'
+                      : 'bg-white dark:bg-gray-800 border-gray-300 dark:border-gray-600 text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700'
+                  }`}
+                >
+                  <Pencil size={12} />
+                  {isEn ? 'Writable' : 'Schreibbar'}
+                </button>
               </div>
             </>
           )}
+        </div>
 
-          {/* Error */}
-          {error && (
-            <p className="text-xs text-red-500 dark:text-red-400">{error}</p>
-          )}
-
-          {/* Footer */}
-          <div className="flex justify-end gap-2 pt-1">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-4 py-1.5 text-sm rounded border border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700"
-            >
-              {isEn ? 'Cancel' : 'Abbrechen'}
-            </button>
-            <button
-              type="submit"
-              disabled={createDatapoint.isPending}
-              className="px-4 py-1.5 text-sm rounded bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {createDatapoint.isPending ? (isEn ? 'Create…' : 'Anlegen…') : (isEn ? 'Create' : 'Anlegen')}
-            </button>
+          {/* Error + Footer */}
+          <div className="px-5 py-3 border-t border-gray-200 dark:border-gray-700 shrink-0 flex flex-col gap-2">
+            {error && (
+              <p className="text-xs text-red-500 dark:text-red-400">{error}</p>
+            )}
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={onClose}
+                className="px-4 py-1.5 text-sm rounded border border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700"
+              >
+                {isEn ? 'Cancel' : 'Abbrechen'}
+              </button>
+              <button
+                type="submit"
+                disabled={createDatapoint.isPending}
+                className="px-4 py-1.5 text-sm rounded bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {createDatapoint.isPending ? (isEn ? 'Create…' : 'Anlegen…') : (isEn ? 'Create' : 'Anlegen')}
+              </button>
+            </div>
           </div>
         </form>
     </Modal>
