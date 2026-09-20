@@ -21,9 +21,12 @@ for anyone who does not tick the box.
 
 Source is `iobroker.type-detector@3.0.5`. Its `patterns` object is **not
 exported** (the package exports only `Types` and `ChannelDetector`), so the table
-is produced once by evaluating that source range in a sandbox and committed. It is
-not a build step and not a runtime dependency: the 38 entries change rarely, and
-the curated parts (labels) would be overwritten by every regeneration.
+is produced by evaluating that source range in a sandbox and committed as data.
+The generator is committed too, as `scripts/gen-device-templates.mjs` — a one-off
+tool run by hand (like `scripts/freeze-probe.js`), **not** a build step and not a
+runtime dependency. type-detector is never added to `package.json`; the script is
+pointed at a tarball unpacked outside the repo. Rationale: the 38 entries change
+rarely, and the curated labels would be overwritten by an automatic regeneration.
 
 Which upstream fields carry over and why: type-detector is a *detector*, so its
 `role` entries are RegExps and useless for creating objects. The fields upstream
