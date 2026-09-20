@@ -450,7 +450,7 @@ Expected: `37 templates, 363 states -> …/src/utils/deviceTemplatesData.ts`
 - [ ] **Step 5: Run the test to verify it passes**
 
 Run: `npx vitest run src/utils/deviceTemplates.test.ts`
-Expected: PASS, 14 tests.
+Expected: PASS, 17 tests.
 
 If the count assertions fail, the upstream version resolved to something other than 3.0.5 — pin it and regenerate rather than adjusting the numbers.
 
