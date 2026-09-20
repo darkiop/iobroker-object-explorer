@@ -617,7 +617,7 @@ describe('hasBlockingError', () => {
 
   it('ignores an error on an unchecked row', () => {
     let rows = renameRow(initialSelection(dimmer, 'alias.0.Lamp', noIds), 'SET', 'a b', 'alias.0.Lamp', noIds);
-    rows = setRowChecked(rows, 'a b', false);
+    rows = setRowChecked(rows, 'SET', false); // addressed by source name, not the edited one
     expect(hasBlockingError(rows)).toBe(false);
   });
 });
@@ -635,7 +635,7 @@ Create `src/utils/templateSelection.ts`:
 ```ts
 import type { DeviceTemplate, TemplateState } from './deviceTemplates';
 import { templateStateId, templateCommon } from './deviceTemplates';
-import { isValidIoBrokerId } from './validation';
+import { isValidIdSegment } from './validation';
 import type { IoBrokerObjectCommon } from '../types/iobroker';
 
 /** One line in the device template picker. */
@@ -676,12 +676,18 @@ export function initialSelection(
   });
 }
 
-export function setRowChecked(rows: TemplateRow[], name: string, checked: boolean): TemplateRow[] {
-  return rows.map((r) => (r.name === name && !r.collision ? { ...r, checked } : r));
+/**
+ * Checks or unchecks one row, addressed by its **template state name** — not by
+ * its current display name, which the user can edit into a duplicate of another
+ * row's. Matching on the editable name would toggle both of them at once.
+ */
+export function setRowChecked(rows: TemplateRow[], sourceName: string, checked: boolean): TemplateRow[] {
+  return rows.map((r) => (r.source.name === sourceName && !r.collision ? { ...r, checked } : r));
 }
 
+/** Neither an errored nor a colliding row can be created, so "All" skips both. */
 export function setAllChecked(rows: TemplateRow[], checked: boolean): TemplateRow[] {
-  return rows.map((r) => ({ ...r, checked: checked ? !r.collision : false }));
+  return rows.map((r) => ({ ...r, checked: checked ? (!r.collision && r.error === undefined) : false }));
 }
 
 export function checkedCount(rows: TemplateRow[]): number {
@@ -715,7 +721,10 @@ export function revalidate(
 
   return rows.map((r) => {
     let error: TemplateRow['error'];
-    if (r.name.trim() === '' || !isValidIoBrokerId(templateStateId('x.0.y', r.name))) {
+    // A row's name is one ID segment, so dots are invalid here even though they
+    // are legal in a full id. Validating the segment alone also means a
+    // half-typed parent id cannot make every row look broken.
+    if (r.name.trim() === '' || !isValidIdSegment(r.name)) {
       error = 'invalid';
     } else if ((counts.get(r.name) ?? 0) > 1) {
       error = 'duplicate';
@@ -733,15 +742,20 @@ export function hasBlockingError(rows: TemplateRow[]): boolean {
 export function selectedCreateItems(rows: TemplateRow[], parentId: string): TemplateCreateItem[] {
   return rows
     .filter((r) => r.checked && r.error === undefined)
-    .map((r) => ({
-      id: templateStateId(parentId, r.name),
-      objectType: 'state' as const,
-      common: templateCommon(r.source, r.name),
-    }));
+    .map((r) => {
+      // isValidIdSegment trims before testing, so a padded name validates clean
+      // — the created object must not carry the padding.
+      const name = r.name.trim();
+      return {
+        id: templateStateId(parentId, name),
+        objectType: 'state' as const,
+        common: templateCommon(r.source, name),
+      };
+    });
 }
 ```
 
-Note on `revalidate`'s id check: it validates `x.0.y.<name>` rather than the real parent id so that an empty or half-typed parent id in the modal does not make every row look invalid. The real collision check separately requires a non-empty `parentId`.
+Note on the name check: a row's name is a single ID segment, so it goes through `isValidIdSegment` (`src/utils/validation.ts:17`, already used for the same "rename to one segment" case in `MoveDatapointModal.tsx:50`) rather than the full-id `isValidIoBrokerId`. Using the full-id check would accept a dotted name and quietly create a nested state instead of a flat one. The collision check is separate and requires a non-empty `parentId`, so a half-typed id marks nothing invalid.
 
 - [ ] **Step 4: Run the test to verify it passes**
 
@@ -1105,7 +1119,7 @@ describe('DeviceTemplatePicker', () => {
     const { onRowsChange } = renderPicker();
     fireEvent.click(screen.getByRole('checkbox', { name: 'ACTUAL' }));
     const rows = onRowsChange.mock.calls[0][0];
-    expect(rows.find((r: { name: string }) => r.name === 'ACTUAL').checked).toBe(true);
+    expect(rows.find((r: { source: { name: string } }) => r.source.name === 'ACTUAL').checked).toBe(true);
   });
 
   it('checks and unchecks everything', () => {
@@ -1196,7 +1210,7 @@ export default function DeviceTemplatePicker({
           aria-label={row.name}
           checked={row.checked}
           disabled={row.collision}
-          onChange={(e) => onRowsChange(setRowChecked(rows, row.name, e.target.checked))}
+          onChange={(e) => onRowsChange(setRowChecked(rows, row.source.name, e.target.checked))}
           className="shrink-0 disabled:opacity-40"
         />
         <input
