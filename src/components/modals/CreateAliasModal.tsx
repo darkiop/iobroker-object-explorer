@@ -89,7 +89,11 @@ export default function CreateAliasModal({ sourceId = '', sourceObj, existingIds
 
   useEffect(() => {
     const el = inputRef.current;
-    if (el) { el.focus(); const len = el.value.length; el.setSelectionRange(len, len); }
+    if (!el) return;
+    el.focus();
+    const len = el.value.length;
+    const lastDot = el.value.lastIndexOf('.');
+    el.setSelectionRange(lastDot >= 0 ? lastDot + 1 : 0, len);
   }, []);
 
 
