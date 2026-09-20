@@ -112,8 +112,8 @@ import { DEVICE_TEMPLATES, DEVICE_TEMPLATES_BY_KEY, templateStateId, templateCom
 import { isValidIoBrokerId } from './validation';
 
 describe('DEVICE_TEMPLATES catalog', () => {
-  it('holds the 38 templates that survive the defaultRole filter', () => {
-    expect(DEVICE_TEMPLATES).toHaveLength(38);
+  it('holds the 37 templates that survive both filters', () => {
+    expect(DEVICE_TEMPLATES).toHaveLength(37);
   });
 
   it('has no duplicate keys', () => {
@@ -123,6 +123,12 @@ describe('DEVICE_TEMPLATES catalog', () => {
 
   it('drops the chart pattern, which has no state with a defaultRole', () => {
     expect(DEVICE_TEMPLATES.some((t) => t.key === 'chart')).toBe(false);
+  });
+
+  it('drops the image pattern, which keeps only indicator states', () => {
+    // Upstream `image` is a URL plus maintenance flags. The URL state carries no
+    // defaultRole, so the filter leaves four indicators and nothing to create.
+    expect(DEVICE_TEMPLATES.some((t) => t.key === 'image')).toBe(false);
   });
 
   it('has no duplicate state name inside one template', () => {
@@ -149,11 +155,16 @@ describe('DEVICE_TEMPLATES catalog', () => {
     }
   });
 
-  // Not an invariant: `image` has no required state, because its required URL
-  // state carries no defaultRole. templateSelection's preselect rule covers it.
-  it('has exactly one template without a required state', () => {
-    const without = DEVICE_TEMPLATES.filter((t) => !t.states.some((s) => s.required));
-    expect(without.map((t) => t.key)).toEqual(['image']);
+  it('gives every template at least one required state', () => {
+    for (const t of DEVICE_TEMPLATES) {
+      expect(t.states.some((s) => s.required), `${t.key} has no required state`).toBe(true);
+    }
+  });
+
+  it('gives every template at least one non-indicator state', () => {
+    for (const t of DEVICE_TEMPLATES) {
+      expect(t.states.some((s) => !s.indicator), `${t.key} is all indicators`).toBe(true);
+    }
   });
 
   it('indexes by key', () => {
@@ -314,6 +325,10 @@ const entries = [];
 for (const [key, pat] of Object.entries(patterns)) {
   const states = (pat.states || []).filter((s) => s.defaultRole);
   if (!states.length) continue; // drops `chart`
+  // A pattern whose surviving states are all indicators can only create
+  // maintenance flags — no device, no value, nothing worth offering. Drops
+  // `image`, whose URL state is the substance and carries no defaultRole.
+  if (!states.some((s) => !s.indicator)) continue;
   const label = LABELS[key];
   if (!label) throw new Error(`No label curated for pattern key "${key}"`);
   const seen = new Set();
@@ -430,7 +445,7 @@ node "$REPO/scripts/gen-device-templates.mjs" ./package/index.js "$REPO/src/util
 cd "$REPO" && rm -rf "$TMP"
 ```
 
-Expected: `38 templates, 367 states -> …/src/utils/deviceTemplates.ts`
+Expected: `37 templates, 363 states -> …/src/utils/deviceTemplatesData.ts`
 
 - [ ] **Step 5: Run the test to verify it passes**
 
@@ -452,8 +467,8 @@ git commit -m "feat(templates): add generated device type catalog
 
 Derived from iobroker.type-detector@3.0.5's patterns object, which is not
 exported — the generator slices and sandbox-evaluates that source range.
-38 templates, 367 states; the chart pattern drops out because none of its
-states carries a defaultRole."
+37 templates, 363 states; `chart` drops out because no state of it carries
+a defaultRole, `image` because the ones that do are all indicators."
 ```
 
 ---
@@ -479,20 +494,12 @@ import {
 } from './templateSelection';
 
 const dimmer = DEVICE_TEMPLATES_BY_KEY.get('dimmer')!;
-const image = DEVICE_TEMPLATES_BY_KEY.get('image')!;
 const noIds = new Set<string>();
 
 describe('initialSelection', () => {
   it('checks the required states only', () => {
     const rows = initialSelection(dimmer, 'alias.0.Lamp', noIds);
     expect(rows.filter((r) => r.checked).map((r) => r.name)).toEqual(['SET']);
-  });
-
-  it('falls back to every non-indicator state when the template has no required one', () => {
-    const rows = initialSelection(image, 'alias.0.Cam', noIds);
-    const checked = rows.filter((r) => r.checked);
-    expect(checked.length).toBeGreaterThan(0);
-    expect(checked.every((r) => !r.source.indicator)).toBe(true);
   });
 
   it('keeps every state as a row, checked or not', () => {
@@ -654,21 +661,18 @@ function collides(name: string, parentId: string, existingIds: Set<string>): boo
 }
 
 /**
- * Rows for a freshly picked template. Every required state starts checked; a
- * template with no required state at all (only `image`, whose required URL state
- * carries no defaultRole) falls back to every non-indicator state, so it is not
- * offered as an empty selection.
+ * Rows for a freshly picked template, with the required states checked. Every
+ * template in the catalog has at least one — the generator drops the ones that
+ * do not, so there is no empty-selection case to guard here.
  */
 export function initialSelection(
   template: DeviceTemplate,
   parentId: string,
   existingIds: Set<string>
 ): TemplateRow[] {
-  const hasRequired = template.states.some((s) => s.required);
   return template.states.map((source) => {
     const collision = collides(source.name, parentId, existingIds);
-    const wanted = hasRequired ? source.required : !source.indicator;
-    return { name: source.name, source, checked: wanted && !collision, collision };
+    return { name: source.name, source, checked: source.required && !collision, collision };
   });
 }
 
@@ -742,7 +746,7 @@ Note on `revalidate`'s id check: it validates `x.0.y.<name>` rather than the rea
 - [ ] **Step 4: Run the test to verify it passes**
 
 Run: `npx vitest run src/utils/templateSelection.test.ts`
-Expected: PASS, 20 tests.
+Expected: PASS, 19 tests.
 
 - [ ] **Step 5: Type check and lint**
 

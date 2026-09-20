@@ -58,8 +58,12 @@ export interface DeviceTemplate {
 Generation rules:
 
 - States without `defaultRole` are dropped — upstream: *"only states WITH
-  defaultRole will show up in UI"*. This removes the `chart` pattern entirely,
-  leaving **38 templates with 367 states**.
+  defaultRole will show up in UI"*. This removes the `chart` pattern entirely.
+- A pattern whose surviving states are **all indicators** is dropped too: it
+  could only create maintenance flags (WORKING / UNREACH / LOWBAT / MAINTAIN /
+  ERROR), never a value. This removes `image`, whose substance is a `URL` state
+  that carries no `defaultRole`.
+- What is left: **37 templates with 363 states**.
 - Upstream `type` may list several (`'boolean,number'` on thermostat
   BOOST/POWER/PARTY) → first entry. Where upstream has neither `type` nor
   `defaultType`, the type is `'mixed'` (7 states: blinds/blindButtons/gate/lock
@@ -75,11 +79,12 @@ Helpers: `templateStateId(parentId, name)`, `templateCommon(state, name)`,
 
 Verified against the generated table; the tests assert them:
 
-- 38 templates, no duplicate `key`, no duplicate `name` within a template.
+- 37 templates, no duplicate `key`, no duplicate `name` within a template.
 - Every `role` non-empty, every generated id valid per `isValidIoBrokerId`.
-- **Not** "every template has a required state": `image` has none, because its
-  required `URL` state carries no `defaultRole`. The picker's preselect rule
-  below handles that case rather than the catalog dropping the template.
+- Every template has at least one `required` state and at least one
+  non-indicator state. Both hold by construction — the generator drops any
+  pattern that would violate the second, and no surviving pattern violates the
+  first. The picker relies on this: it has no empty-selection case.
 
 ## UI
 
@@ -91,8 +96,8 @@ directly below the object-type grid and above the ID field:
 - Ticked → device-type dropdown (38 entries, filter input) and the state picker.
 - Picker lists every template state: checkbox, inline-editable name, role, type,
   unit, write marker. Indicator states are grouped under a separator.
-- Preselect: all `required` states; for a template with no required state, all
-  non-indicator states.
+- Preselect: all `required` states. Every template has at least one, enforced by
+  the generator, so the preselection is never empty.
 - "All" / "None" buttons; header counts "4 of 9".
 - A row whose target id already exists in `existingIds` is marked and unchecked
   automatically, with a hint — not left to fail at submit.
