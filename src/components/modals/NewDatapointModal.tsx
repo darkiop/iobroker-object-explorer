@@ -367,30 +367,6 @@ export default function NewDatapointModal({ onClose, existingIds, initialId = ''
             </div>
           </div>
 
-          {(objectType === 'device' || objectType === 'channel') && (
-            <div className="flex flex-col gap-2 p-2 rounded border border-gray-200 dark:border-gray-700">
-              <label className="flex items-center gap-2 text-xs text-gray-600 dark:text-gray-300">
-                <input
-                  type="checkbox"
-                  checked={templateEnabled}
-                  onChange={(e) => setTemplateEnabled(e.target.checked)}
-                />
-                {isEn ? 'Use device type template' : 'Gerätetyp-Vorlage verwenden'}
-              </label>
-              {templateApplies && (
-                <DeviceTemplatePicker
-                  templateKey={templateKey}
-                  rows={templateRows}
-                  parentId={id.trim()}
-                  existingIds={existingIds}
-                  language={language}
-                  onTemplateChange={setTemplateKey}
-                  onRowsChange={setTemplateRows}
-                />
-              )}
-            </div>
-          )}
-
           {/* ID */}
           <div className="flex flex-col gap-1 relative">
             <span className="text-xs font-medium text-gray-500 dark:text-gray-400">ID <span className="text-red-500">*</span></span>
@@ -428,12 +404,6 @@ export default function NewDatapointModal({ onClose, existingIds, initialId = ''
             )}
           </div>
 
-          {templateApplies && id.trim() !== '' && selectedCreateItems(templateRows, id.trim()).length > 0 && (
-            <p className="text-xs text-gray-500 dark:text-gray-400">
-              {isEn ? 'Creates' : 'Legt an'}: {selectedCreateItems(templateRows, id.trim()).map((i) => i.id).join(', ')}
-            </p>
-          )}
-
           {/* Name */}
           <label className="flex flex-col gap-1">
             <span className="text-xs font-medium text-gray-500 dark:text-gray-400">Name <span className="text-red-500">*</span></span>
@@ -446,6 +416,36 @@ export default function NewDatapointModal({ onClose, existingIds, initialId = ''
               className="px-2.5 py-1.5 text-sm rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none focus:ring-1 focus:ring-blue-400 dark:focus:ring-blue-500"
             />
           </label>
+
+          {(objectType === 'device' || objectType === 'channel') && (
+            <div className="flex flex-col gap-2 p-2 rounded border border-gray-200 dark:border-gray-700">
+              <label className="flex items-center gap-2 text-xs text-gray-600 dark:text-gray-300">
+                <input
+                  type="checkbox"
+                  checked={templateEnabled}
+                  onChange={(e) => setTemplateEnabled(e.target.checked)}
+                />
+                {isEn ? 'Use device type template' : 'Gerätetyp-Vorlage verwenden'}
+              </label>
+              {templateApplies && (
+                <DeviceTemplatePicker
+                  templateKey={templateKey}
+                  rows={templateRows}
+                  parentId={id.trim()}
+                  existingIds={existingIds}
+                  language={language}
+                  onTemplateChange={setTemplateKey}
+                  onRowsChange={setTemplateRows}
+                />
+              )}
+            </div>
+          )}
+
+          {templateApplies && id.trim() !== '' && selectedCreateItems(templateRows, id.trim()).length > 0 && (
+            <p className="text-xs text-gray-500 dark:text-gray-400">
+              {isEn ? 'Creates' : 'Legt an'}: {selectedCreateItems(templateRows, id.trim()).map((i) => i.id).join(', ')}
+            </p>
+          )}
 
           {/* Alias target — only for alias.* IDs */}
           {isAlias && objectType === 'state' && (
