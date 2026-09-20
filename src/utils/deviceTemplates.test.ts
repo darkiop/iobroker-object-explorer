@@ -3,8 +3,8 @@ import { DEVICE_TEMPLATES, DEVICE_TEMPLATES_BY_KEY, templateStateId, templateCom
 import { isValidIoBrokerId } from './validation';
 
 describe('DEVICE_TEMPLATES catalog', () => {
-  it('holds the 38 templates that survive the defaultRole filter', () => {
-    expect(DEVICE_TEMPLATES).toHaveLength(38);
+  it('holds the 37 templates that survive the defaultRole and indicator-only filters', () => {
+    expect(DEVICE_TEMPLATES).toHaveLength(37);
   });
 
   it('has no duplicate keys', () => {
@@ -14,6 +14,12 @@ describe('DEVICE_TEMPLATES catalog', () => {
 
   it('drops the chart pattern, which has no state with a defaultRole', () => {
     expect(DEVICE_TEMPLATES.some((t) => t.key === 'chart')).toBe(false);
+  });
+
+  it('drops the image pattern, which keeps only indicator states', () => {
+    // Upstream `image` is a URL plus maintenance flags. The URL state carries no
+    // defaultRole, so the filter leaves four indicators and nothing to create.
+    expect(DEVICE_TEMPLATES.some((t) => t.key === 'image')).toBe(false);
   });
 
   it('has no duplicate state name inside one template', () => {
@@ -40,11 +46,16 @@ describe('DEVICE_TEMPLATES catalog', () => {
     }
   });
 
-  // Not an invariant: `image` has no required state, because its required URL
-  // state carries no defaultRole. templateSelection's preselect rule covers it.
-  it('has exactly one template without a required state', () => {
-    const without = DEVICE_TEMPLATES.filter((t) => !t.states.some((s) => s.required));
-    expect(without.map((t) => t.key)).toEqual(['image']);
+  it('gives every template at least one required state', () => {
+    for (const t of DEVICE_TEMPLATES) {
+      expect(t.states.some((s) => s.required), `${t.key} has no required state`).toBe(true);
+    }
+  });
+
+  it('gives every template at least one non-indicator state', () => {
+    for (const t of DEVICE_TEMPLATES) {
+      expect(t.states.some((s) => !s.indicator), `${t.key} is all indicators`).toBe(true);
+    }
   });
 
   it('indexes by key', () => {

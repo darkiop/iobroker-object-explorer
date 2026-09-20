@@ -231,17 +231,6 @@ export const DEVICE_TEMPLATES: DeviceTemplate[] = [
     ],
   },
   {
-    key: "image",
-    detectorType: "image",
-    label: {"en":"Image","de":"Bild"},
-    states: [
-      {"name":"UNREACH","role":"indicator.maintenance.unreach","type":"boolean","write":false,"read":true,"required":false,"indicator":true},
-      {"name":"LOWBAT","role":"indicator.maintenance.lowbat","type":"boolean","write":false,"read":true,"required":false,"indicator":true},
-      {"name":"MAINTAIN","role":"indicator.maintenance","type":"boolean","write":false,"read":true,"required":false,"indicator":true},
-      {"name":"ERROR","role":"indicator.error","type":"string","write":false,"read":true,"required":false,"indicator":true},
-    ],
-  },
-  {
     key: "info",
     detectorType: "info",
     label: {"en":"Info","de":"Info"},

@@ -128,6 +128,13 @@ for (const [key, pat] of Object.entries(patterns)) {
       return false;
     });
   if (!states.length) continue; // drops `chart`
+  // A pattern whose surviving states are all indicators can only create
+  // maintenance flags — no device, no value, nothing worth offering. Drops
+  // `image`, whose URL state is the substance and carries no defaultRole.
+  // LABELS keeps its `image` entry regardless: it costs nothing, and a future
+  // upstream release that gives URL a defaultRole brings the template back
+  // automatically instead of throwing on a missing label.
+  if (!states.some((s) => !s.indicator)) continue;
   const label = LABELS[key];
   if (!label) throw new Error(`No label curated for pattern key "${key}"`);
   const seen = new Map();
