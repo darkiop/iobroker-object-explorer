@@ -74,6 +74,14 @@ interface StateListProps {
   onVisibleIdsChange?: (ids: string[]) => void;
   dragEnabled?: boolean;
   onRowDrop?: (sourceId: string, targetPath: string) => void;
+  /**
+   * Bumped by the owner to expand every path group in this list. Used when a
+   * Source/Target link in the other pane navigates here: the target lands
+   * inside a collapsed group, so without this the pane shows nothing but the
+   * outermost separator row. Only a *change* of the number acts — the value
+   * the list mounts with is ignored, so groups still start collapsed.
+   */
+  expandGroupsSignal?: number;
 }
 
 
@@ -85,7 +93,7 @@ import { DEFAULT_COLS, BUILTIN_DEFAULT_WIDTHS, BUILTIN_MIN_WIDTHS, BUILTIN_MAX_W
 
 
 
-function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allObjectIds, exportIds, onNavigateTo, onOpenInOtherPanel, forceHideToolbarLabels, visibleColsOverride, onVisibleColsChange, groupByPathOverride, onToggleGroupByPathOverride, historyIds, smartIds, onVisibleIdsChange, dragEnabled = false, onRowDrop }: StateListProps, ref: React.ForwardedRef<StateListHandle>) {
+function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allObjectIds, exportIds, onNavigateTo, onOpenInOtherPanel, forceHideToolbarLabels, visibleColsOverride, onVisibleColsChange, groupByPathOverride, onToggleGroupByPathOverride, historyIds, smartIds, onVisibleIdsChange, dragEnabled = false, onRowDrop, expandGroupsSignal }: StateListProps, ref: React.ForwardedRef<StateListHandle>) {
   const { panelId, colFilters, handleColFilterChange: onColFilterChange, pattern, treeFilter, handleClearTreeFilter: onClearTreeFilter, fulltextEnabled, handleTreeScope, resetAllFilters, handleSearch } = usePanelContext();
   const { setFocusedPanel } = useCommands();
   // Also feeds the table-focus registry, so the drawer knows which list to
@@ -261,6 +269,14 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
   }
 
   useImperativeHandle(ref, () => ({ fitToContainer }), [fitToContainer]);
+
+  // Expand every group when the owner bumps the signal (see the prop's doc).
+  const prevExpandGroupsSeqRef = useRef(expandGroupsSignal);
+  useEffect(() => {
+    if (expandGroupsSignal === undefined || expandGroupsSignal === prevExpandGroupsSeqRef.current) return;
+    prevExpandGroupsSeqRef.current = expandGroupsSignal;
+    setCollapsedPrefixes(new Set());
+  }, [expandGroupsSignal, setCollapsedPrefixes]);
 
   useEffect(() => {
     if (!autoFitRef.current || ids.length === 0) return;
