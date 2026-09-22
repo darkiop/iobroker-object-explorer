@@ -134,12 +134,12 @@ function SelectionProbe() {
   return <div data-testid="probe">{`${selectedId ?? '-'}|${editorOpen ? 'open' : 'closed'}`}</div>;
 }
 
-function renderList(
+function listTree(
+  qc: QueryClient,
   props: Partial<Parameters<typeof StateList>[0]> = {},
   panelOverrides: Partial<PanelContextValue> = {},
 ) {
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const result = render(
+  return (
     <QueryClientProvider client={qc}>
       <UIContextProvider>
         <ToastProvider>
@@ -166,9 +166,21 @@ function renderList(
           </FilterContextProvider>
         </ToastProvider>
       </UIContextProvider>
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
-  return result;
+}
+
+function renderList(
+  props: Partial<Parameters<typeof StateList>[0]> = {},
+  panelOverrides: Partial<PanelContextValue> = {},
+) {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const { rerender, ...rest } = render(listTree(qc, props, panelOverrides));
+  return {
+    ...rest,
+    rerender: (nextProps: Partial<Parameters<typeof StateList>[0]> = {}) =>
+      rerender(listTree(qc, { ...props, ...nextProps }, panelOverrides)),
+  };
 }
 
 function tableContainer(): HTMLElement {
@@ -527,3 +539,28 @@ describe('StateListToolbar — per-pane search chip', () => {
   });
 });
 
+
+// A Source/Target link clicked in the other pane narrows this pane to the one
+// target id — which sits inside a collapsed group, so without the signal the
+// pane draws nothing but the outermost separator row.
+describe('StateList — expandGroupsSignal', () => {
+  function rowIds(root: HTMLElement): string[] {
+    return [...root.querySelectorAll<HTMLElement>('tbody tr[data-index]')].map((r) => r.textContent ?? '');
+  }
+
+  it('leaves groups collapsed on mount, whatever the signal value is', () => {
+    const { container: root } = renderList({ expandGroupsSignal: 7 });
+    expect(rowIds(root).length).toBe(1);
+  });
+
+  it('expands every group when the signal changes', () => {
+    const { container: root, rerender } = renderList({ expandGroupsSignal: 0 });
+    expect(rowIds(root).length).toBe(1);
+
+    rerender({ expandGroupsSignal: 1 });
+
+    const ids = rowIds(root);
+    expect(ids.length).toBeGreaterThan(1);
+    for (const id of IDS) expect(ids.some((t) => t.includes(id.split('.').pop()!))).toBe(true);
+  });
+});

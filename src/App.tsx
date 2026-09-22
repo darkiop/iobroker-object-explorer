@@ -501,11 +501,19 @@ function AppContent() {
     setP2TreeSearch('');
   }, [setP2Pattern]);
 
+  // A Source/Target link handing a single id to the *other* pane narrows that
+  // pane to one row — which sits inside a collapsed path group, so the pane
+  // would show nothing but the outermost separator. Bumping the signal expands
+  // the receiving list's groups so the target row is visible right away.
+  const [p1ExpandGroupsSeq, setP1ExpandGroupsSeq] = useState(0);
+  const [p2ExpandGroupsSeq, setP2ExpandGroupsSeq] = useState(0);
+
   const panel1OnNavigateTo = useCallback((ids: string[]) => {
     const { pane, targetId } = resolveNavigateTarget(ids, appSettings.panel2Open);
     if (pane === 'other') {
       setActivePanelIdx(1);
       setP2ColFilters((prev) => ({ ...prev, id: targetId }));
+      setP2ExpandGroupsSeq((s) => s + 1);
     } else {
       handleNavigateTo(ids);
     }
@@ -515,6 +523,7 @@ function AppContent() {
     const { targetId } = resolveNavigateTarget(ids, true);
     setActivePanelIdx(0);
     setColFilters((prev) => ({ ...prev, id: targetId }));
+    setP1ExpandGroupsSeq((s) => s + 1);
   }, [setColFilters]);
 
   const panel2PanelCtx: PanelContextValue = {
@@ -1085,6 +1094,7 @@ function AppContent() {
               allObjectIds={existingIds}
               exportIds={tableIds}
               onNavigateTo={panel1OnNavigateTo}
+              expandGroupsSignal={p1ExpandGroupsSeq}
               onOpenInOtherPanel={(pattern: string) => {
                 if (!appSettings.panel2Open) {
                   persistSettings({ ...appSettings, panel2Open: true });
@@ -1152,6 +1162,7 @@ function AppContent() {
                   allObjectIds={existingIds}
                   exportIds={p2TableIds}
                   onNavigateTo={panel2OnNavigateTo}
+                  expandGroupsSignal={p2ExpandGroupsSeq}
                   onOpenInOtherPanel={(pattern: string) => {
                     setActivePanelIdx(0);
                     handleSearch(pattern);
