@@ -8,6 +8,7 @@ import { getTypeColor } from '../../utils/typeColor';
 import { getRoleColor } from '../../utils/roleColor';
 import { validateNumberRange } from '../../utils/validation';
 import Modal from '../ui/Modal';
+import { parseStates, lookupStateLabel } from '../../utils/commonStates';
 
 interface ValueEditModalProps {
   id: string;
@@ -173,8 +174,11 @@ export default function ValueEditModal({ id, state, obj, onClose, language = 'en
   const jsonText = useMemo(() => getJsonText(state?.val), [state?.val]);
   const jsonTokens = useMemo(() => (jsonText ? tokenizeJson(jsonText) : []), [jsonText]);
   const htmlValue = isHtmlValue(state?.val) ? state.val : null;
-  const statesMap = obj?.common?.states;
-  const hasStates = statesMap && Object.keys(statesMap).length > 0;
+  const rawStates = obj?.common?.states;
+  // Parsed once per open, not per render branch — the dropdown, the label on
+  // the current value and the input-kind decision all read the same list.
+  const stateEntries = useMemo(() => parseStates(rawStates), [rawStates]);
+  const hasStates = stateEntries.length > 0;
 
   const valueInputKind: 'number' | 'text' | 'boolean' | 'json' | 'states' = useMemo(() => {
     if (hasStates) return 'states';
@@ -290,7 +294,7 @@ export default function ValueEditModal({ id, state, obj, onClose, language = 'en
                 <pre className="m-0 text-xs leading-5 whitespace-pre-wrap wrap-break-word font-mono text-gray-700 dark:text-gray-200">
                   {(() => {
                     const raw = valueToDraft(state?.val) || '—';
-                    const label = statesMap && state?.val !== null && state?.val !== undefined ? statesMap[String(state.val)] : undefined;
+                    const label = lookupStateLabel(rawStates, state?.val);
                     return label ? `${label} (${raw})` : raw;
                   })()}
                 </pre>
@@ -309,7 +313,7 @@ export default function ValueEditModal({ id, state, obj, onClose, language = 'en
                   autoFocus
                   className="w-full h-10 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm font-mono text-gray-800 dark:text-gray-100 px-3 focus:outline-none focus:ring-2 focus:ring-blue-500/40 disabled:opacity-60"
                 >
-                  {statesMap && Object.entries(statesMap).map(([key, label]) => (
+                  {stateEntries.map(({ key, label }) => (
                     <option key={key} value={key}>{label} ({key})</option>
                   ))}
                 </select>
