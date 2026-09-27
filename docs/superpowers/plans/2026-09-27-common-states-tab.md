@@ -1065,19 +1065,14 @@ Add below the `focusRow` state:
   }
 ```
 
-Then replace the component's whole `return (…)` block with this one. Raw mode
-replaces the rows, the empty state and the Add button; the toggle sits below
-either.
+Then wrap the existing render, without touching the row markup itself — the
+rows carry width and a11y fixes that a wholesale rewrite would undo.
+
+**a.** The rows/empty-state ternary becomes the tail of a three-way one. Insert
+the raw branch in front of it, so the chain reads `rawMode ? … : draft.length
+=== 0 ? … : …`:
 
 ```tsx
-  return (
-    <div className="flex-1 min-h-0 overflow-auto px-5 py-4">
-      <p className="text-xs text-gray-500 dark:text-gray-400 mb-3">
-        {isEn
-          ? 'Value list for this datapoint (common.states): the raw value on the left, the label shown for it on the right.'
-          : 'Werteliste dieses Datenpunkts (common.states): links der Rohwert, rechts die Bezeichnung dafür.'}
-      </p>
-
       {rawMode ? (
         <div className="flex flex-col gap-2 mb-3">
           <textarea
@@ -1094,86 +1089,14 @@ either.
           )}
         </div>
       ) : draft.length === 0 ? (
-        <div data-testid="states-empty" className="text-sm text-gray-500 dark:text-gray-400 mb-3">
-          {isEn ? 'No value list configured.' : 'Keine Werteliste konfiguriert.'}
-        </div>
-      ) : (
-        <div className="flex flex-col gap-1.5 mb-3">
-          <div className="flex items-center gap-2 text-xs uppercase tracking-wide text-gray-400 dark:text-gray-500">
-            <span className="w-32 shrink-0">{isEn ? 'Value' : 'Wert'}</span>
-            <span className="flex-1">{isEn ? 'Label' : 'Bezeichnung'}</span>
-            <span className="w-24 shrink-0" />
-          </div>
-          {draft.map((entry, index) => {
-            const issue = issueFor(index);
-            return (
-              <div key={index} className="flex items-center gap-2">
-                <input
-                  ref={focusIfPending(index)}
-                  data-testid={`states-key-${index}`}
-                  value={entry.key}
-                  onChange={(e) => patch(index, { key: e.target.value })}
-                  aria-label={isEn ? `Value ${index + 1}` : `Wert ${index + 1}`}
-                  className={`${inputCls} w-32 shrink-0 font-mono`}
-                />
-                <input
-                  data-testid={`states-label-${index}`}
-                  value={entry.label}
-                  onChange={(e) => patch(index, { label: e.target.value })}
-                  aria-label={isEn ? `Label ${index + 1}` : `Bezeichnung ${index + 1}`}
-                  className={`${inputCls} flex-1`}
-                />
-                <div className="w-24 shrink-0 flex items-center gap-1.5">
-                  {issue && (
-                    <span
-                      data-testid={`states-issue-${index}`}
-                      data-severity={issue.severity}
-                      title={isEn ? ISSUE_TEXT[issue.kind].en : ISSUE_TEXT[issue.kind].de}
-                      aria-label={isEn ? ISSUE_TEXT[issue.kind].en : ISSUE_TEXT[issue.kind].de}
-                      className={issue.severity === 'error' ? 'text-red-500 dark:text-red-400' : 'text-amber-500 dark:text-amber-400'}
-                    >
-                      {issue.severity === 'error' ? <AlertCircle size={14} /> : <AlertTriangle size={14} />}
-                    </span>
-                  )}
-                  {currentKey !== null && entry.key.trim() === currentKey && (
-                    <span
-                      data-testid={`states-current-${index}`}
-                      title={isEn ? 'Current value' : 'Aktueller Wert'}
-                      className="flex items-center gap-1 text-xs text-blue-500 dark:text-blue-400"
-                    >
-                      <CircleDot size={12} />
-                      {isEn ? 'current' : 'aktuell'}
-                    </span>
-                  )}
-                  <button
-                    type="button"
-                    data-testid={`states-delete-${index}`}
-                    onClick={() => remove(index)}
-                    title={isEn ? 'Remove entry' : 'Eintrag entfernen'}
-                    aria-label={isEn ? `Remove entry ${index + 1}` : `Eintrag ${index + 1} entfernen`}
-                    className="ml-auto p-1 rounded text-gray-400 hover:text-red-500 dark:hover:text-red-400 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
-                  >
-                    <Trash2 size={13} />
-                  </button>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
+```
 
-      {!rawMode && (
-        <button
-          type="button"
-          data-testid="states-add"
-          onClick={add}
-          className="flex items-center gap-1 px-2.5 py-1.5 text-xs rounded border border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
-        >
-          <Plus size={12} />
-          {isEn ? 'Add entry' : 'Eintrag hinzufügen'}
-        </button>
-      )}
+**b.** Wrap the existing Add button in `{!rawMode && ( … )}` — adding a row has
+no meaning while the JSON is the editing surface.
 
+**c.** Append the toggle as the last child, after the Add button:
+
+```tsx
       <label className="flex items-center gap-2 mt-4 text-xs text-gray-500 dark:text-gray-400 select-none">
         <input
           type="checkbox"
@@ -1183,8 +1106,6 @@ either.
         />
         {isEn ? 'Edit as JSON' : 'Als JSON bearbeiten'}
       </label>
-    </div>
-  );
 ```
 
 - [ ] **Step 4: Run the test to verify it passes**
