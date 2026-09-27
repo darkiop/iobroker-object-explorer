@@ -79,6 +79,16 @@ vi.mock('../tabs/AliasTab', () => ({
 vi.mock('../tabs/CustomTab', () => ({
   default: () => <div data-testid="custom-tab-content">Custom</div>,
 }))
+vi.mock('../tabs/StatesTab', () => ({
+  default: ({ draft, setDraft, onRawInvalidChange }: { draft: { key: string; label: string }[]; setDraft: (d: { key: string; label: string }[]) => void; onRawInvalidChange?: (invalid: boolean) => void }) => (
+    <div data-testid="states-tab-content">
+      <span data-testid="states-draft">{JSON.stringify(draft)}</span>
+      <button data-testid="states-make-duplicate" onClick={() => setDraft([{ key: '1', label: 'a' }, { key: '1', label: 'b' }])}>dup</button>
+      <button data-testid="states-clear" onClick={() => setDraft([])}>clear</button>
+      <button data-testid="states-raw-invalid" onClick={() => onRawInvalidChange?.(true)}>invalid</button>
+    </div>
+  ),
+}))
 vi.mock('../tabs/UsageTab', () => ({
   default: () => <div data-testid="usage-tab-content">Usage</div>,
 }))
@@ -430,5 +440,82 @@ describe('ObjectEditor — the other drafts follow the object too', () => {
     // Adopted, so still nothing to save — the old comparison rebuilt the alias
     // shape by hand and had to be kept in step with the derivation.
     expect(onDirtyChange).toHaveBeenLastCalledWith(false)
+  })
+})
+
+describe('ObjectEditor — States tab visibility', () => {
+  it('visible for a number state', () => {
+    renderEditor()
+    expect(screen.getByRole('button', { name: 'States' })).toBeDefined()
+  })
+
+  it('visible for a string state', () => {
+    renderEditor({ obj: makeObj(STATE_ID, { common: { name: 'Mode', type: 'string', read: true, write: true } }) })
+    expect(screen.getByRole('button', { name: 'States' })).toBeDefined()
+  })
+
+  it('NOT visible for a boolean state — the map is not evaluated there', () => {
+    renderEditor({ obj: makeObj(STATE_ID, { common: { name: 'Switch', type: 'boolean', read: true, write: true } }) })
+    expect(screen.queryByRole('button', { name: 'States' })).toBeNull()
+  })
+
+  it('NOT visible for a folder', () => {
+    renderEditor({ obj: makeObj(STATE_ID, { type: 'folder', common: { name: 'Folder' } }) })
+    expect(screen.queryByRole('button', { name: 'States' })).toBeNull()
+  })
+
+  it('clicking the States tab switches to its content', () => {
+    renderEditor()
+    fireEvent.click(screen.getByRole('button', { name: 'States' }))
+    expect(screen.getByTestId('states-tab-content')).toBeDefined()
+  })
+})
+
+describe('ObjectEditor — States tab draft', () => {
+  const legacyObj = makeObj(STATE_ID, {
+    common: { name: 'Mode', type: 'number', read: true, write: true, states: ['off', 'on'] },
+  })
+
+  it('seeds the draft from the legacy array form', () => {
+    renderEditor({ obj: legacyObj, initialTab: 'states' })
+    expect(screen.getByTestId('states-draft').textContent)
+      .toBe(JSON.stringify([{ key: '0', label: 'off' }, { key: '1', label: 'on' }]))
+  })
+
+  it('reports no unsaved changes for a legacy map that was only normalised for display', () => {
+    const onDirtyChange = vi.fn()
+    renderEditor({ obj: legacyObj, initialTab: 'states', onDirtyChange })
+    expect(onDirtyChange).toHaveBeenLastCalledWith(false)
+  })
+
+  it('Save writes the object form', () => {
+    renderEditor({ obj: legacyObj, initialTab: 'states' })
+    fireEvent.click(screen.getByRole('button', { name: /Save/ }))
+    const written = putMutate.mock.calls[0][0] as { obj: IoBrokerObject }
+    expect(written.obj.common.states).toEqual({ '0': 'off', '1': 'on' })
+    expect(toastSpy).toHaveBeenCalledWith('Saved', 'success')
+  })
+
+  it('Save removes common.states when the last entry is deleted', () => {
+    renderEditor({ obj: legacyObj, initialTab: 'states' })
+    fireEvent.click(screen.getByTestId('states-clear'))
+    fireEvent.click(screen.getByRole('button', { name: /Save/ }))
+    const written = putMutate.mock.calls[0][0] as { obj: IoBrokerObject }
+    expect('states' in written.obj.common).toBe(false)
+  })
+
+  it('Save is blocked while a duplicate key stands', () => {
+    renderEditor({ obj: legacyObj, initialTab: 'states' })
+    expect((screen.getByRole('button', { name: /Save/ }) as HTMLButtonElement).disabled).toBe(false)
+    fireEvent.click(screen.getByTestId('states-make-duplicate'))
+    expect((screen.getByRole('button', { name: /Save/ }) as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: /Save/ }))
+    expect(putMutate).not.toHaveBeenCalled()
+  })
+
+  it('Save is blocked while raw JSON does not parse', () => {
+    renderEditor({ obj: legacyObj, initialTab: 'states' })
+    fireEvent.click(screen.getByTestId('states-raw-invalid'))
+    expect((screen.getByRole('button', { name: /Save/ }) as HTMLButtonElement).disabled).toBe(true)
   })
 })
