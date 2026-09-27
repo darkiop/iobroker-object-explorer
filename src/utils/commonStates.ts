@@ -19,6 +19,9 @@ export interface StateEntry {
   label: string;
 }
 
+// Deliberately loose: `Number(key)` also accepts "1e3" and "0x1F". Real
+// ioBroker keys are plain integers, and tightening this buys nothing —
+// Task 3 reuses this helper for a validation warning, not a parser.
 const isNumericKey = (key: string) => key !== '' && Number.isFinite(Number(key));
 
 function parseStatesString(raw: string): StateEntry[] {
@@ -57,7 +60,10 @@ export function parseStates(raw: StatesRaw): StateEntry[] {
   // numeric order regardless of the source order. A mixed set keeps its order,
   // because there is no order to restore.
   if (entries.length > 1 && entries.every((entry) => isNumericKey(entry.key))) {
-    entries = [...entries].sort((a, b) => Number(a.key) - Number(b.key));
+    // `entries` is always a freshly allocated local array at this point, never
+    // a reference the caller holds, so sorting in place is safe — and worth
+    // it, since parseStates sits on a per-table-row hot path (Task 4).
+    entries.sort((a, b) => Number(a.key) - Number(b.key));
   }
   return entries;
 }

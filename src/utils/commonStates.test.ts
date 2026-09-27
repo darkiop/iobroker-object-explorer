@@ -1,9 +1,46 @@
 import { describe, it, expect } from 'vitest'
-import { parseStates, statesToValue } from './commonStates'
+import { parseStates, statesToValue, type StatesRaw } from './commonStates'
 
 describe('parseStates', () => {
   it('returns an empty list for a missing map', () => {
     expect(parseStates(undefined)).toEqual([])
+  })
+
+  it('returns an empty list for null', () => {
+    expect(parseStates(null as unknown as StatesRaw)).toEqual([])
+  })
+
+  it('returns an empty list for an empty array', () => {
+    expect(parseStates([])).toEqual([])
+  })
+
+  it('returns an empty list for an empty object', () => {
+    expect(parseStates({})).toEqual([])
+  })
+
+  it('returns an empty list for a value of an unsupported runtime type', () => {
+    // Unreachable through the declared `StatesRaw` type, but `common.states`
+    // arrives as a loosely cast runtime value, so the guard earns a test.
+    expect(parseStates(42 as unknown as StatesRaw)).toEqual([])
+  })
+
+  it('stringifies a non-string element in the array form', () => {
+    expect(parseStates([7, 'on'] as unknown as string[])).toEqual([
+      { key: '0', label: '7' },
+      { key: '1', label: 'on' },
+    ])
+  })
+
+  it('keeps two keys that trim to the same string as separate entries', () => {
+    // Deliberate: parseStates reports what the source holds, unfiltered.
+    // Flagging the collision is validateStates' job (Task 3), not this one's.
+    // (Integer-index keys enumerate before other string keys per ECMA-262
+    // OrdinaryOwnPropertyKeys, so '1' comes ahead of ' 1 ' here regardless of
+    // source order — the point of the test is the duplicate, not the order.)
+    expect(parseStates({ ' 1 ': 'a', '1': 'b' })).toEqual([
+      { key: '1', label: 'b' },
+      { key: '1', label: 'a' },
+    ])
   })
 
   it('reads the object form in source order', () => {
