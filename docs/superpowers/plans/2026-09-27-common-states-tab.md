@@ -102,9 +102,13 @@ describe('parseStates', () => {
 
   it('keeps a __proto__ key as data', () => {
     const raw = JSON.parse('{"__proto__":"evil","0":"off"}') as Record<string, string>
+    // Integer-index keys enumerate before other string keys no matter what
+    // order the source had (ECMA-262 OrdinaryOwnPropertyKeys), so `0` comes
+    // first here. What matters is that `__proto__` survives as an ordinary
+    // entry instead of reaching the prototype or being dropped.
     expect(parseStates(raw)).toEqual([
-      { key: '__proto__', label: 'evil' },
       { key: '0', label: 'off' },
+      { key: '__proto__', label: 'evil' },
     ])
   })
 })
