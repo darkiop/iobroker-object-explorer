@@ -65,7 +65,9 @@ export default function AliasTab({
           onChange={(e) => setAliasSeparateIds(e.target.checked)}
           className="sr-only peer"
         />
-        <span className={`w-4 h-4 rounded border flex items-center justify-center transition-colors ${aliasSeparateIds ? 'bg-amber-500 border-amber-500' : 'bg-white border-gray-300 dark:bg-gray-700 dark:border-gray-600'}`}>
+        {/* `peer-focus` is not decoration: the real input is `sr-only`, which
+            takes the browser's own focus ring with it (B-48). */}
+        <span className={`w-4 h-4 rounded border flex items-center justify-center transition-colors peer-focus:ring-1 peer-focus:ring-blue-400 dark:peer-focus:ring-blue-500 ${aliasSeparateIds ? 'bg-amber-500 border-amber-500' : 'bg-white border-gray-300 dark:bg-gray-700 dark:border-gray-600'}`}>
           {aliasSeparateIds && <Check size={11} className="text-white" strokeWidth={3} />}
         </span>
         <span className="text-xs text-gray-500 dark:text-gray-400">

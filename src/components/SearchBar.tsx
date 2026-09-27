@@ -36,7 +36,9 @@ function CheckToggle({ checked, onChange, label }: { checked: boolean; onChange:
   return (
     <label className="inline-flex items-center gap-1.5 text-xs text-gray-400 dark:text-gray-500 cursor-pointer select-none px-0.5 w-fit">
       <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="sr-only peer" />
-      <span className={`w-4 h-4 rounded border flex items-center justify-center transition-colors ${
+      {/* `peer-focus` is not decoration: the real input is `sr-only`, which
+          takes the browser's own focus ring with it (B-48). */}
+      <span className={`w-4 h-4 rounded border flex items-center justify-center transition-colors peer-focus:ring-1 peer-focus:ring-blue-400 dark:peer-focus:ring-blue-500 ${
         checked ? 'bg-blue-500 border-blue-500' : 'bg-gray-100 dark:bg-gray-700 border-gray-400 dark:border-gray-500'
       }`}>
         {checked && <Check size={11} className="text-white" strokeWidth={3} />}

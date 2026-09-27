@@ -96,7 +96,9 @@ function CustomSettingRow({ fieldKey, value, onChange }: { fieldKey: string; val
         <span className={labelCls}>{fieldKey}</span>
         <label className="inline-flex items-center gap-2 cursor-pointer select-none">
           <input type="checkbox" checked={value} onChange={(e) => onChange(e.target.checked)} className="sr-only peer" />
-          <span className={`w-4 h-4 rounded border flex items-center justify-center transition-colors ${value ? 'bg-blue-600 border-blue-600' : 'bg-white border-gray-300 dark:bg-gray-700 dark:border-gray-600'}`}>
+          {/* `peer-focus` is not decoration: the real input is `sr-only`, which
+              takes the browser's own focus ring with it (B-48). */}
+          <span className={`w-4 h-4 rounded border flex items-center justify-center transition-colors peer-focus:ring-1 peer-focus:ring-blue-400 dark:peer-focus:ring-blue-500 ${value ? 'bg-blue-600 border-blue-600' : 'bg-white border-gray-300 dark:bg-gray-700 dark:border-gray-600'}`}>
             {value && <Check size={11} className="text-white" strokeWidth={3} />}
           </span>
         </label>
