@@ -6,9 +6,9 @@
  *   ["off","on"]           array form  — the index is the value
  *   "0:off;1:on"           string form — semicolon-separated pairs
  *
- * Everything here is pure: the editor tab, the table's value cell and the
- * value dialog all read the map through these helpers, so the two legacy
- * encodings are understood in exactly one place.
+ * Everything here is pure: consumers read any of the three encodings and
+ * write back the object form through these helpers, so the two legacy
+ * encodings are understood — and produced — in exactly one place.
  */
 
 export type StatesRaw = Record<string, string> | string[] | string | undefined;

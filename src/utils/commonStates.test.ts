@@ -134,6 +134,10 @@ describe('statesToValue', () => {
     expect(statesToValue([{ key: '  ', label: 'x' }])).toBeUndefined()
   })
 
+  it('lets the last of two duplicate keys win — validateStates is what blocks the save', () => {
+    expect(statesToValue([{ key: '1', label: 'a' }, { key: '1', label: 'b' }])).toEqual({ '1': 'b' })
+  })
+
   it('writes a __proto__ key as data, not onto the prototype', () => {
     const out = statesToValue([{ key: '__proto__', label: 'evil' }])!
     expect(Object.prototype.hasOwnProperty.call(out, '__proto__')).toBe(true)
