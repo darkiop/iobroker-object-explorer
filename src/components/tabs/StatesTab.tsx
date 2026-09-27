@@ -272,7 +272,10 @@ export default function StatesTab({ draft, setDraft, issues, currentVal, languag
           onChange={toggleRaw}
           className="sr-only peer"
         />
-        <span className={`w-4 h-4 rounded border flex items-center justify-center transition-colors ${rawMode ? 'bg-amber-500 border-amber-500' : 'bg-white border-gray-300 dark:bg-gray-700 dark:border-gray-600'}`}>
+        {/* The real input is `sr-only`, which takes the browser's own focus
+            ring with it — `peer-focus` is what puts one back, or tabbing to
+            this toggle lands on nothing visible at all. */}
+        <span className={`w-4 h-4 rounded border flex items-center justify-center transition-colors peer-focus:ring-1 peer-focus:ring-blue-400 dark:peer-focus:ring-blue-500 ${rawMode ? 'bg-amber-500 border-amber-500' : 'bg-white border-gray-300 dark:bg-gray-700 dark:border-gray-600'}`}>
           {rawMode && <Check size={11} className="text-white" strokeWidth={3} />}
         </span>
         <span className="text-xs text-gray-500 dark:text-gray-400">
