@@ -1,0 +1,98 @@
+import { describe, it, expect, afterEach, vi } from 'vitest'
+import { useState } from 'react'
+import { render, screen, cleanup, fireEvent } from '@testing-library/react'
+import StatesTab from './StatesTab'
+import type { StateEntry, Issue } from '../../utils/commonStates'
+
+afterEach(() => cleanup())
+
+const TWO: StateEntry[] = [{ key: '0', label: 'off' }, { key: '1', label: 'on' }]
+
+/** Controlled render with a spy, for asserting what the tab asks for. */
+function renderTab(props: Partial<Parameters<typeof StatesTab>[0]> = {}) {
+  const setDraft = vi.fn()
+  const defaults: Parameters<typeof StatesTab>[0] = {
+    draft: TWO,
+    setDraft,
+    issues: [],
+    currentVal: undefined,
+    language: 'en',
+  }
+  render(<StatesTab {...defaults} {...props} />)
+  return { setDraft: (props.setDraft as typeof setDraft) ?? setDraft }
+}
+
+/** Stateful host, for asserting what the tab looks like after its own edit. */
+function Harness({ initial, issues = [], currentVal }: { initial: StateEntry[]; issues?: Issue[]; currentVal?: unknown }) {
+  const [draft, setDraft] = useState(initial)
+  return <StatesTab draft={draft} setDraft={setDraft} issues={issues} currentVal={currentVal} language="en" />
+}
+
+describe('StatesTab — rows', () => {
+  it('renders one row per entry', () => {
+    renderTab()
+    expect((screen.getByTestId('states-key-0') as HTMLInputElement).value).toBe('0')
+    expect((screen.getByTestId('states-label-0') as HTMLInputElement).value).toBe('off')
+    expect((screen.getByTestId('states-key-1') as HTMLInputElement).value).toBe('1')
+    expect((screen.getByTestId('states-label-1') as HTMLInputElement).value).toBe('on')
+  })
+
+  it('shows an empty state instead of a header when there are no entries', () => {
+    renderTab({ draft: [] })
+    expect(screen.getByTestId('states-empty')).toBeDefined()
+  })
+
+  it('editing a key reports the whole list back', () => {
+    const { setDraft } = renderTab()
+    fireEvent.change(screen.getByTestId('states-key-1'), { target: { value: '2' } })
+    expect(setDraft).toHaveBeenCalledWith([{ key: '0', label: 'off' }, { key: '2', label: 'on' }])
+  })
+
+  it('editing a label reports the whole list back', () => {
+    const { setDraft } = renderTab()
+    fireEvent.change(screen.getByTestId('states-label-0'), { target: { value: 'Aus' } })
+    expect(setDraft).toHaveBeenCalledWith([{ key: '0', label: 'Aus' }, { key: '1', label: 'on' }])
+  })
+
+  it('add appends an empty entry and focuses its key input', () => {
+    render(<Harness initial={TWO} />)
+    fireEvent.click(screen.getByTestId('states-add'))
+    expect((screen.getByTestId('states-key-2') as HTMLInputElement).value).toBe('')
+    expect(document.activeElement).toBe(screen.getByTestId('states-key-2'))
+  })
+
+  it('delete removes that row', () => {
+    render(<Harness initial={TWO} />)
+    fireEvent.click(screen.getByTestId('states-delete-0'))
+    expect((screen.getByTestId('states-key-0') as HTMLInputElement).value).toBe('1')
+    expect(screen.queryByTestId('states-key-1')).toBeNull()
+  })
+})
+
+describe('StatesTab — issues', () => {
+  it('marks a row carrying an error', () => {
+    renderTab({ issues: [{ index: 1, kind: 'duplicate-key', severity: 'error' }] })
+    expect(screen.getByTestId('states-issue-1').getAttribute('data-severity')).toBe('error')
+    expect(screen.getByTestId('states-issue-1').getAttribute('aria-label')).toBe('Duplicate key')
+    expect(screen.queryByTestId('states-issue-0')).toBeNull()
+  })
+
+  it('marks a row carrying only a warning', () => {
+    renderTab({ issues: [{ index: 0, kind: 'non-numeric-key', severity: 'warn' }] })
+    expect(screen.getByTestId('states-issue-0').getAttribute('data-severity')).toBe('warn')
+  })
+})
+
+describe('StatesTab — current value marker', () => {
+  it('marks the row whose key is the live value', () => {
+    renderTab({ currentVal: 1 })
+    expect(screen.queryByTestId('states-current-0')).toBeNull()
+    expect(screen.getByTestId('states-current-1')).toBeDefined()
+  })
+
+  it('marks nothing when there is no live value', () => {
+    renderTab({ currentVal: undefined })
+    expect(screen.queryByTestId('states-current-0')).toBeNull()
+    expect(screen.queryByTestId('states-current-1')).toBeNull()
+  })
+})
