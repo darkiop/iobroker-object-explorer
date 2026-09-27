@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Plus, Trash2, AlertTriangle, AlertCircle, CircleDot } from 'lucide-react';
 import { parseStates, statesToValue } from '../../utils/commonStates';
 import type { StateEntry, Issue, IssueKind } from '../../utils/commonStates';
@@ -19,9 +19,13 @@ export interface StatesTabProps {
   /** The live `state.val`, for the read-only "current" marker. */
   currentVal: unknown;
   language: 'en' | 'de';
+  /** Raised while raw mode holds text that does not parse. The editor blocks
+   *  Save on it: the draft still carries the last good parse, so saving now
+   *  would quietly persist something other than what is on screen. */
+  onRawInvalidChange?: (invalid: boolean) => void;
 }
 
-export default function StatesTab({ draft, setDraft, issues, currentVal, language }: StatesTabProps) {
+export default function StatesTab({ draft, setDraft, issues, currentVal, language, onRawInvalidChange }: StatesTabProps) {
   const isEn = language === 'en';
   // Focus is handed to the key input of a freshly added row. A ref rather than
   // state: the row that needs focus does not exist yet at the moment `add()`
@@ -40,8 +44,21 @@ export default function StatesTab({ draft, setDraft, issues, currentVal, languag
   const [rawText, setRawText] = useState('');
   const [rawError, setRawError] = useState<string | null>(null);
 
+  // The editor cannot see `rawError` on its own — it only holds the draft —
+  // so it needs an explicit signal to keep Save disabled while the textarea
+  // is unparsable and the draft still carries the last good parse.
+  useEffect(() => { onRawInvalidChange?.(rawError !== null); }, [rawError, onRawInvalidChange]);
+  // Switching editor tabs unmounts this component, and the editor must not be
+  // left with a Save button disabled by an error that is no longer on screen.
+  useEffect(() => () => onRawInvalidChange?.(false), [onRawInvalidChange]);
+
   function toggleRaw() {
     if (rawMode) { setRawMode(false); setRawError(null); return; }
+    // A plain JS object enumerates integer-like keys first, in ascending
+    // order, ahead of everything else in insertion order — so a draft mixing
+    // numeric and non-numeric keys (`foo`, `0`, `2`, an order parseStates
+    // leaves alone since it only sorts when every key is numeric) comes back
+    // reordered here, and reparsing any edit bakes that order into the draft.
     setRawText(JSON.stringify(statesToValue(draft) ?? {}, null, 2));
     setRawError(null);
     setRawMode(true);
@@ -60,8 +77,18 @@ export default function StatesTab({ draft, setDraft, issues, currentVal, languag
       setRawError(isEn ? 'Expected a JSON object of value → label.' : 'JSON-Objekt aus Wert → Bezeichnung erwartet.');
       return;
     }
+    if (Object.values(parsed).some((v) => v !== null && typeof v === 'object')) {
+      setRawError(isEn
+        ? 'Each label must be a plain value, not an object or list.'
+        : 'Jede Bezeichnung muss ein einfacher Wert sein, kein Objekt und keine Liste.');
+      return;
+    }
     setRawError(null);
     // A pasted map may carry numbers as labels; parseStates stringifies them.
+    // Duplicate keys cannot survive JSON.parse — the last one wins per the
+    // JSON spec — so a duplicate pasted here collapses silently and never
+    // reaches validateStates's duplicate-key error, unlike one typed in the
+    // rows.
     setDraft(parseStates(parsed as Record<string, string>));
   }
 

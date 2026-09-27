@@ -158,4 +158,39 @@ describe('StatesTab — raw JSON mode', () => {
     fireEvent.change(screen.getByTestId('states-raw'), { target: { value: '{"0":"off"}' } })
     expect(screen.queryByTestId('states-raw-error')).toBeNull()
   })
+
+  it('rejects a nested object as a label', () => {
+    const { setDraft } = renderTab()
+    fireEvent.click(screen.getByTestId('states-raw-toggle'))
+    fireEvent.change(screen.getByTestId('states-raw'), { target: { value: '{"0":{"nested":"x"}}' } })
+    expect(screen.getByTestId('states-raw-error')).toBeDefined()
+    expect(setDraft).not.toHaveBeenCalled()
+  })
+
+  it('accepts a numeric label and stringifies it', () => {
+    render(<Harness initial={TWO} />)
+    fireEvent.click(screen.getByTestId('states-raw-toggle'))
+    fireEvent.change(screen.getByTestId('states-raw'), { target: { value: '{"0":7}' } })
+    fireEvent.click(screen.getByTestId('states-raw-toggle'))
+    expect((screen.getByTestId('states-label-0') as HTMLInputElement).value).toBe('7')
+  })
+
+  it('reports an invalid raw edit to the host, and withdraws it on unmount', () => {
+    const onRawInvalidChange = vi.fn()
+    const { unmount } = render(
+      <StatesTab draft={TWO} setDraft={vi.fn()} issues={[]} currentVal={undefined} language="en" onRawInvalidChange={onRawInvalidChange} />
+    )
+    fireEvent.click(screen.getByTestId('states-raw-toggle'))
+    fireEvent.change(screen.getByTestId('states-raw'), { target: { value: '{' } })
+    expect(onRawInvalidChange).toHaveBeenLastCalledWith(true)
+    unmount()
+    expect(onRawInvalidChange).toHaveBeenLastCalledWith(false)
+  })
+
+  it('shows integer-like keys first, whatever order the rows had', () => {
+    render(<Harness initial={[{ key: 'foo', label: 'a' }, { key: '0', label: 'b' }]} />)
+    fireEvent.click(screen.getByTestId('states-raw-toggle'))
+    expect((screen.getByTestId('states-raw') as HTMLTextAreaElement).value)
+      .toBe(JSON.stringify({ '0': 'b', foo: 'a' }, null, 2))
+  })
 })
