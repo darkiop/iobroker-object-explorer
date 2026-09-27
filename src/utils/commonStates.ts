@@ -111,6 +111,10 @@ export interface Issue {
  * suspicious. A non-numeric key on a `number` datapoint is the warning case:
  * it is almost always a mistake, but an adapter may declare a type the keys do
  * not follow, and refusing to save would leave that map uneditable.
+ *
+ * The returned order is unspecified — a duplicate pair's later index is
+ * pushed before its earlier one — so callers must filter by `index` rather
+ * than rely on array position.
  */
 export function validateStates(entries: StateEntry[], commonType?: string): Issue[] {
   const issues: Issue[] = [];

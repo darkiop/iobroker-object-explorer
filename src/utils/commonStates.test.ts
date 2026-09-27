@@ -193,4 +193,23 @@ describe('validateStates', () => {
   it('reports no type warning when the type is unknown', () => {
     expect(validateStates([{ key: 'on', label: 'Ein' }], undefined)).toEqual([])
   })
+
+  it('flags the first index of a three-way duplicate only once', () => {
+    const issues = validateStates([
+      { key: '1', label: 'a' },
+      { key: '1', label: 'b' },
+      { key: '1', label: 'c' },
+    ])
+    const dupes = issues.filter((i) => i.kind === 'duplicate-key')
+    expect(dupes.filter((i) => i.index === 0)).toHaveLength(1)
+    expect(dupes.map((i) => i.index).sort()).toEqual([0, 1, 2])
+  })
+
+  it('lets one row carry both an error and a warning', () => {
+    const issues = validateStates([{ key: 'on', label: 'a' }, { key: 'on', label: 'b' }], 'number')
+    const row0 = issues.filter((i) => i.index === 0)
+    expect(row0.map((i) => i.kind).sort()).toEqual(['duplicate-key', 'non-numeric-key'])
+    expect(row0.find((i) => i.kind === 'duplicate-key')!.severity).toBe('error')
+    expect(row0.find((i) => i.kind === 'non-numeric-key')!.severity).toBe('warn')
+  })
 })
