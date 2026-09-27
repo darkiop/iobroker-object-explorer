@@ -22,7 +22,7 @@ export interface StateEntry {
 
 // Deliberately loose: `Number(key)` also accepts "1e3" and "0x1F". Real
 // ioBroker keys are plain integers, and tightening this buys nothing —
-// Task 3 reuses this helper for a validation warning, not a parser.
+// `validateStates` reuses this helper for a validation warning, not a parser.
 const isNumericKey = (key: string) => key !== '' && Number.isFinite(Number(key));
 
 function parseStatesString(raw: string): StateEntry[] {
@@ -63,7 +63,8 @@ export function parseStates(raw: StatesRaw): StateEntry[] {
   if (entries.length > 1 && entries.every((entry) => isNumericKey(entry.key))) {
     // `entries` is always a freshly allocated local array at this point, never
     // a reference the caller holds, so sorting in place is safe — and worth
-    // it, since parseStates sits on a per-table-row hot path (Task 4).
+    // it, since parseStates sits on a per-table-row hot path (the per-row
+    // label lookup in the table's Value column).
     entries.sort((a, b) => Number(a.key) - Number(b.key));
   }
   return entries;
@@ -157,9 +158,6 @@ export function lookupStateLabel(raw: StatesRaw, val: unknown): string | undefin
   if (raw === undefined || raw === null || val === undefined || val === null) return undefined;
   const key = String(val);
   if (typeof raw === 'object' && !Array.isArray(raw)) {
-    // Fast path: one own-property read, no allocation. This runs once per
-    // rendered row of a virtualized table, where the code it replaces was a
-    // plain index.
     if (Object.prototype.hasOwnProperty.call(raw, key)) return String(raw[key]).trim();
     // A miss means either the value is not in the map at all, or the map has a
     // whitespace-padded key that `parseStates` would trim to match. Falling

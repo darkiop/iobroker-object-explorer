@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Plus, Trash2, AlertTriangle, AlertCircle, CircleDot } from 'lucide-react';
+import { Plus, Trash2, AlertTriangle, AlertCircle, CircleDot, Check } from 'lucide-react';
 import { parseStates, statesToValue } from '../../utils/commonStates';
 import type { StateEntry, Issue, IssueKind } from '../../utils/commonStates';
 
@@ -264,14 +264,20 @@ export default function StatesTab({ draft, setDraft, issues, currentVal, languag
         </button>
       )}
 
-      <label className="flex items-center gap-2 mt-4 text-xs text-gray-500 dark:text-gray-400 select-none">
+      <label className="inline-flex items-center gap-2 mt-4 cursor-pointer select-none">
         <input
           type="checkbox"
           data-testid="states-raw-toggle"
           checked={rawMode}
           onChange={toggleRaw}
+          className="sr-only peer"
         />
-        {isEn ? 'Edit as JSON' : 'Als JSON bearbeiten'}
+        <span className={`w-4 h-4 rounded border flex items-center justify-center transition-colors ${rawMode ? 'bg-amber-500 border-amber-500' : 'bg-white border-gray-300 dark:bg-gray-700 dark:border-gray-600'}`}>
+          {rawMode && <Check size={11} className="text-white" strokeWidth={3} />}
+        </span>
+        <span className="text-xs text-gray-500 dark:text-gray-400">
+          {isEn ? 'Edit as JSON' : 'Als JSON bearbeiten'}
+        </span>
       </label>
     </div>
   );

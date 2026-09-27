@@ -2,7 +2,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 import { useEffect } from 'react'
 import { render, screen, fireEvent, cleanup } from '@testing-library/react'
 import type { IoBrokerObject } from '../../types/iobroker'
-import type { StateEntry } from '../../utils/commonStates'
+import type { StateEntry, Issue } from '../../utils/commonStates'
 
 // ── Stubs for hooks with network/context dependencies ──────────────────────
 
@@ -81,7 +81,7 @@ vi.mock('../tabs/AliasTab', () => ({
 vi.mock('../tabs/CustomTab', () => ({
   default: () => <div data-testid="custom-tab-content">Custom</div>,
 }))
-function StatesTabStub({ draft, setDraft, onRawInvalidChange }: { draft: StateEntry[]; setDraft: (d: StateEntry[]) => void; onRawInvalidChange?: (invalid: boolean) => void }) {
+function StatesTabStub({ draft, setDraft, issues, onRawInvalidChange }: { draft: StateEntry[]; setDraft: (d: StateEntry[]) => void; issues: Issue[]; onRawInvalidChange?: (invalid: boolean) => void }) {
   // Mirrors the real component's withdraw-on-unmount effect: switching away
   // from the States tab must not leave the editor's Save button disabled by
   // an error no longer on screen.
@@ -89,6 +89,7 @@ function StatesTabStub({ draft, setDraft, onRawInvalidChange }: { draft: StateEn
   return (
     <div data-testid="states-tab-content">
       <span data-testid="states-draft">{JSON.stringify(draft)}</span>
+      <span data-testid="states-issues">{JSON.stringify(issues)}</span>
       <button data-testid="states-make-duplicate" onClick={() => setDraft([{ key: '1', label: 'a' }, { key: '1', label: 'b' }])}>dup</button>
       <button data-testid="states-clear" onClick={() => setDraft([])}>clear</button>
       <button data-testid="states-raw-invalid" onClick={() => onRawInvalidChange?.(true)}>invalid</button>
@@ -579,5 +580,23 @@ describe('ObjectEditor — States tab draft', () => {
     )
 
     expect(screen.getByTestId('draft-stale-reload')).toBeDefined()
+  })
+
+  it('passes the datapoint type through, so a non-numeric key warns', () => {
+    renderEditor({
+      obj: makeObj(STATE_ID, { common: { name: 'Mode', type: 'number', read: true, write: true, states: { on: 'On' } } }),
+      initialTab: 'states',
+    })
+    expect(JSON.parse(screen.getByTestId('states-issues').textContent!)).toEqual([
+      { index: 0, kind: 'non-numeric-key', severity: 'warn' },
+    ])
+  })
+
+  it('does not block Save on a warning', () => {
+    renderEditor({
+      obj: makeObj(STATE_ID, { common: { name: 'Mode', type: 'number', read: true, write: true, states: { on: 'On' } } }),
+      initialTab: 'states',
+    })
+    expect((screen.getByRole('button', { name: /Save/ }) as HTMLButtonElement).disabled).toBe(false)
   })
 })

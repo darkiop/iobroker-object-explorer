@@ -133,32 +133,36 @@ then `putObject` with the whole object, `common.states` either set to
 not usable here — it merges, so a removed key would survive the write.
 
 **Save button.** The existing `disabled={putObject.isPending ||
-!SAVEABLE_TABS.has(tab)}` gains `|| (tab === 'states' && statesHasErrors)`,
-where `statesHasErrors` is derived from `validateStates` in the editor and
-passed to the tab as `issues` as well.
+!SAVEABLE_TABS.has(tab)}` gains `|| (tab === 'states' && statesSaveBlocked)`,
+where `statesSaveBlocked` is `statesHasErrors || statesRawInvalid` —
+`statesHasErrors` is derived from `validateStates` in the editor and passed to
+the tab as `issues` as well; `statesRawInvalid` is the raw-JSON-doesn't-parse
+signal the tab reports back via `onRawInvalidChange`.
 
 ## `src/components/tabs/StatesTab.tsx`
 
 Presentational only — no data hook, no mutation.
 
 ```
-Props: { draft: StateEntry[]; setDraft; issues: Issue[]; currentVal: unknown; language }
+Props: { draft: StateEntry[]; setDraft; issues: Issue[]; currentVal: unknown; language; onRawInvalidChange }
 ```
 
 ```
 Key      Label            
-[0    ]  [aus         ]  ● aktuell   🗑
-[1    ]  [ein         ]              🗑
-[2    ]  [automatik   ]  ⚠           🗑
+[0    ]  [aus         ]  ●   🗑
+[1    ]  [ein         ]      🗑
+[2    ]  [automatik   ]  ⚠   🗑
 [+ Eintrag hinzufügen]
 
 [ ] Als JSON bearbeiten
 ```
 
 A row is a key input, a label input, the marker slot and a delete button; an
-issue renders as an icon with a `Tooltip` carrying the reason. **Add entry**
-appends `{ key: '', label: '' }` and focuses the new key input. The marker is
-read-only: a filled dot plus "current" / "aktuell" on the row whose key equals
+issue renders as an icon carrying the reason via a native `title` +
+`aria-label`, not `ui/Tooltip` — no tab under `tabs/` uses that shell. **Add
+entry** appends `{ key: '', label: '' }` and focuses the new key input. The
+marker is read-only and icon-only (a filled dot, no "current" / "aktuell" text
+— it lost that to fit a narrow drawer) on the row whose key equals
 `String(currentVal)`, which comes from the editor's existing `useStateDetail`
 data. Writing values stays with `DetailsTab` and `ValueEditModal`. An empty map
 renders a hint plus the add button.
@@ -170,8 +174,12 @@ toggle would make switching modes count as an edit. The textarea is seeded from
 `setDraft(parseStates(parsed))`, an invalid one shows a local error line and
 leaves the draft alone. Switching editor tabs unmounts `StatesTab`, so raw mode
 and any unparsable intermediate text are lost while the canonical map survives
-in the draft. Accepted rather than lifted into `ObjectEditor` (where
-`CustomTab`'s `shownAdapters` lives) — nothing outside the tab needs it.
+in the draft. The toggle and text stay local rather than moving to
+`ObjectEditor` (where `CustomTab`'s `shownAdapters` lives) — but the *validity*
+of the raw text is not purely local: `ObjectEditor` must keep Save disabled
+while the textarea holds something unparsable, so the tab reports that one bit
+up via `onRawInvalidChange`, withdrawing it on unmount for the same reason tab
+switching must not leave Save disabled by an error no longer on screen.
 
 Strings are inline `isEn ? … : …` ternaries, the convention in the other tabs,
 not `utils/i18n.ts`.
