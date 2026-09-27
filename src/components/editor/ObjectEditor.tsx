@@ -162,6 +162,12 @@ export default function ObjectEditor({
   // Only where ioBroker evaluates the map. Same shape of gate as the alias
   // tab's `id.startsWith('alias.')`.
   const showStatesTab = obj.type === 'state' && (commonType === 'number' || commonType === 'string');
+  // The Details tab can change `common.type` under us, which can take the
+  // States tab's own button out of the tab bar. Leaving `tab` on 'states'
+  // would render a body nothing points at, so fall back to Details. A states
+  // map on a non-number/string datapoint has no meaning any more, so any
+  // pending draft is simply left behind rather than preserved or prompted for.
+  if (tab === 'states' && !showStatesTab) setTab('details');
 
   const [roomEnumId, setRoomEnumId] = useState<string | null>(() => {
     const hit = Object.keys(obj.enums ?? {}).find((enumId) => enumId.startsWith('enum.rooms.'));

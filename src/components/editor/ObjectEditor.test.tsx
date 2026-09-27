@@ -469,6 +469,23 @@ describe('ObjectEditor — States tab visibility', () => {
     fireEvent.click(screen.getByRole('button', { name: 'States' }))
     expect(screen.getByTestId('states-tab-content')).toBeDefined()
   })
+
+  it('falls back to Details when the type change removes the States tab', () => {
+    const numberObj = makeObj(STATE_ID, { common: { name: 'Mode', type: 'number', read: true, write: true } })
+    const { rerender } = renderEditor({ obj: numberObj, initialTab: 'states' })
+    expect(screen.getByTestId('states-tab-content')).toBeDefined()
+    rerender(
+      <ObjectEditor
+        id={STATE_ID}
+        obj={makeObj(STATE_ID, { common: { name: 'Mode', type: 'boolean', read: true, write: true } })}
+        onClose={vi.fn()}
+        language="en"
+      />
+    )
+    expect(screen.queryByTestId('states-tab-content')).toBeNull()
+    expect(screen.getByTestId('details-tab-content')).toBeDefined()
+    expect(screen.queryByRole('button', { name: 'States' })).toBeNull()
+  })
 })
 
 describe('ObjectEditor — States tab draft', () => {
