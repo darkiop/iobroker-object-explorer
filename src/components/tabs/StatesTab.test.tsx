@@ -193,4 +193,28 @@ describe('StatesTab — raw JSON mode', () => {
     expect((screen.getByTestId('states-raw') as HTMLTextAreaElement).value)
       .toBe(JSON.stringify({ '0': 'b', foo: 'a' }, null, 2))
   })
+
+  it('says so when the draft carries an error the JSON view cannot show', () => {
+    renderTab({ draft: [{ key: '', label: 'orphan' }], issues: [{ index: 0, kind: 'empty-key', severity: 'error' }] })
+    fireEvent.click(screen.getByTestId('states-raw-toggle'))
+    expect(screen.getByTestId('states-raw-row-errors')).toBeDefined()
+  })
+
+  it('follows a draft the host replaces underneath it', () => {
+    function Host() {
+      const [draft, setDraft] = useState<StateEntry[]>(TWO)
+      return (
+        <>
+          <button data-testid="host-reload" onClick={() => setDraft([{ key: '9', label: 'nine' }])}>reload</button>
+          <StatesTab draft={draft} setDraft={setDraft} issues={[]} currentVal={undefined} language="en" />
+        </>
+      )
+    }
+    render(<Host />)
+    fireEvent.click(screen.getByTestId('states-raw-toggle'))
+    fireEvent.change(screen.getByTestId('states-raw'), { target: { value: '{"0":"edited"}' } })
+    fireEvent.click(screen.getByTestId('host-reload'))
+    expect((screen.getByTestId('states-raw') as HTMLTextAreaElement).value)
+      .toBe(JSON.stringify({ '9': 'nine' }, null, 2))
+  })
 })

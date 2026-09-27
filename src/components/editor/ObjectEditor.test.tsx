@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
+import { useEffect } from 'react'
 import { render, screen, fireEvent, cleanup } from '@testing-library/react'
 import type { IoBrokerObject } from '../../types/iobroker'
+import type { StateEntry } from '../../utils/commonStates'
 
 // ── Stubs for hooks with network/context dependencies ──────────────────────
 
@@ -79,15 +81,22 @@ vi.mock('../tabs/AliasTab', () => ({
 vi.mock('../tabs/CustomTab', () => ({
   default: () => <div data-testid="custom-tab-content">Custom</div>,
 }))
-vi.mock('../tabs/StatesTab', () => ({
-  default: ({ draft, setDraft, onRawInvalidChange }: { draft: { key: string; label: string }[]; setDraft: (d: { key: string; label: string }[]) => void; onRawInvalidChange?: (invalid: boolean) => void }) => (
+function StatesTabStub({ draft, setDraft, onRawInvalidChange }: { draft: StateEntry[]; setDraft: (d: StateEntry[]) => void; onRawInvalidChange?: (invalid: boolean) => void }) {
+  // Mirrors the real component's withdraw-on-unmount effect: switching away
+  // from the States tab must not leave the editor's Save button disabled by
+  // an error no longer on screen.
+  useEffect(() => () => onRawInvalidChange?.(false), [onRawInvalidChange])
+  return (
     <div data-testid="states-tab-content">
       <span data-testid="states-draft">{JSON.stringify(draft)}</span>
       <button data-testid="states-make-duplicate" onClick={() => setDraft([{ key: '1', label: 'a' }, { key: '1', label: 'b' }])}>dup</button>
       <button data-testid="states-clear" onClick={() => setDraft([])}>clear</button>
       <button data-testid="states-raw-invalid" onClick={() => onRawInvalidChange?.(true)}>invalid</button>
     </div>
-  ),
+  )
+}
+vi.mock('../tabs/StatesTab', () => ({
+  default: StatesTabStub,
 }))
 vi.mock('../tabs/UsageTab', () => ({
   default: () => <div data-testid="usage-tab-content">Usage</div>,
@@ -534,5 +543,14 @@ describe('ObjectEditor — States tab draft', () => {
     renderEditor({ obj: legacyObj, initialTab: 'states' })
     fireEvent.click(screen.getByTestId('states-raw-invalid'))
     expect((screen.getByRole('button', { name: /Save/ }) as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('lets Save go again once the States tab is left and re-entered', () => {
+    renderEditor({ obj: legacyObj, initialTab: 'states' })
+    fireEvent.click(screen.getByTestId('states-raw-invalid'))
+    expect((screen.getByRole('button', { name: /Save/ }) as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: 'JSON' }))
+    fireEvent.click(screen.getByRole('button', { name: 'States' }))
+    expect((screen.getByRole('button', { name: /Save/ }) as HTMLButtonElement).disabled).toBe(false)
   })
 })

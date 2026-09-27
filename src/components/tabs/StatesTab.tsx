@@ -56,6 +56,21 @@ export default function StatesTab({ draft, setDraft, issues, currentVal, languag
   // a still-visible error would be withdrawn.
   useEffect(() => () => onRawInvalidChange?.(false), [onRawInvalidChange]);
 
+  // The editor can replace `draft` under us — the stale banner's "Discard and
+  // reload". The textarea has to follow, or it keeps showing (and the next
+  // keystroke re-commits) the text from before the reload. State, not a ref
+  // (React disallows reading a ref during render — the `seenEnums` block in
+  // ObjectEditor is the same idiom): tracks the exact array reference this tab
+  // last handed to `setDraft`, so an incoming draft that is what *we* just
+  // emitted (round-tripped through the parent's state) does not re-trigger a
+  // reformat mid-typing — only a draft that arrived from somewhere else does.
+  const [lastEmitted, setLastEmitted] = useState(draft);
+  if (rawMode && draft !== lastEmitted) {
+    setLastEmitted(draft);
+    setRawText(JSON.stringify(statesToValue(draft) ?? {}, null, 2));
+    setRawError(null);
+  }
+
   function toggleRaw() {
     if (rawMode) { setRawMode(false); setRawError(null); return; }
     // A plain JS object enumerates integer-like keys first, in ascending
@@ -66,6 +81,7 @@ export default function StatesTab({ draft, setDraft, issues, currentVal, languag
     setRawText(JSON.stringify(statesToValue(draft) ?? {}, null, 2));
     setRawError(null);
     setRawMode(true);
+    setLastEmitted(draft);
   }
 
   function onRawChange(text: string) {
@@ -93,7 +109,12 @@ export default function StatesTab({ draft, setDraft, issues, currentVal, languag
     // JSON spec — so a duplicate pasted here collapses silently and never
     // reaches validateStates's duplicate-key error, unlike one typed in the
     // rows.
-    setDraft(parseStates(parsed as Record<string, string>));
+    const next = parseStates(parsed as Record<string, string>);
+    // The host may hand this exact array straight back as the next `draft`
+    // prop, and the render-phase guard above must recognise it as its own
+    // round trip, not a foreign change.
+    setLastEmitted(next);
+    setDraft(next);
   }
 
   function focusIfPending(index: number) {
@@ -148,6 +169,13 @@ export default function StatesTab({ draft, setDraft, issues, currentVal, languag
           />
           {rawError && (
             <div data-testid="states-raw-error" className="text-xs text-red-500 dark:text-red-400">{rawError}</div>
+          )}
+          {!rawError && issues.some((issue) => issue.severity === 'error') && (
+            <div data-testid="states-raw-row-errors" className="text-xs text-amber-600 dark:text-amber-400">
+              {isEn
+                ? 'Some rows have errors that this view cannot show — switch back to the list to fix them.'
+                : 'Einige Zeilen haben Fehler, die diese Ansicht nicht zeigt — zum Beheben zurück zur Liste wechseln.'}
+            </div>
           )}
         </div>
       ) : draft.length === 0 ? (

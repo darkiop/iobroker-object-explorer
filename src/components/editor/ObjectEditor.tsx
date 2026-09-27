@@ -29,7 +29,7 @@ interface Props {
   onOpenHistory?: () => void;
   language?: 'en' | 'de';
   dateFormat?: 'de' | 'us' | 'iso';
-  initialTab?: 'details' | 'history' | 'json' | 'alias' | 'custom' | 'usage' | 'smartname' | 'states';
+  initialTab?: 'details' | 'history' | 'json' | 'alias' | 'states' | 'custom' | 'usage' | 'smartname';
   /** Called after a rename or move so the host can follow the object to its
    *  new id instead of closing. */
   onRelocated?: (newId: string) => void;
@@ -43,7 +43,7 @@ interface Props {
   onDirtyChange?: (dirty: boolean) => void;
 }
 
-type Tab = 'details' | 'history' | 'json' | 'alias' | 'custom' | 'usage' | 'smartname' | 'states';
+type Tab = 'details' | 'history' | 'json' | 'alias' | 'states' | 'custom' | 'usage' | 'smartname';
 
 /** The alias tab's editable state, kept as one value so "was it touched?" has
  *  an answer — see `useDerivedDraft`. */
@@ -64,7 +64,7 @@ const deepEqual = <T,>(a: T, b: T) => JSON.stringify(a) === JSON.stringify(b);
 // no draft of their own — the old full-screen dialog fell back to onClose()
 // on Save for those, but that fallback was deliberately dropped, so without
 // this the footer button just did nothing on those three tabs.
-const SAVEABLE_TABS: ReadonlySet<Tab> = new Set(['json', 'alias', 'custom', 'smartname', 'states']);
+const SAVEABLE_TABS: ReadonlySet<Tab> = new Set(['json', 'alias', 'states', 'custom', 'smartname']);
 
 export default function ObjectEditor({
   id, obj, onClose, onOpenHistory, language = 'en', dateFormat = 'de', initialTab,
@@ -143,12 +143,9 @@ export default function ObjectEditor({
   const smartName = useDerivedDraft(smartNameSource, deepEqual);
   const smartNameDraft = smartName.draft;
 
-  // States tab. `rawStates` is hoisted for the same reason `rawSmartName` is:
-  // an optional-chained member expression as a dependency is opaque to the
-  // compiler, which then cannot prove the memoization safe to keep.
+  // States tab. `rawStates` and `commonType` are hoisted for the same reason
+  // as `rawSmartName` above.
   const rawStates = obj.common?.states;
-  // Same hoisting reason as `rawSmartName`/`rawStates` above: an optional-chained
-  // member expression inline in a dependency array is opaque to the compiler.
   const commonType = obj.common?.type;
   const statesSource = useMemo(() => parseStates(rawStates), [rawStates]);
   const states = useDerivedDraft(statesSource, deepEqual);
@@ -159,14 +156,15 @@ export default function ObjectEditor({
   );
   const statesHasErrors = statesIssues.some((issue) => issue.severity === 'error');
   const [statesRawInvalid, setStatesRawInvalid] = useState(false);
+  const statesSaveBlocked = statesHasErrors || statesRawInvalid;
   // Only where ioBroker evaluates the map. Same shape of gate as the alias
   // tab's `id.startsWith('alias.')`.
   const showStatesTab = obj.type === 'state' && (commonType === 'number' || commonType === 'string');
   // The Details tab can change `common.type` under us, which can take the
   // States tab's own button out of the tab bar. Leaving `tab` on 'states'
-  // would render a body nothing points at, so fall back to Details. A states
-  // map on a non-number/string datapoint has no meaning any more, so any
-  // pending draft is simply left behind rather than preserved or prompted for.
+  // would render a body nothing points at, so fall back to Details. Nothing
+  // clears the draft itself, though — if the type flips back to number/string
+  // the tab reappears showing whatever was pending, untouched.
   if (tab === 'states' && !showStatesTab) setTab('details');
 
   const [roomEnumId, setRoomEnumId] = useState<string | null>(() => {
@@ -213,9 +211,9 @@ export default function ObjectEditor({
   const activeDraft =
     tab === 'json' ? json
     : tab === 'alias' ? aliasDraft
+    : tab === 'states' ? states
     : tab === 'custom' ? custom
     : tab === 'smartname' ? smartName
-    : tab === 'states' ? states
     : null;
 
   // Follow the object's enum membership — a different id, or a room/function
@@ -235,11 +233,11 @@ export default function ObjectEditor({
   const isDirty = useMemo(() => {
     if (tab === 'json') return draft !== serializedObj;
     if (tab === 'alias') return !deepEqual(alias, aliasSource);
+    if (tab === 'states') return !deepEqual(statesDraft, statesSource);
     if (tab === 'custom') return !deepEqual(customDraft, customSource);
     if (tab === 'smartname') {
       return !deepEqual(smartNameDraftToValue(smartNameDraft), rawSmartName);
     }
-    if (tab === 'states') return !deepEqual(statesDraft, statesSource);
     return false;
   }, [tab, draft, serializedObj, alias, aliasSource, customDraft, customSource, rawSmartName, smartNameDraft, statesDraft, statesSource]);
   useEffect(() => { onDirtyChange?.(isDirty); }, [isDirty, onDirtyChange]);
@@ -340,7 +338,7 @@ export default function ObjectEditor({
 
   function handleSaveStates() {
     // The button is disabled in this state; this is the belt to that braces.
-    if (statesHasErrors || statesRawInvalid) return;
+    if (statesSaveBlocked) return;
     states.markOwnChange();
     const value = statesToValue(statesDraft);
     const newCommon: IoBrokerObjectCommon = { ...obj.common };
@@ -353,16 +351,23 @@ export default function ObjectEditor({
     // survive the write.
     putObject.mutate({ id, obj: { ...obj, common: newCommon } }, {
       onSuccess: () => showToast(isEn ? 'Saved' : 'Gespeichert', 'success'),
-      onError: (err) => showToast((isEn ? 'Save failed: ' : 'Speichern fehlgeschlagen: ') + String(err), 'error'),
+      onError: (err) => {
+        // Nothing was written, so the next object change is somebody else's
+        // again — without this, useDerivedDraft reads the still-armed flag as
+        // "untouched" and a foreign change would silently overwrite the draft
+        // instead of raising the stale banner.
+        states.cancelOwnChange();
+        showToast((isEn ? 'Save failed: ' : 'Speichern fehlgeschlagen: ') + String(err), 'error');
+      },
     });
   }
 
   function handleSave() {
     if (tab === 'json') { handleSaveJson(); return; }
     if (tab === 'alias') { handleSaveAlias(); return; }
+    if (tab === 'states') { handleSaveStates(); return; }
     if (tab === 'custom') { handleSaveCustom(); return; }
     if (tab === 'smartname') { handleSaveSmartName(); return; }
-    if (tab === 'states') { handleSaveStates(); return; }
   }
 
   function handleSetRoom(nextRoomEnumId: string | null) {
@@ -581,6 +586,17 @@ export default function ObjectEditor({
               />
             )}
 
+            {tab === 'states' && (
+              <StatesTab
+                draft={statesDraft}
+                setDraft={states.setDraft}
+                issues={statesIssues}
+                currentVal={state?.val}
+                language={language}
+                onRawInvalidChange={setStatesRawInvalid}
+              />
+            )}
+
             {tab === 'custom' && (
               <CustomTab
                 language={language}
@@ -601,17 +617,6 @@ export default function ObjectEditor({
                 draft={smartNameDraft}
                 setDraft={smartName.setDraft}
                 language={language}
-              />
-            )}
-
-            {tab === 'states' && (
-              <StatesTab
-                draft={statesDraft}
-                setDraft={states.setDraft}
-                issues={statesIssues}
-                currentVal={state?.val}
-                language={language}
-                onRawInvalidChange={setStatesRawInvalid}
               />
             )}
 
@@ -678,7 +683,7 @@ export default function ObjectEditor({
               </button>
               <button
                 onClick={handleSave}
-                disabled={putObject.isPending || !SAVEABLE_TABS.has(tab) || (tab === 'states' && (statesHasErrors || statesRawInvalid))}
+                disabled={putObject.isPending || !SAVEABLE_TABS.has(tab) || (tab === 'states' && statesSaveBlocked)}
                 className="flex items-center gap-1.5 px-4 py-1.5 text-sm rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-medium transition-colors disabled:opacity-50"
               >
                 <Save size={14} />
