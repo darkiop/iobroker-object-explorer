@@ -553,4 +553,31 @@ describe('ObjectEditor — States tab draft', () => {
     fireEvent.click(screen.getByRole('button', { name: 'States' }))
     expect((screen.getByRole('button', { name: /Save/ }) as HTMLButtonElement).disabled).toBe(false)
   })
+
+  // A failed save must leave `markOwnChange` disarmed, or useDerivedDraft reads
+  // it as "the draft is untouched" and the next foreign change silently
+  // replaces the user's edits instead of raising the stale banner.
+  it('keeps a failed save from losing the draft to the next foreign change', () => {
+    putMutate.mockImplementationOnce((_vars: unknown, opts?: { onSuccess?: () => void; onError?: (err: unknown) => void }) => {
+      opts?.onError?.(new Error('network down'))
+    })
+    const { rerender } = render(
+      <ObjectEditor id={STATE_ID} obj={legacyObj} onClose={vi.fn()} language="en" initialTab="states" />,
+    )
+    fireEvent.click(screen.getByTestId('states-clear'))
+    fireEvent.click(screen.getByRole('button', { name: /Save/ }))
+
+    // A foreign change lands right after the failed save.
+    rerender(
+      <ObjectEditor
+        id={STATE_ID}
+        obj={makeObj(STATE_ID, { common: { name: 'Mode', type: 'number', read: true, write: true, states: { '0': 'closed', '1': 'open' } } })}
+        onClose={vi.fn()}
+        language="en"
+        initialTab="states"
+      />,
+    )
+
+    expect(screen.getByTestId('draft-stale-reload')).toBeDefined()
+  })
 })

@@ -217,4 +217,11 @@ describe('StatesTab — raw JSON mode', () => {
     expect((screen.getByTestId('states-raw') as HTMLTextAreaElement).value)
       .toBe(JSON.stringify({ '9': 'nine' }, null, 2))
   })
+
+  it('leaves the text alone while it is being typed', () => {
+    render(<Harness initial={TWO} />)
+    fireEvent.click(screen.getByTestId('states-raw-toggle'))
+    fireEvent.change(screen.getByTestId('states-raw'), { target: { value: '{"5":   "five"}' } })
+    expect((screen.getByTestId('states-raw') as HTMLTextAreaElement).value).toBe('{"5":   "five"}')
+  })
 })

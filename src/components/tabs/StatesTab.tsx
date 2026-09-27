@@ -12,6 +12,8 @@ const ISSUE_TEXT: Record<IssueKind, { en: string; de: string }> = {
 };
 
 export interface StatesTabProps {
+  /** Must be referentially stable while unchanged: raw mode reads a new array
+   *  reference as a foreign replacement and re-serialises the textarea. */
   draft: StateEntry[];
   setDraft: (entries: StateEntry[]) => void;
   /** Computed by the editor, which also gates Save on the errors in here. */
@@ -59,7 +61,8 @@ export default function StatesTab({ draft, setDraft, issues, currentVal, languag
   // The editor can replace `draft` under us — the stale banner's "Discard and
   // reload". The textarea has to follow, or it keeps showing (and the next
   // keystroke re-commits) the text from before the reload. State, not a ref
-  // (React disallows reading a ref during render — the `seenEnums` block in
+  // (a ref read during render is impure, and it does not participate in the
+  // render-phase-update mechanism this relies on — the `seenEnums` block in
   // ObjectEditor is the same idiom): tracks the exact array reference this tab
   // last handed to `setDraft`, so an incoming draft that is what *we* just
   // emitted (round-tripped through the parent's state) does not re-trigger a
