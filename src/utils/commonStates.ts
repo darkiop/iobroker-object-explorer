@@ -61,3 +61,32 @@ export function parseStates(raw: StatesRaw): StateEntry[] {
   }
   return entries;
 }
+
+/**
+ * The editor always writes the object form: the legacy encodings convert
+ * losslessly, nothing in the app or in ioBroker prefers them, and keeping the
+ * source encoding would mean three serializers and three test paths.
+ *
+ * @returns `undefined` for an empty map, so the caller deletes
+ *          `common.states` instead of writing `{}`.
+ */
+export function statesToValue(entries: StateEntry[]): Record<string, string> | undefined {
+  const out: Record<string, string> = {};
+  let written = 0;
+  for (const entry of entries) {
+    const key = entry.key.trim();
+    if (!key) continue;
+    // A key named `__proto__` has to land as data rather than reach the
+    // prototype — the rule utils/exportSchema.ts already applies to dynamic
+    // key writes. A duplicate key overwrites; validateStates blocks the save
+    // before that can happen silently.
+    Object.defineProperty(out, key, {
+      value: entry.label.trim(),
+      enumerable: true,
+      writable: true,
+      configurable: true,
+    });
+    written++;
+  }
+  return written > 0 ? out : undefined;
+}

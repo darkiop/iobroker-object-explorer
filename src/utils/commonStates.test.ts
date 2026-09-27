@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { parseStates } from './commonStates'
+import { parseStates, statesToValue } from './commonStates'
 
 describe('parseStates', () => {
   it('returns an empty list for a missing map', () => {
@@ -67,5 +67,44 @@ describe('parseStates', () => {
       { key: '0', label: 'off' },
       { key: '__proto__', label: 'evil' },
     ])
+  })
+})
+
+describe('statesToValue', () => {
+  it('serializes to the object form', () => {
+    expect(statesToValue([{ key: '0', label: 'off' }, { key: '1', label: 'on' }]))
+      .toEqual({ '0': 'off', '1': 'on' })
+  })
+
+  it('trims keys and labels', () => {
+    expect(statesToValue([{ key: ' 0 ', label: ' off ' }])).toEqual({ '0': 'off' })
+  })
+
+  it('drops an entry with an empty key', () => {
+    expect(statesToValue([{ key: '', label: 'orphan' }, { key: '1', label: 'on' }]))
+      .toEqual({ '1': 'on' })
+  })
+
+  it('keeps an empty label — ioBroker falls back to the raw value', () => {
+    expect(statesToValue([{ key: '0', label: '' }])).toEqual({ '0': '' })
+  })
+
+  it('returns undefined for an empty list so the caller deletes the field', () => {
+    expect(statesToValue([])).toBeUndefined()
+  })
+
+  it('returns undefined when every entry was dropped', () => {
+    expect(statesToValue([{ key: '  ', label: 'x' }])).toBeUndefined()
+  })
+
+  it('writes a __proto__ key as data, not onto the prototype', () => {
+    const out = statesToValue([{ key: '__proto__', label: 'evil' }])!
+    expect(Object.prototype.hasOwnProperty.call(out, '__proto__')).toBe(true)
+    expect(({} as Record<string, unknown>).evil).toBeUndefined()
+    expect(JSON.stringify(out)).toBe('{"__proto__":"evil"}')
+  })
+
+  it('round-trips the array form into the object form', () => {
+    expect(statesToValue(parseStates(['off', 'on']))).toEqual({ '0': 'off', '1': 'on' })
   })
 })
