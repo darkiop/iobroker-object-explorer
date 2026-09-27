@@ -7,8 +7,8 @@
  *   "0:off;1:on"           string form — semicolon-separated pairs
  *
  * Everything here is pure: consumers read any of the three encodings and
- * write back the object form through these helpers, so the two legacy
- * encodings are understood — and produced — in exactly one place.
+ * write back the object form through these helpers, so all three encodings
+ * are read — and the object form produced — in exactly one place.
  */
 
 export type StatesRaw = Record<string, string> | string[] | string | undefined;
@@ -95,4 +95,46 @@ export function statesToValue(entries: StateEntry[]): Record<string, string> | u
     written++;
   }
   return written > 0 ? out : undefined;
+}
+
+export type IssueKind = 'empty-key' | 'duplicate-key' | 'non-numeric-key';
+
+export interface Issue {
+  /** Index into the entry list the issue belongs to. */
+  index: number;
+  kind: IssueKind;
+  severity: 'error' | 'warn';
+}
+
+/**
+ * An `error` makes the map unusable and blocks the save; a `warn` is only
+ * suspicious. A non-numeric key on a `number` datapoint is the warning case:
+ * it is almost always a mistake, but an adapter may declare a type the keys do
+ * not follow, and refusing to save would leave that map uneditable.
+ */
+export function validateStates(entries: StateEntry[], commonType?: string): Issue[] {
+  const issues: Issue[] = [];
+  const firstSeenAt = new Map<string, number>();
+  entries.forEach((entry, index) => {
+    const key = entry.key.trim();
+    if (!key) {
+      issues.push({ index, kind: 'empty-key', severity: 'error' });
+      return;
+    }
+    const first = firstSeenAt.get(key);
+    if (first === undefined) {
+      firstSeenAt.set(key, index);
+    } else {
+      issues.push({ index, kind: 'duplicate-key', severity: 'error' });
+      // Mark the original too, or the user sees only half of the pair and has
+      // to guess which other row collides.
+      if (!issues.some((i) => i.index === first && i.kind === 'duplicate-key')) {
+        issues.push({ index: first, kind: 'duplicate-key', severity: 'error' });
+      }
+    }
+    if (commonType === 'number' && !isNumericKey(key)) {
+      issues.push({ index, kind: 'non-numeric-key', severity: 'warn' });
+    }
+  });
+  return issues;
 }

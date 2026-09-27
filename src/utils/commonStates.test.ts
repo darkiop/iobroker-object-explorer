@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { parseStates, statesToValue, type StatesRaw } from './commonStates'
+import { parseStates, statesToValue, validateStates, type StatesRaw } from './commonStates'
 
 describe('parseStates', () => {
   it('returns an empty list for a missing map', () => {
@@ -147,5 +147,50 @@ describe('statesToValue', () => {
 
   it('round-trips the array form into the object form', () => {
     expect(statesToValue(parseStates(['off', 'on']))).toEqual({ '0': 'off', '1': 'on' })
+  })
+})
+
+describe('validateStates', () => {
+  it('accepts a clean numeric map', () => {
+    expect(validateStates([{ key: '0', label: 'off' }, { key: '1', label: 'on' }], 'number')).toEqual([])
+  })
+
+  it('flags an empty key as an error', () => {
+    expect(validateStates([{ key: '', label: 'off' }])).toEqual([
+      { index: 0, kind: 'empty-key', severity: 'error' },
+    ])
+  })
+
+  it('flags both halves of a duplicate key', () => {
+    const issues = validateStates([
+      { key: '1', label: 'a' },
+      { key: '2', label: 'b' },
+      { key: '1', label: 'c' },
+    ])
+    expect(issues.filter((i) => i.kind === 'duplicate-key').map((i) => i.index).sort()).toEqual([0, 2])
+    expect(issues.every((i) => i.severity === 'error')).toBe(true)
+  })
+
+  it('compares duplicates on the trimmed key', () => {
+    const issues = validateStates([{ key: '1', label: 'a' }, { key: ' 1 ', label: 'b' }])
+    expect(issues.filter((i) => i.kind === 'duplicate-key')).toHaveLength(2)
+  })
+
+  it('warns — does not error — on a non-numeric key for a number datapoint', () => {
+    expect(validateStates([{ key: 'on', label: 'Ein' }], 'number')).toEqual([
+      { index: 0, kind: 'non-numeric-key', severity: 'warn' },
+    ])
+  })
+
+  it('does not warn about a non-numeric key for a string datapoint', () => {
+    expect(validateStates([{ key: 'on', label: 'Ein' }], 'string')).toEqual([])
+  })
+
+  it('does not treat an empty label as an issue', () => {
+    expect(validateStates([{ key: '0', label: '' }], 'number')).toEqual([])
+  })
+
+  it('reports no type warning when the type is unknown', () => {
+    expect(validateStates([{ key: 'on', label: 'Ein' }], undefined)).toEqual([])
   })
 })
