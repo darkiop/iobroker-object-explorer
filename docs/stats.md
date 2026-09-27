@@ -1,6 +1,6 @@
 # Project Metrics — ioBroker Object Explorer
 
-Measured at `HEAD` on 2026-09-27 (branch `feat/common-states-tab`). Every number
+Measured at `HEAD` on 2026-09-27 (branch `feat/common-states-tab`, at the commit that carries this file). Every number
 below comes from a command in the `refreshing-project-docs` skill — if one cannot
 be reproduced, that is a finding, not a licence to round.
 
@@ -16,7 +16,7 @@ be reproduced, that is a finding, not a licence to round.
 | React Query hooks (`useObjectQueries.ts`) | 27 exports |
 | API functions (`src/api/iobroker.ts`) | 103 exports (89 functions) |
 | TypeScript interfaces / types | 6 (in `src/types/iobroker.ts`) |
-| Test files | 60 (801 test cases) |
+| Test files | 60 (803 test cases) |
 
 > Line counts exclude `node_modules/`, `dist/`, and `.git/`.
 
@@ -52,7 +52,7 @@ git ls-files -z | grep -zE '\.(ts|tsx|js|cjs|mjs|css|html|json|yml|yaml|conf|sh|
 
 | Metric | Value |
 |---|---|
-| Total commits | 1 057 |
+| Total commits | 1 061 |
 | Project period | 20 Feb 2026 – 27 Sep 2026 (~31 weeks) |
 | Contributors | 1 (one address, `darkiop@gmail.com`, under two author names) |
 | `feat` commits | 395 |

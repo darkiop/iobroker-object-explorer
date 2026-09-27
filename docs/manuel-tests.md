@@ -383,6 +383,8 @@ Der **States**-Tab im Objekt-Editor (`common.states`, die Werte→Bezeichnung-Zu
 <tr><td>P7</td><td>Legacy-Kodierung zeigt Bezeichnungen</td><td>Einen Datenpunkt öffnen, dessen <code>common.states</code> als Array vorliegt (<code>["off","on"]</code>), Wert-Spalte in der Tabelle und den Werte-Dialog ansehen</td><td>Beide zeigen die Bezeichnung aus dem Array, nicht nur ein einzelnes Zeichen</td><td>⬜</td></tr>
 <tr><td>P8</td><td>Save gesperrt bei Fehler</td><td>Einen doppelten oder leeren Wert eintragen; danach im JSON-Modus denselben Zustand herstellen</td><td>„Speichern" ist ausgegraut; im JSON-Modus erscheint zusätzlich der Hinweistext, der auf die Liste zurückverweist</td><td>⬜</td></tr>
 <tr><td>P9</td><td>Minimale Drawer-Breite</td><td>Drawer auf die minimale Breite (ca. 25 %) ziehen, States-Tab öffnen</td><td>Nichts läuft über den Rand hinaus; das Bezeichnung-Feld bleibt bedienbar</td><td>⬜</td></tr>
+<tr><td>P10</td><td>Neue Bedienelemente in allen sechs Themes</td><td>States-Tab in <code>light</code>, <code>dark</code>, <code>abyss</code> und den drei Catppuccin-Themes öffnen, jeweils mit ein- und ausgeschaltetem „Als JSON bearbeiten"</td><td>Checkbox, Zeilenfelder, Fehler- und Hinweiszeile und der „aktuell"-Punkt sind in jedem Theme lesbar und passen zur Umgebung — keine weiße Systemzeichnung im dunklen Drawer</td><td>⬜</td></tr>
+<tr><td>P11</td><td>Stale-Banner trifft den Raw-Modus</td><td>States-Tab im JSON-Modus öffnen, Text ändern, das Objekt von außen ändern (zweites Fenster oder Adapter), dann im Banner „Verwerfen und neu laden" drücken</td><td>Das Textfeld zeigt danach die neu geladene Map, nicht mehr den Text von vorher; Speichern schreibt genau das, was zu sehen ist</td><td>⬜</td></tr>
 </tbody>
 </table>
 
