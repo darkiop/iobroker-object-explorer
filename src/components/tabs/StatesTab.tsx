@@ -75,10 +75,10 @@ export default function StatesTab({ draft, setDraft, issues, currentVal, languag
         </div>
       ) : (
         <div className="flex flex-col gap-1.5 mb-3">
-          <div className="flex items-center gap-2 text-xs uppercase tracking-wide text-gray-400 dark:text-gray-500">
+          <div aria-hidden="true" className="flex items-center gap-2 text-xs uppercase tracking-wide text-gray-400 dark:text-gray-500">
             <span className="w-32 shrink-0">{isEn ? 'Value' : 'Wert'}</span>
             <span className="flex-1">{isEn ? 'Label' : 'Bezeichnung'}</span>
-            <span className="w-24 shrink-0" />
+            <span className="w-16 shrink-0" />
           </div>
           {draft.map((entry, index) => {
             const issue = issueFor(index);
@@ -97,13 +97,14 @@ export default function StatesTab({ draft, setDraft, issues, currentVal, languag
                   value={entry.label}
                   onChange={(e) => patch(index, { label: e.target.value })}
                   aria-label={isEn ? `Label ${index + 1}` : `Bezeichnung ${index + 1}`}
-                  className={`${inputCls} flex-1`}
+                  className={`${inputCls} flex-1 min-w-0`}
                 />
-                <div className="w-24 shrink-0 flex items-center gap-1.5">
+                <div className="w-16 shrink-0 flex items-center gap-1.5">
                   {issue && (
                     <span
                       data-testid={`states-issue-${index}`}
                       data-severity={issue.severity}
+                      role="img"
                       title={isEn ? ISSUE_TEXT[issue.kind].en : ISSUE_TEXT[issue.kind].de}
                       aria-label={isEn ? ISSUE_TEXT[issue.kind].en : ISSUE_TEXT[issue.kind].de}
                       className={issue.severity === 'error' ? 'text-red-500 dark:text-red-400' : 'text-amber-500 dark:text-amber-400'}
@@ -114,11 +115,12 @@ export default function StatesTab({ draft, setDraft, issues, currentVal, languag
                   {currentKey !== null && entry.key.trim() === currentKey && (
                     <span
                       data-testid={`states-current-${index}`}
+                      role="img"
                       title={isEn ? 'Current value' : 'Aktueller Wert'}
-                      className="flex items-center gap-1 text-xs text-blue-500 dark:text-blue-400"
+                      aria-label={isEn ? 'Current value' : 'Aktueller Wert'}
+                      className="flex items-center text-blue-500 dark:text-blue-400"
                     >
                       <CircleDot size={12} />
-                      {isEn ? 'current' : 'aktuell'}
                     </span>
                   )}
                   <button

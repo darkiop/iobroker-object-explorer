@@ -95,4 +95,10 @@ describe('StatesTab — current value marker', () => {
     expect(screen.queryByTestId('states-current-0')).toBeNull()
     expect(screen.queryByTestId('states-current-1')).toBeNull()
   })
+
+  it('renders both an issue icon and the current marker on the same row', () => {
+    renderTab({ currentVal: 1, issues: [{ index: 1, kind: 'duplicate-key', severity: 'error' }] })
+    expect(screen.getByTestId('states-issue-1')).toBeDefined()
+    expect(screen.getByTestId('states-current-1')).toBeDefined()
+  })
 })
