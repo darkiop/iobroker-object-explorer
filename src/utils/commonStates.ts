@@ -142,3 +142,19 @@ export function validateStates(entries: StateEntry[], commonType?: string): Issu
   });
   return issues;
 }
+
+/**
+ * The label for one value, or `undefined` when the map has none.
+ *
+ * The object form is a single own-property read with no allocation: this runs
+ * once per rendered row of a virtualized table, where the code it replaces was
+ * a plain index. Only the two legacy encodings pay for `parseStates`.
+ */
+export function lookupStateLabel(raw: StatesRaw, val: unknown): string | undefined {
+  if (raw === undefined || raw === null || val === undefined || val === null) return undefined;
+  const key = String(val);
+  if (typeof raw === 'object' && !Array.isArray(raw)) {
+    return Object.prototype.hasOwnProperty.call(raw, key) ? String(raw[key]).trim() : undefined;
+  }
+  return parseStates(raw).find((entry) => entry.key === key)?.label;
+}

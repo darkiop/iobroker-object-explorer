@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { parseStates, statesToValue, validateStates, type StatesRaw } from './commonStates'
+import { parseStates, statesToValue, validateStates, lookupStateLabel, type StatesRaw } from './commonStates'
 
 describe('parseStates', () => {
   it('returns an empty list for a missing map', () => {
@@ -211,5 +211,37 @@ describe('validateStates', () => {
     expect(row0.map((i) => i.kind).sort()).toEqual(['duplicate-key', 'non-numeric-key'])
     expect(row0.find((i) => i.kind === 'duplicate-key')!.severity).toBe('error')
     expect(row0.find((i) => i.kind === 'non-numeric-key')!.severity).toBe('warn')
+  })
+})
+
+describe('lookupStateLabel', () => {
+  it('labels a value from the object form', () => {
+    expect(lookupStateLabel({ '0': 'off', '1': 'on' }, 1)).toBe('on')
+  })
+
+  it('labels a value from the array form', () => {
+    expect(lookupStateLabel(['off', 'on'], 1)).toBe('on')
+  })
+
+  it('labels a value from the string form', () => {
+    expect(lookupStateLabel('0:off;1:on', 0)).toBe('off')
+  })
+
+  it('matches booleans and numbers by their string form', () => {
+    expect(lookupStateLabel({ true: 'Ein', false: 'Aus' }, true)).toBe('Ein')
+  })
+
+  it('returns undefined for a value that is not in the map', () => {
+    expect(lookupStateLabel({ '0': 'off' }, 9)).toBeUndefined()
+  })
+
+  it('returns undefined for a missing map or a missing value', () => {
+    expect(lookupStateLabel(undefined, 1)).toBeUndefined()
+    expect(lookupStateLabel({ '0': 'off' }, null)).toBeUndefined()
+    expect(lookupStateLabel({ '0': 'off' }, undefined)).toBeUndefined()
+  })
+
+  it('does not read an inherited property', () => {
+    expect(lookupStateLabel({} as Record<string, string>, 'toString')).toBeUndefined()
   })
 })
