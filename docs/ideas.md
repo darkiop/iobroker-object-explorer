@@ -97,6 +97,7 @@ When a change is written back to ioBroker — immediately or on an explicit Save
 <tr><td><a href="#i--autosave-toggle-in-the-details-tab">I</a></td><td>Autosave toggle in the Details tab</td><td>A checkbox in the Details tab that turns the tab’s write-on-change behaviour off, collecting the fields into a draft that an explicit Save button commits</td><td><code>src/components/tabs/DetailsTab.tsx</code> — <code>saveField()</code> fires from <code>onChange</code>/<code>onBlur</code> per field (<a href="../src/components/tabs/DetailsTab.tsx#L229">DetailsTab.tsx:229</a>); the tab has no draft and never reports dirty, so <code>ObjectEditor</code>’s <code>isDirty</code>/<code>handleSave</code> skip it entirely (<a href="../src/components/editor/ObjectEditor.tsx#L135">ObjectEditor.tsx:135</a>)</td><td>⬜</td></tr>
 <tr><td><a href="#t--rethink-and-define-expert-mode">T</a></td><td>Rethink and define expert mode</td><td>Decide what expert mode <em>is</em>. Today there are two unrelated flags with the same name, the global one changes exactly one widget, and out of the box it cannot be toggled at all</td><td>Global <code>expertMode</code> lives outside <code>AppSettings</code> in its own <code>localStorage</code> key (<a href="../src/context/UIContext.tsx#L352">UIContext.tsx:352</a>), reaches only <a href="../src/components/cells/EditableValueCell.tsx#L67">EditableValueCell.tsx:67</a>, and its one toggle is the header wrench (<a href="../src/App.tsx#L581">App.tsx:581</a>) behind <code>showExpertButton</code>, which defaults to <strong>false</strong>. A second, unrelated <code>useState(false)</code> named <code>expertMode</code> sits in <a href="../src/components/editor/ObjectEditor.tsx#L69">ObjectEditor.tsx:69</a></td><td>⬜</td></tr>
 <tr><td><a href="#w--device-type-templates-when-creating-a-device">W</a></td><td>Device type templates when creating a device</td><td>Creating a <code>device</code> or <code>channel</code> can apply one of 37 ioBroker device types and create its states in one submit, instead of nine trips through the dialog</td><td><code>src/utils/deviceTemplatesData.ts</code> (generated from <code>iobroker.type-detector@3.0.5</code> by <code>scripts/gen-device-templates.mjs</code>) behind <code>src/utils/deviceTemplates.ts</code>, rules in <code>src/utils/templateSelection.ts</code>, UI in <code>src/components/modals/DeviceTemplatePicker.tsx</code>, write path <code>useCreateObjectsMany</code> in <code>src/hooks/useObjectMutations.ts</code></td><td>✅ 2026-09-20</td></tr>
+<tr><td><a href="#x--edit-commonstates-in-the-object-editor">X</a></td><td>Edit <code>common.states</code> in the object editor</td><td>A <strong>States</strong> tab that edits the value→label map as rows instead of raw JSON, reads all three ioBroker encodings and saves the object form</td><td><code>src/types/iobroker.ts</code> declares <code>states?: Record&lt;string, string&gt;</code> (<a href="../src/types/iobroker.ts#L23">iobroker.ts:23</a>) while ioBroker also accepts an array and a <code>"0:off;1:on"</code> string; the map is read at <a href="../src/components/cells/EditableValueCell.tsx#L166">EditableValueCell.tsx:166</a> and <a href="../src/components/modals/ValueEditModal.tsx#L176">ValueEditModal.tsx:176</a>, both assuming the object form, and written only by <code>templateCommon()</code> (<a href="../src/utils/deviceTemplates.ts#L30">deviceTemplates.ts:30</a>) — no editor anywhere</td><td>⬜</td></tr>
 </tbody>
 </table>
 
@@ -517,6 +518,39 @@ dimmer meant nine trips through it with the roles remembered by hand.
   question was answered here.
 
 Planned in: [superpowers/plans/2026-09-20-device-type-templates.md](superpowers/plans/2026-09-20-device-type-templates.md) — design: [superpowers/specs/2026-09-20-device-type-templates-design.md](superpowers/specs/2026-09-20-device-type-templates-design.md)
+
+### X — Edit `common.states` in the object editor
+
+`common.states` is the value→label map that makes an enumerated datapoint
+readable (`{"0":"off","1":"on"}`). The app reads it in two places
+(`EditableValueCell.tsx:166` for the Value column's label,
+`ValueEditModal.tsx:176-312` for the value dropdown) and writes it in exactly
+one (`templateCommon()`, when a device template creates a state — idea W).
+Nothing edits an existing map; that means hand-editing raw JSON in the editor's
+JSON tab.
+
+- **Three encodings, one assumption.** `src/types/iobroker.ts:23` declares
+  `Record<string, string>`, but ioBroker also accepts `["off","on"]` (index is
+  the value) and `"0:off;1:on"`. Both read sites index the object form
+  directly, so a legacy map renders no labels at all — widening the type and
+  routing both through one parser fixes that as a side effect.
+- **Why its own tab and not a Details field.** The map is a list of unknown
+  length with two fields per entry; the Details tab is a fixed grid of
+  single-value fields that writes per field on change. A draft tab with one Save
+  is the shape the Alias, Custom and SmartName tabs already have.
+- **Why the object form on save.** The two legacy encodings are lossless to
+  convert (an array's index becomes the key) and nothing in the app or in
+  ioBroker prefers them. Keeping the source encoding would mean three
+  serializers, three test paths, and legacy maps staying unreadable in the Value
+  column.
+- **Left out of scope:** setting a value from the tab (`DetailsTab` and
+  `ValueEditModal` own that), manual reordering (JS objects sort integer-like
+  keys ascending, so a hand order cannot survive a save), and applying one map
+  to sibling datapoints. A `boolean` state that already carries a map keeps the
+  JSON tab as its only editor — the type gate is what keeps the tab off folders
+  and devices.
+
+Design: [superpowers/specs/2026-09-27-common-states-tab-design.md](superpowers/specs/2026-09-27-common-states-tab-design.md)
 
 ## 2026-07-21 observations
 
