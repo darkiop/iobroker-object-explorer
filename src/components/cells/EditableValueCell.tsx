@@ -7,6 +7,7 @@ import { roleMatches } from '../../utils/roleMatch';
 import { getThresholdStatus } from '../statelist/StateListUtils';
 import TypeIcon from '../TypeIcon';
 import { Tooltip } from '../ui/Tooltip';
+import { lookupStateLabel } from '../../utils/commonStates';
 
 const EditableValueCell = React.memo(function EditableValueCell({
   id,
@@ -163,8 +164,7 @@ const EditableValueCell = React.memo(function EditableValueCell({
             try { const u = new URL(val); if (u.protocol === 'https:' || u.protocol === 'http:') safeHref = val; } catch { /* invalid URL */ }
             if (safeHref) return <Tooltip content={v}><a href={safeHref} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} className="text-blue-500 hover:text-blue-600 dark:text-blue-400 dark:hover:text-blue-300 underline truncate max-w-[120px] block">{v}</a></Tooltip>;
           }
-          const statesMap = obj?.common?.states;
-          const stateLabel = statesMap && val !== null && val !== undefined ? statesMap[String(val)] : undefined;
+          const stateLabel = lookupStateLabel(obj?.common?.states, val);
           const display = stateLabel
             ? `${stateLabel} (${v})`
             : unitSuffix ? `${v} ${unitSuffix}` : v;

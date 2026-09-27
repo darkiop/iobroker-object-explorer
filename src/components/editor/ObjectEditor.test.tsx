@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
+import { useEffect } from 'react'
 import { render, screen, fireEvent, cleanup } from '@testing-library/react'
 import type { IoBrokerObject } from '../../types/iobroker'
+import type { StateEntry, Issue } from '../../utils/commonStates'
 
 // ── Stubs for hooks with network/context dependencies ──────────────────────
 
@@ -78,6 +80,24 @@ vi.mock('../tabs/AliasTab', () => ({
 }))
 vi.mock('../tabs/CustomTab', () => ({
   default: () => <div data-testid="custom-tab-content">Custom</div>,
+}))
+function StatesTabStub({ draft, setDraft, issues, onRawInvalidChange }: { draft: StateEntry[]; setDraft: (d: StateEntry[]) => void; issues: Issue[]; onRawInvalidChange?: (invalid: boolean) => void }) {
+  // Mirrors the real component's withdraw-on-unmount effect: switching away
+  // from the States tab must not leave the editor's Save button disabled by
+  // an error no longer on screen.
+  useEffect(() => () => onRawInvalidChange?.(false), [onRawInvalidChange])
+  return (
+    <div data-testid="states-tab-content">
+      <span data-testid="states-draft">{JSON.stringify(draft)}</span>
+      <span data-testid="states-issues">{JSON.stringify(issues)}</span>
+      <button data-testid="states-make-duplicate" onClick={() => setDraft([{ key: '1', label: 'a' }, { key: '1', label: 'b' }])}>dup</button>
+      <button data-testid="states-clear" onClick={() => setDraft([])}>clear</button>
+      <button data-testid="states-raw-invalid" onClick={() => onRawInvalidChange?.(true)}>invalid</button>
+    </div>
+  )
+}
+vi.mock('../tabs/StatesTab', () => ({
+  default: StatesTabStub,
 }))
 vi.mock('../tabs/UsageTab', () => ({
   default: () => <div data-testid="usage-tab-content">Usage</div>,
@@ -430,5 +450,153 @@ describe('ObjectEditor — the other drafts follow the object too', () => {
     // Adopted, so still nothing to save — the old comparison rebuilt the alias
     // shape by hand and had to be kept in step with the derivation.
     expect(onDirtyChange).toHaveBeenLastCalledWith(false)
+  })
+})
+
+describe('ObjectEditor — States tab visibility', () => {
+  it('visible for a number state', () => {
+    renderEditor()
+    expect(screen.getByRole('button', { name: 'States' })).toBeDefined()
+  })
+
+  it('visible for a string state', () => {
+    renderEditor({ obj: makeObj(STATE_ID, { common: { name: 'Mode', type: 'string', read: true, write: true } }) })
+    expect(screen.getByRole('button', { name: 'States' })).toBeDefined()
+  })
+
+  it('NOT visible for a boolean state — the map is not evaluated there', () => {
+    renderEditor({ obj: makeObj(STATE_ID, { common: { name: 'Switch', type: 'boolean', read: true, write: true } }) })
+    expect(screen.queryByRole('button', { name: 'States' })).toBeNull()
+  })
+
+  it('NOT visible for a folder', () => {
+    renderEditor({ obj: makeObj(STATE_ID, { type: 'folder', common: { name: 'Folder' } }) })
+    expect(screen.queryByRole('button', { name: 'States' })).toBeNull()
+  })
+
+  it('clicking the States tab switches to its content', () => {
+    renderEditor()
+    fireEvent.click(screen.getByRole('button', { name: 'States' }))
+    expect(screen.getByTestId('states-tab-content')).toBeDefined()
+  })
+
+  it('falls back to Details when the type change removes the States tab', () => {
+    const numberObj = makeObj(STATE_ID, { common: { name: 'Mode', type: 'number', read: true, write: true } })
+    const { rerender } = renderEditor({ obj: numberObj, initialTab: 'states' })
+    expect(screen.getByTestId('states-tab-content')).toBeDefined()
+    rerender(
+      <ObjectEditor
+        id={STATE_ID}
+        obj={makeObj(STATE_ID, { common: { name: 'Mode', type: 'boolean', read: true, write: true } })}
+        onClose={vi.fn()}
+        language="en"
+      />
+    )
+    expect(screen.queryByTestId('states-tab-content')).toBeNull()
+    expect(screen.getByTestId('details-tab-content')).toBeDefined()
+    expect(screen.queryByRole('button', { name: 'States' })).toBeNull()
+  })
+})
+
+describe('ObjectEditor — States tab draft', () => {
+  const legacyObj = makeObj(STATE_ID, {
+    common: { name: 'Mode', type: 'number', read: true, write: true, states: ['off', 'on'] },
+  })
+
+  it('seeds the draft from the legacy array form', () => {
+    renderEditor({ obj: legacyObj, initialTab: 'states' })
+    expect(screen.getByTestId('states-draft').textContent)
+      .toBe(JSON.stringify([{ key: '0', label: 'off' }, { key: '1', label: 'on' }]))
+  })
+
+  it('reports no unsaved changes for a legacy map that was only normalised for display', () => {
+    const onDirtyChange = vi.fn()
+    renderEditor({ obj: legacyObj, initialTab: 'states', onDirtyChange })
+    expect(onDirtyChange).toHaveBeenLastCalledWith(false)
+  })
+
+  it('Save writes the object form', () => {
+    renderEditor({ obj: legacyObj, initialTab: 'states' })
+    fireEvent.click(screen.getByRole('button', { name: /Save/ }))
+    const written = putMutate.mock.calls[0][0] as { obj: IoBrokerObject }
+    expect(written.obj.common.states).toEqual({ '0': 'off', '1': 'on' })
+    expect(toastSpy).toHaveBeenCalledWith('Saved', 'success')
+  })
+
+  it('Save removes common.states when the last entry is deleted', () => {
+    renderEditor({ obj: legacyObj, initialTab: 'states' })
+    fireEvent.click(screen.getByTestId('states-clear'))
+    fireEvent.click(screen.getByRole('button', { name: /Save/ }))
+    const written = putMutate.mock.calls[0][0] as { obj: IoBrokerObject }
+    expect('states' in written.obj.common).toBe(false)
+  })
+
+  it('Save is blocked while a duplicate key stands', () => {
+    renderEditor({ obj: legacyObj, initialTab: 'states' })
+    expect((screen.getByRole('button', { name: /Save/ }) as HTMLButtonElement).disabled).toBe(false)
+    fireEvent.click(screen.getByTestId('states-make-duplicate'))
+    expect((screen.getByRole('button', { name: /Save/ }) as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: /Save/ }))
+    expect(putMutate).not.toHaveBeenCalled()
+  })
+
+  it('Save is blocked while raw JSON does not parse', () => {
+    renderEditor({ obj: legacyObj, initialTab: 'states' })
+    fireEvent.click(screen.getByTestId('states-raw-invalid'))
+    expect((screen.getByRole('button', { name: /Save/ }) as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('lets Save go again once the States tab is left and re-entered', () => {
+    renderEditor({ obj: legacyObj, initialTab: 'states' })
+    fireEvent.click(screen.getByTestId('states-raw-invalid'))
+    expect((screen.getByRole('button', { name: /Save/ }) as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: 'JSON' }))
+    fireEvent.click(screen.getByRole('button', { name: 'States' }))
+    expect((screen.getByRole('button', { name: /Save/ }) as HTMLButtonElement).disabled).toBe(false)
+  })
+
+  // A failed save must leave `markOwnChange` disarmed, or useDerivedDraft reads
+  // it as "the draft is untouched" and the next foreign change silently
+  // replaces the user's edits instead of raising the stale banner.
+  it('keeps a failed save from losing the draft to the next foreign change', () => {
+    putMutate.mockImplementationOnce((_vars: unknown, opts?: { onSuccess?: () => void; onError?: (err: unknown) => void }) => {
+      opts?.onError?.(new Error('network down'))
+    })
+    const { rerender } = render(
+      <ObjectEditor id={STATE_ID} obj={legacyObj} onClose={vi.fn()} language="en" initialTab="states" />,
+    )
+    fireEvent.click(screen.getByTestId('states-clear'))
+    fireEvent.click(screen.getByRole('button', { name: /Save/ }))
+
+    // A foreign change lands right after the failed save.
+    rerender(
+      <ObjectEditor
+        id={STATE_ID}
+        obj={makeObj(STATE_ID, { common: { name: 'Mode', type: 'number', read: true, write: true, states: { '0': 'closed', '1': 'open' } } })}
+        onClose={vi.fn()}
+        language="en"
+        initialTab="states"
+      />,
+    )
+
+    expect(screen.getByTestId('draft-stale-reload')).toBeDefined()
+  })
+
+  it('passes the datapoint type through, so a non-numeric key warns', () => {
+    renderEditor({
+      obj: makeObj(STATE_ID, { common: { name: 'Mode', type: 'number', read: true, write: true, states: { on: 'On' } } }),
+      initialTab: 'states',
+    })
+    expect(JSON.parse(screen.getByTestId('states-issues').textContent!)).toEqual([
+      { index: 0, kind: 'non-numeric-key', severity: 'warn' },
+    ])
+  })
+
+  it('does not block Save on a warning', () => {
+    renderEditor({
+      obj: makeObj(STATE_ID, { common: { name: 'Mode', type: 'number', read: true, write: true, states: { on: 'On' } } }),
+      initialTab: 'states',
+    })
+    expect((screen.getByRole('button', { name: /Save/ }) as HTMLButtonElement).disabled).toBe(false)
   })
 })

@@ -19,6 +19,7 @@ Legend: ✅ done · ⚠️ partial · ❌ open
 | [plans/2026-07-21-rest-api-auth.md](plans/2026-07-21-rest-api-auth.md) | ❌ open | no auth code in `src/api/iobroker.ts`; CLAUDE.md still states "no auth support" |
 | [specs/2026-07-21-optimization-performance.md](specs/2026-07-21-optimization-performance.md) | ⚠️ partial | merge of optimization-plan + performance-analysis, verified against the code; see the measures table below |
 | [specs/2026-07-21-i18n-language-files-design.md](specs/2026-07-21-i18n-language-files-design.md) | ❌ open | design only, no plan written yet |
+| [plans/2026-09-27-common-states-tab.md](plans/2026-09-27-common-states-tab.md) | ✅ done | `src/utils/commonStates.ts` + `.test.ts` (`parseStates`/`statesToValue`/`validateStates`/`lookupStateLabel`), `src/components/tabs/StatesTab.tsx` + `.test.tsx`, wired into `src/components/editor/ObjectEditor.tsx` (`showStatesTab`, `handleSaveStates`); `src/types/iobroker.ts:23` widened to all three encodings; `EditableValueCell.tsx` and `ValueEditModal.tsx` read through `lookupStateLabel`/`parseStates` instead of indexing the field directly |
 
 ### Moved to `done/` (2026-08-02)
 
