@@ -79,7 +79,12 @@ vi.mock('../tabs/AliasTab', () => ({
   ),
 }))
 vi.mock('../tabs/CustomTab', () => ({
-  default: () => <div data-testid="custom-tab-content">Custom</div>,
+  default: ({ setCustomDraft }: { setCustomDraft: (d: Record<string, unknown>) => void }) => (
+    <div data-testid="custom-tab-content">
+      Custom
+      <button data-testid="custom-touch" onClick={() => setCustomDraft({ 'history.0': { enabled: true } })}>touch</button>
+    </div>
+  ),
 }))
 function StatesTabStub({ draft, setDraft, issues, onRawInvalidChange }: { draft: StateEntry[]; setDraft: (d: StateEntry[]) => void; issues: Issue[]; onRawInvalidChange?: (invalid: boolean) => void }) {
   // Mirrors the real component's withdraw-on-unmount effect: switching away
@@ -598,5 +603,82 @@ describe('ObjectEditor — States tab draft', () => {
       initialTab: 'states',
     })
     expect((screen.getByRole('button', { name: /Save/ }) as HTMLButtonElement).disabled).toBe(false)
+  })
+})
+
+// B-46: three of the five save handlers armed `markOwnChange()` before their
+// write and never disarmed it when the write failed. `useDerivedDraft` reads an
+// armed flag as "the draft is untouched", so the next foreign change to the
+// object replaced the unsaved draft instead of keeping it and raising the stale
+// banner — the user lost the edit they had just failed to save. The JSON and
+// States handlers already did it correctly, and had the only two tests.
+describe('ObjectEditor — a failed save protects the draft', () => {
+  function failNextSave() {
+    putMutate.mockImplementationOnce((_vars: unknown, opts?: { onSuccess?: () => void; onError?: (err: unknown) => void }) => {
+      opts?.onError?.(new Error('network down'))
+    })
+  }
+
+  it('alias tab', () => {
+    failNextSave()
+    const { rerender } = render(
+      <ObjectEditor id={ALIAS_ID} obj={makeObj(ALIAS_ID)} onClose={vi.fn()} language="en" initialTab="alias" />,
+    )
+    fireEvent.change(screen.getByTestId('alias-id'), { target: { value: 'my.0.typed' } })
+    fireEvent.click(screen.getByRole('button', { name: /Save/ }))
+
+    rerender(
+      <ObjectEditor
+        id={ALIAS_ID}
+        obj={makeObj(ALIAS_ID, { common: { name: 'Temperature', type: 'number', read: true, write: true, alias: { id: 'someone.0.else' } } })}
+        onClose={vi.fn()}
+        language="en"
+        initialTab="alias"
+      />,
+    )
+
+    expect(screen.getByTestId('draft-stale-reload')).toBeDefined()
+  })
+
+  it('custom tab', () => {
+    failNextSave()
+    const { rerender } = render(
+      <ObjectEditor id={STATE_ID} obj={makeObj(STATE_ID)} onClose={vi.fn()} language="en" initialTab="custom" />,
+    )
+    fireEvent.click(screen.getByTestId('custom-touch'))
+    fireEvent.click(screen.getByRole('button', { name: /Save/ }))
+
+    rerender(
+      <ObjectEditor
+        id={STATE_ID}
+        obj={makeObj(STATE_ID, { common: { name: 'Temperature', type: 'number', read: true, write: true, custom: { 'sql.0': { enabled: true } } } })}
+        onClose={vi.fn()}
+        language="en"
+        initialTab="custom"
+      />,
+    )
+
+    expect(screen.getByTestId('draft-stale-reload')).toBeDefined()
+  })
+
+  it('smartname tab', () => {
+    failNextSave()
+    const { rerender } = render(
+      <ObjectEditor id={STATE_ID} obj={makeObj(STATE_ID)} onClose={vi.fn()} language="en" initialTab="smartname" />,
+    )
+    fireEvent.change(screen.getByPlaceholderText('e.g. Living Room Lamp'), { target: { value: 'Living Room Lamp' } })
+    fireEvent.click(screen.getByRole('button', { name: /Save/ }))
+
+    rerender(
+      <ObjectEditor
+        id={STATE_ID}
+        obj={makeObj(STATE_ID, { common: { name: 'Temperature', type: 'number', read: true, write: true, smartName: 'Somebody Else' } })}
+        onClose={vi.fn()}
+        language="en"
+        initialTab="smartname"
+      />,
+    )
+
+    expect(screen.getByTestId('draft-stale-reload')).toBeDefined()
   })
 })
