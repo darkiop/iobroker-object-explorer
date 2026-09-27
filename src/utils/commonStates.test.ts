@@ -244,4 +244,16 @@ describe('lookupStateLabel', () => {
   it('does not read an inherited property', () => {
     expect(lookupStateLabel({} as Record<string, string>, 'toString')).toBeUndefined()
   })
+
+  it('matches a whitespace-padded key, like parseStates does', () => {
+    expect(lookupStateLabel({ ' 1 ': 'on' }, 1)).toBe('on')
+  })
+
+  it('stringifies a non-string label on the fast path', () => {
+    expect(lookupStateLabel({ '1': 7 } as unknown as Record<string, string>, 1)).toBe('7')
+  })
+
+  it('returns undefined for an out-of-range array index', () => {
+    expect(lookupStateLabel(['off', 'on'], 5)).toBeUndefined()
+  })
 })

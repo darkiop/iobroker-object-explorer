@@ -8,7 +8,8 @@
  *
  * Everything here is pure: consumers read any of the three encodings and
  * write back the object form through these helpers, so all three encodings
- * are read — and the object form produced — in exactly one place.
+ * are read — and the object form produced — in exactly one place. `parseStates`
+ * serves the whole-list read; `lookupStateLabel` serves a single-value read.
  */
 
 export type StatesRaw = Record<string, string> | string[] | string | undefined;
@@ -148,13 +149,22 @@ export function validateStates(entries: StateEntry[], commonType?: string): Issu
  *
  * The object form is a single own-property read with no allocation: this runs
  * once per rendered row of a virtualized table, where the code it replaces was
- * a plain index. Only the two legacy encodings pay for `parseStates`.
+ * a plain index. A miss on that fast path falls through to `parseStates`, so a
+ * whitespace-padded key still matches — the two read paths must agree, and the
+ * array and string encodings always pay for `parseStates`.
  */
 export function lookupStateLabel(raw: StatesRaw, val: unknown): string | undefined {
   if (raw === undefined || raw === null || val === undefined || val === null) return undefined;
   const key = String(val);
   if (typeof raw === 'object' && !Array.isArray(raw)) {
-    return Object.prototype.hasOwnProperty.call(raw, key) ? String(raw[key]).trim() : undefined;
+    // Fast path: one own-property read, no allocation. This runs once per
+    // rendered row of a virtualized table, where the code it replaces was a
+    // plain index.
+    if (Object.prototype.hasOwnProperty.call(raw, key)) return String(raw[key]).trim();
+    // A miss means either the value is not in the map at all, or the map has a
+    // whitespace-padded key that `parseStates` would trim to match. Falling
+    // through keeps the two read paths agreeing instead of re-implementing the
+    // normalization here; it costs an allocation only on the miss.
   }
   return parseStates(raw).find((entry) => entry.key === key)?.label;
 }
