@@ -285,7 +285,12 @@ export default function ObjectEditor({
     custom.markOwnChange();
     putObject.mutate({ id, obj: { ...obj, common: { ...obj.common, custom: customDraft } } }, {
       onSuccess: () => showToast(isEn ? 'Saved' : 'Gespeichert', 'success'),
-      onError: (err) => showToast((isEn ? 'Save failed: ' : 'Speichern fehlgeschlagen: ') + String(err), 'error'),
+      onError: (err) => {
+        // Nothing was written, so the next object change is somebody else's
+        // again (B-46).
+        custom.cancelOwnChange();
+        showToast((isEn ? 'Save failed: ' : 'Speichern fehlgeschlagen: ') + String(err), 'error');
+      },
     });
   }
 
@@ -317,7 +322,12 @@ export default function ObjectEditor({
     }
     putObject.mutate({ id, obj: { ...obj, common: newCommon } }, {
       onSuccess: () => showToast(isEn ? 'Saved' : 'Gespeichert', 'success'),
-      onError: (err) => showToast((isEn ? 'Save failed: ' : 'Speichern fehlgeschlagen: ') + String(err), 'error'),
+      onError: (err) => {
+        // Nothing was written, so the next object change is somebody else's
+        // again (B-46).
+        aliasDraft.cancelOwnChange();
+        showToast((isEn ? 'Save failed: ' : 'Speichern fehlgeschlagen: ') + String(err), 'error');
+      },
     });
   }
 
@@ -332,7 +342,12 @@ export default function ObjectEditor({
     }
     putObject.mutate({ id, obj: { ...obj, common: newCommon } }, {
       onSuccess: () => showToast(isEn ? 'Saved' : 'Gespeichert', 'success'),
-      onError: (err) => showToast((isEn ? 'Save failed: ' : 'Speichern fehlgeschlagen: ') + String(err), 'error'),
+      onError: (err) => {
+        // Nothing was written, so the next object change is somebody else's
+        // again (B-46).
+        smartName.cancelOwnChange();
+        showToast((isEn ? 'Save failed: ' : 'Speichern fehlgeschlagen: ') + String(err), 'error');
+      },
     });
   }
 
