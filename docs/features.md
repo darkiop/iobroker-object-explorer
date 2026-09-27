@@ -99,9 +99,10 @@
 - **JSON** tab: full JSON view with raw editor and syntax-error display; saved via PUT
 - **Alias** tab: set or clear target ID, read and write formulas; separate read/write IDs
 - **Custom** tab: adapter-specific settings (`common.custom`)
+- **States** tab: edits `common.states`, the value→label map for an enumerated datapoint, as rows of value + label (add/delete) with a read-only marker on the row matching the live value; only shown for a `state` object whose `common.type` is `number` or `string`. An "Edit as JSON" toggle swaps the rows for a textarea of the same map for pasting a whole enum; reads all three encodings ioBroker accepts (object, array, `"0:off;1:on"` string) and always saves the object form — an empty list removes `common.states` entirely
 - **SmartName** tab: smart-home name configuration
 - **Usage** tab: everything the app can see referencing the current datapoint — incoming alias references, `common.custom` mentions on other objects, and javascript.0 scripts (text-match search, so false positives are possible for the custom and script sections; VIS views, Node-RED flows, and Blockly are not visible through the REST API and are not covered)
-- Saving on JSON / Alias / Custom / SmartName shows a "Saved" toast and keeps the editor open; renaming or moving follows the object to its new id instead of closing it
+- Saving on JSON / Alias / States / Custom / SmartName shows a "Saved" toast and keeps the editor open; renaming or moving follows the object to its new id instead of closing it
 - Delete datapoint directly from the editor, which then closes
 
 ## Creating & Managing Datapoints

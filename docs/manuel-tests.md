@@ -360,6 +360,34 @@ Der Vorlagen-Block im Dialog „Neuer Datenpunkt" (Objekttyp `device`/`channel` 
 
 ---
 
+## P · States-Tab
+
+Der **States**-Tab im Objekt-Editor (`common.states`, die Werte→Bezeichnung-Zuordnung eines aufzählbaren Datenpunkts). Nur sichtbar für einen `state`-Datenpunkt mit `common.type` `number` oder `string`. Deckt ab, was die Suite nicht sieht: Fokus, Scrollverhalten in der Drawer-Spalte, ob der reine Icon-Marker ohne Tooltip verständlich ist, und das Zusammenspiel mit Dirty-Gate und Spaltenanzeige.
+
+<table width="100%">
+<colgroup>
+<col style="width: 4.5rem">
+<col style="width: 16rem">
+<col>
+<col>
+<col>
+</colgroup>
+<thead><tr><th align="left">#</th><th align="left">Test</th><th align="left">Schritte</th><th align="left">Erwartet</th><th align="left">2026-09-27</th></tr></thead>
+<tbody>
+<tr><td>P1</td><td>Fokus nach „Eintrag hinzufügen"</td><td>Datenpunkt mit `common.type` <code>number</code> oder <code>string</code> öffnen, States-Tab wählen, auf „Eintrag hinzufügen" klicken</td><td>Fokus landet direkt im Wert-Feld der neuen Zeile, ohne Zwischenklick</td><td>⬜</td></tr>
+<tr><td>P2</td><td>Lange Liste scrollt im Tab</td><td>Eine Werteliste mit ca. 30 Einträgen laden (oder im JSON-Modus einfügen)</td><td>Die Zeilenliste scrollt in ihrem eigenen Bereich; Editor-Kopfzeile und die Save-Fußzeile bleiben stehen</td><td>⬜</td></tr>
+<tr><td>P3</td><td>„Aktueller Wert"-Marker folgt live</td><td>States-Tab bei einem Datenpunkt öffnen, dessen Wert sich laufend ändert (z. B. ein zyklischer Zustand), Marker beobachten ohne selbst etwas zu tippen</td><td>Der Marker wandert auf die Zeile des jeweils aktuellen Werts, ohne den Draft zu verändern. Der Marker ist reiner Icon (blauer Punkt, kein Text) — mitprüfen, ob er auch ohne Hover auf den Tooltip als „das ist der aktuelle Wert" verständlich ist</td><td>⬜</td></tr>
+<tr><td>P4</td><td>JSON-Modus, Hin- und Rückweg</td><td>„Als JSON bearbeiten" anhaken, eine Werte-Map einfügen, wieder abhaken; danach ein ungültiges JSON einfügen</td><td>Nach dem Abhaken zeigen die Zeilen die eingefügte Map, numerische Schlüssel numerisch sortiert; das ungültige JSON zeigt eine Fehlermeldung und lässt die Zeilen unverändert</td><td>⬜</td></tr>
+<tr><td>P5</td><td>Tab-Wechsel verwirft den Rohtext</td><td>Im JSON-Modus einen nicht parsbaren Text stehen lassen, auf einen anderen Editor-Tab wechseln und zurück zum States-Tab</td><td>Der nicht parsbare Text ist absichtlich weg; die letzte gültige Map ist erhalten geblieben</td><td>⬜</td></tr>
+<tr><td>P6</td><td>Dirty Gate</td><td>Eine Bezeichnung ändern, dann Escape drücken oder eine andere Zeile in der Tabelle anklicken</td><td>„Änderungen verwerfen?" erscheint; nach dem Speichern erscheint es beim gleichen Wechsel nicht mehr</td><td>⬜</td></tr>
+<tr><td>P7</td><td>Legacy-Kodierung zeigt Bezeichnungen</td><td>Einen Datenpunkt öffnen, dessen <code>common.states</code> als Array vorliegt (<code>["off","on"]</code>), Wert-Spalte in der Tabelle und den Werte-Dialog ansehen</td><td>Beide zeigen die Bezeichnung aus dem Array, nicht nur ein einzelnes Zeichen</td><td>⬜</td></tr>
+<tr><td>P8</td><td>Save gesperrt bei Fehler</td><td>Einen doppelten oder leeren Wert eintragen; danach im JSON-Modus denselben Zustand herstellen</td><td>„Speichern" ist ausgegraut; im JSON-Modus erscheint zusätzlich der Hinweistext, der auf die Liste zurückverweist</td><td>⬜</td></tr>
+<tr><td>P9</td><td>Minimale Drawer-Breite</td><td>Drawer auf die minimale Breite (ca. 25 %) ziehen, States-Tab öffnen</td><td>Nichts läuft über den Rand hinaus; das Bezeichnung-Feld bleibt bedienbar</td><td>⬜</td></tr>
+</tbody>
+</table>
+
+---
+
 ## Ohne automatische Abdeckung
 
 Diese haben keinen Test hinter sich und verdienen besondere Aufmerksamkeit:
