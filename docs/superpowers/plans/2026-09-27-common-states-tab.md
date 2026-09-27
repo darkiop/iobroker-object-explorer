@@ -769,7 +769,7 @@ Expected: FAIL — `Failed to resolve import "./StatesTab"`.
 Create `src/components/tabs/StatesTab.tsx`:
 
 ```tsx
-import { useEffect, useRef, useState } from 'react';
+import { useRef } from 'react';
 import { Plus, Trash2, AlertTriangle, AlertCircle, CircleDot } from 'lucide-react';
 import type { StateEntry, Issue, IssueKind } from '../../utils/commonStates';
 
@@ -793,17 +793,22 @@ export interface StatesTabProps {
 
 export default function StatesTab({ draft, setDraft, issues, currentVal, language }: StatesTabProps) {
   const isEn = language === 'en';
-  const listRef = useRef<HTMLDivElement>(null);
-  // Focus is handed to the key input of a freshly added row. Kept as an index
-  // rather than a ref per row: the row that needs focus does not exist yet at
-  // the moment the button is clicked.
-  const [focusRow, setFocusRow] = useState<number | null>(null);
+  // Focus is handed to the key input of a freshly added row. A ref rather than
+  // state: the row that needs focus does not exist yet at the moment `add()`
+  // runs, and a callback ref lets the input claim its own focus the instant it
+  // mounts, with no extra render (an effect + setState round-trip would need
+  // one, and — worse — calling setState from inside an effect body is exactly
+  // the cascading-render pattern react-hooks/set-state-in-effect flags).
+  const pendingFocusRef = useRef<number | null>(null);
 
-  useEffect(() => {
-    if (focusRow === null) return;
-    listRef.current?.querySelector<HTMLInputElement>(`[data-testid="states-key-${focusRow}"]`)?.focus();
-    setFocusRow(null);
-  }, [focusRow]);
+  function focusIfPending(index: number) {
+    return (el: HTMLInputElement | null) => {
+      if (el && pendingFocusRef.current === index) {
+        el.focus();
+        pendingFocusRef.current = null;
+      }
+    };
+  }
 
   const currentKey = currentVal === undefined || currentVal === null ? null : String(currentVal);
 
@@ -816,8 +821,8 @@ export default function StatesTab({ draft, setDraft, issues, currentVal, languag
   }
 
   function add() {
+    pendingFocusRef.current = draft.length;
     setDraft([...draft, { key: '', label: '' }]);
-    setFocusRow(draft.length);
   }
 
   // The worst issue on a row decides its icon: an error hides a warning on the
@@ -840,7 +845,7 @@ export default function StatesTab({ draft, setDraft, issues, currentVal, languag
           {isEn ? 'No value list configured.' : 'Keine Werteliste konfiguriert.'}
         </div>
       ) : (
-        <div ref={listRef} className="flex flex-col gap-1.5 mb-3">
+        <div className="flex flex-col gap-1.5 mb-3">
           <div className="flex items-center gap-2 text-xs uppercase tracking-wide text-gray-400 dark:text-gray-500">
             <span className="w-32 shrink-0">{isEn ? 'Value' : 'Wert'}</span>
             <span className="flex-1">{isEn ? 'Label' : 'Bezeichnung'}</span>
@@ -851,6 +856,7 @@ export default function StatesTab({ draft, setDraft, issues, currentVal, languag
             return (
               <div key={index} className="flex items-center gap-2">
                 <input
+                  ref={focusIfPending(index)}
                   data-testid={`states-key-${index}`}
                   value={entry.key}
                   onChange={(e) => patch(index, { key: e.target.value })}
@@ -1092,7 +1098,7 @@ either.
           {isEn ? 'No value list configured.' : 'Keine Werteliste konfiguriert.'}
         </div>
       ) : (
-        <div ref={listRef} className="flex flex-col gap-1.5 mb-3">
+        <div className="flex flex-col gap-1.5 mb-3">
           <div className="flex items-center gap-2 text-xs uppercase tracking-wide text-gray-400 dark:text-gray-500">
             <span className="w-32 shrink-0">{isEn ? 'Value' : 'Wert'}</span>
             <span className="flex-1">{isEn ? 'Label' : 'Bezeichnung'}</span>
@@ -1103,6 +1109,7 @@ either.
             return (
               <div key={index} className="flex items-center gap-2">
                 <input
+                  ref={focusIfPending(index)}
                   data-testid={`states-key-${index}`}
                   value={entry.key}
                   onChange={(e) => patch(index, { key: e.target.value })}
