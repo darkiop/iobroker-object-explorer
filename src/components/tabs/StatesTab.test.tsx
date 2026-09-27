@@ -102,3 +102,60 @@ describe('StatesTab — current value marker', () => {
     expect(screen.getByTestId('states-current-1')).toBeDefined()
   })
 })
+
+describe('StatesTab — raw JSON mode', () => {
+  it('rows are visible and the textarea is not, by default', () => {
+    renderTab()
+    expect(screen.getByTestId('states-key-0')).toBeDefined()
+    expect(screen.queryByTestId('states-raw')).toBeNull()
+  })
+
+  it('the toggle shows the draft as JSON', () => {
+    render(<Harness initial={TWO} />)
+    fireEvent.click(screen.getByTestId('states-raw-toggle'))
+    expect((screen.getByTestId('states-raw') as HTMLTextAreaElement).value)
+      .toBe(JSON.stringify({ '0': 'off', '1': 'on' }, null, 2))
+    expect(screen.queryByTestId('states-key-0')).toBeNull()
+  })
+
+  it('an empty draft opens as an empty object', () => {
+    render(<Harness initial={[]} />)
+    fireEvent.click(screen.getByTestId('states-raw-toggle'))
+    expect((screen.getByTestId('states-raw') as HTMLTextAreaElement).value).toBe('{}')
+  })
+
+  it('valid JSON updates the draft', () => {
+    render(<Harness initial={TWO} />)
+    fireEvent.click(screen.getByTestId('states-raw-toggle'))
+    fireEvent.change(screen.getByTestId('states-raw'), { target: { value: '{"5":"five"}' } })
+    expect(screen.queryByTestId('states-raw-error')).toBeNull()
+    fireEvent.click(screen.getByTestId('states-raw-toggle'))
+    expect((screen.getByTestId('states-key-0') as HTMLInputElement).value).toBe('5')
+    expect((screen.getByTestId('states-label-0') as HTMLInputElement).value).toBe('five')
+  })
+
+  it('invalid JSON shows an error and leaves the draft alone', () => {
+    const { setDraft } = renderTab()
+    fireEvent.click(screen.getByTestId('states-raw-toggle'))
+    fireEvent.change(screen.getByTestId('states-raw'), { target: { value: '{"5":' } })
+    expect(screen.getByTestId('states-raw-error')).toBeDefined()
+    expect(setDraft).not.toHaveBeenCalled()
+  })
+
+  it('a JSON array is rejected — the object form is what gets saved', () => {
+    const { setDraft } = renderTab()
+    fireEvent.click(screen.getByTestId('states-raw-toggle'))
+    fireEvent.change(screen.getByTestId('states-raw'), { target: { value: '["off","on"]' } })
+    expect(screen.getByTestId('states-raw-error')).toBeDefined()
+    expect(setDraft).not.toHaveBeenCalled()
+  })
+
+  it('an error clears once the text parses again', () => {
+    render(<Harness initial={TWO} />)
+    fireEvent.click(screen.getByTestId('states-raw-toggle'))
+    fireEvent.change(screen.getByTestId('states-raw'), { target: { value: '{' } })
+    expect(screen.getByTestId('states-raw-error')).toBeDefined()
+    fireEvent.change(screen.getByTestId('states-raw'), { target: { value: '{"0":"off"}' } })
+    expect(screen.queryByTestId('states-raw-error')).toBeNull()
+  })
+})

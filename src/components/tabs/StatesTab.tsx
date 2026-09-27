@@ -1,5 +1,6 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { Plus, Trash2, AlertTriangle, AlertCircle, CircleDot } from 'lucide-react';
+import { parseStates, statesToValue } from '../../utils/commonStates';
 import type { StateEntry, Issue, IssueKind } from '../../utils/commonStates';
 
 const inputCls = 'px-2.5 py-1.5 text-sm rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none focus:ring-1 focus:ring-blue-400 dark:focus:ring-blue-500 w-full';
@@ -29,6 +30,40 @@ export default function StatesTab({ draft, setDraft, issues, currentVal, languag
   // one, and — worse — calling setState from inside an effect body is exactly
   // the cascading-render pattern react-hooks/set-state-in-effect flags).
   const pendingFocusRef = useRef<number | null>(null);
+
+  // Raw mode is UI state, not draft state: making the toggle part of the draft
+  // would count switching modes as an edit and trip the editor's dirty gate.
+  // Both are lost when the editor switches tabs and unmounts this component —
+  // the canonical map survives in the draft, an unparsable half-typed JSON
+  // does not, and that is the intended trade.
+  const [rawMode, setRawMode] = useState(false);
+  const [rawText, setRawText] = useState('');
+  const [rawError, setRawError] = useState<string | null>(null);
+
+  function toggleRaw() {
+    if (rawMode) { setRawMode(false); setRawError(null); return; }
+    setRawText(JSON.stringify(statesToValue(draft) ?? {}, null, 2));
+    setRawError(null);
+    setRawMode(true);
+  }
+
+  function onRawChange(text: string) {
+    setRawText(text);
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(text);
+    } catch (e) {
+      setRawError((isEn ? 'Invalid JSON: ' : 'Ungültiges JSON: ') + (e instanceof Error ? e.message : String(e)));
+      return;
+    }
+    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      setRawError(isEn ? 'Expected a JSON object of value → label.' : 'JSON-Objekt aus Wert → Bezeichnung erwartet.');
+      return;
+    }
+    setRawError(null);
+    // A pasted map may carry numbers as labels; parseStates stringifies them.
+    setDraft(parseStates(parsed as Record<string, string>));
+  }
 
   function focusIfPending(index: number) {
     return (el: HTMLInputElement | null) => {
@@ -69,7 +104,22 @@ export default function StatesTab({ draft, setDraft, issues, currentVal, languag
           : 'Werteliste dieses Datenpunkts (common.states): links der Rohwert, rechts die Bezeichnung dafür.'}
       </p>
 
-      {draft.length === 0 ? (
+      {rawMode ? (
+        <div className="flex flex-col gap-2 mb-3">
+          <textarea
+            data-testid="states-raw"
+            value={rawText}
+            onChange={(e) => onRawChange(e.target.value)}
+            spellCheck={false}
+            rows={12}
+            aria-label={isEn ? 'Value list as JSON' : 'Werteliste als JSON'}
+            className="w-full font-mono text-xs rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-gray-100 p-2 focus:outline-none focus:ring-1 focus:ring-blue-400 dark:focus:ring-blue-500"
+          />
+          {rawError && (
+            <div data-testid="states-raw-error" className="text-xs text-red-500 dark:text-red-400">{rawError}</div>
+          )}
+        </div>
+      ) : draft.length === 0 ? (
         <div data-testid="states-empty" className="text-sm text-gray-500 dark:text-gray-400 mb-3">
           {isEn ? 'No value list configured.' : 'Keine Werteliste konfiguriert.'}
         </div>
@@ -140,15 +190,27 @@ export default function StatesTab({ draft, setDraft, issues, currentVal, languag
         </div>
       )}
 
-      <button
-        type="button"
-        data-testid="states-add"
-        onClick={add}
-        className="flex items-center gap-1 px-2.5 py-1.5 text-xs rounded border border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
-      >
-        <Plus size={12} />
-        {isEn ? 'Add entry' : 'Eintrag hinzufügen'}
-      </button>
+      {!rawMode && (
+        <button
+          type="button"
+          data-testid="states-add"
+          onClick={add}
+          className="flex items-center gap-1 px-2.5 py-1.5 text-xs rounded border border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
+        >
+          <Plus size={12} />
+          {isEn ? 'Add entry' : 'Eintrag hinzufügen'}
+        </button>
+      )}
+
+      <label className="flex items-center gap-2 mt-4 text-xs text-gray-500 dark:text-gray-400 select-none">
+        <input
+          type="checkbox"
+          data-testid="states-raw-toggle"
+          checked={rawMode}
+          onChange={toggleRaw}
+        />
+        {isEn ? 'Edit as JSON' : 'Als JSON bearbeiten'}
+      </label>
     </div>
   );
 }
