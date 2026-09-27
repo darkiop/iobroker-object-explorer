@@ -50,6 +50,10 @@ export default function StatesTab({ draft, setDraft, issues, currentVal, languag
   useEffect(() => { onRawInvalidChange?.(rawError !== null); }, [rawError, onRawInvalidChange]);
   // Switching editor tabs unmounts this component, and the editor must not be
   // left with a Save button disabled by an error that is no longer on screen.
+  // This one has to stay *below* the effect above: an unstable callback prop
+  // makes React run this cleanup — reporting `false` — and then that effect's
+  // setup, which restores the real value in the same flush. Swap the order and
+  // a still-visible error would be withdrawn.
   useEffect(() => () => onRawInvalidChange?.(false), [onRawInvalidChange]);
 
   function toggleRaw() {
