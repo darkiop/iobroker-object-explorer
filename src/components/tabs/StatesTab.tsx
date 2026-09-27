@@ -3,7 +3,13 @@ import { Plus, Trash2, AlertTriangle, AlertCircle, CircleDot, Check } from 'luci
 import { parseStates, statesToValue } from '../../utils/commonStates';
 import type { StateEntry, Issue, IssueKind } from '../../utils/commonStates';
 
-const inputCls = 'px-2.5 py-1.5 text-sm rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none focus:ring-1 focus:ring-blue-400 dark:focus:ring-blue-500 w-full';
+// Deliberately without a width, unlike the `inputCls` in the sibling tabs this
+// was copied from: each field below sets its own, and a `w-full` in here would
+// win over it. Two width utilities on one element are resolved by their order
+// in the generated stylesheet, not in the class attribute — `.w-full` is
+// emitted after `.w-32`, so both fields went to 100% and the label field was
+// pushed out of the row entirely. jsdom computes no layout, so no test sees it.
+const inputCls = 'px-2.5 py-1.5 text-sm rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none focus:ring-1 focus:ring-blue-400 dark:focus:ring-blue-500';
 
 const ISSUE_TEXT: Record<IssueKind, { en: string; de: string }> = {
   'empty-key': { en: 'Key is missing', de: 'Schlüssel fehlt' },
