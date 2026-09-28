@@ -390,11 +390,43 @@ Der **States**-Tab im Objekt-Editor (`common.states`, die Werte→Bezeichnung-Zu
 
 ---
 
+## Q · JSON-Tab, Einrückung
+
+Tab, Shift+Tab und Enter im JSON-Tab (Idee [Y](ideas.md#y--indentation-keys-in-the-json-editor)). Die Suite deckt die reinen Edits und die Tastenverdrahtung ab, nicht aber den Undo-Stack des Browsers und nicht den Fokuswechsel — `document.execCommand` gibt es in jsdom nicht, dort läuft immer der Fallback-Pfad.
+
+<table width="100%">
+<colgroup>
+<col style="width: 4.5rem">
+<col style="width: 16rem">
+<col>
+<col>
+<col>
+</colgroup>
+<thead><tr><th align="left">#</th><th align="left">Test</th><th align="left">Schritte</th><th align="left">Erwartet</th><th align="left">2026-09-28</th></tr></thead>
+<tbody>
+<tr><td>Q1</td><td>Tab rückt ein</td><td>Editor öffnen, JSON-Tab, Cursor an den Anfang einer Zeile setzen, Tab drücken</td><td>Zwei Leerzeichen erscheinen, der Fokus bleibt im Textfeld, das Syntax-Highlighting rutscht mit</td><td>⬜</td></tr>
+<tr><td>Q2</td><td>Tab trifft den Tabstopp</td><td>Cursor auf eine ungerade Spalte setzen (z. B. hinter das erste Zeichen einer eingerückten Zeile), Tab drücken</td><td>Es wird nur auf das nächste Vielfache von 2 aufgefüllt, nicht stur um zwei Zeichen</td><td>⬜</td></tr>
+<tr><td>Q3</td><td>Blockeinrückung</td><td>Mehrere Zeilen markieren (Maus oder Shift+↓), Tab drücken</td><td>Jede markierte Zeile wandert eine Ebene nach rechts, Leerzeilen bleiben leer, die Markierung umfasst danach dieselben Zeilen</td><td>⬜</td></tr>
+<tr><td>Q4</td><td>Shift+Tab rückt aus</td><td>Denselben Block markieren, Shift+Tab drücken</td><td>Jede Zeile wandert eine Ebene nach links, nichts rutscht hinter den Zeilenanfang</td><td>⬜</td></tr>
+<tr><td>Q5</td><td>Shift+Tab als Fluchtweg</td><td>Cursor in eine Zeile ohne führende Leerzeichen setzen, Shift+Tab drücken</td><td>Text bleibt unverändert, der Fokus verlässt das Textfeld nach hinten (Fokusring auf dem vorherigen Bedienelement) — das ist der Tastatur-Ausweg aus der Tab-Falle</td><td>⬜</td></tr>
+<tr><td>Q6</td><td>Escape als Fluchtweg nach vorn</td><td>Cursor ins Textfeld, Escape drücken — einmal im Drawer, einmal mit Editor als Dialog</td><td>Drawer: Fokus springt zurück in die Tabelle, der Drawer bleibt offen (zweistufiges Escape). Dialog: der Dialog schließt</td><td>⬜</td></tr>
+<tr><td>Q7</td><td>Enter hält die Einrückung</td><td>Ans Ende einer eingerückten Zeile klicken, Enter drücken</td><td>Der Cursor steht auf der neuen Zeile auf derselben Spalte wie der Text darüber</td><td>⬜</td></tr>
+<tr><td>Q8</td><td>Enter öffnet ein Klammerpaar</td><td>Cursor zwischen <code>{</code> und <code>}</code> setzen, Enter drücken</td><td>Drei Zeilen: öffnende Klammer, leere Zeile eine Ebene tiefer mit dem Cursor darin, schließende Klammer auf der Ebene der öffnenden</td><td>⬜</td></tr>
+<tr><td>Q9</td><td>Undo übersteht die Einrückung</td><td>Mehrfach Tab und Enter drücken, dann mehrfach Ctrl+Z</td><td>Jeder Schritt wird einzeln zurückgenommen, bis der Ausgangstext steht — der Entwurf wird nicht auf einen Schlag zurückgesetzt und nicht eingefroren</td><td>⬜</td></tr>
+<tr><td>Q10</td><td>Speichern nach Einrückung</td><td>Ein Objekt per Tab/Enter umformatieren, Speichern drücken</td><td>Speichert ohne Syntaxfehler; die Formatierung ist reine Optik, das PUT enthält dasselbe Objekt</td><td>⬜</td></tr>
+<tr><td>Q11</td><td>Scroll-Sync bleibt heil</td><td>Eine Zeile so weit einrücken, dass sie über die rechte Kante hinausläuft, dann waagerecht scrollen</td><td>Farbige Ebene und Text bleiben deckungsgleich</td><td>⬜</td></tr>
+<tr><td>Q12</td><td>Import-Editor ist nicht betroffen</td><td><code>ImportDatapointsModal</code> öffnen, dort Tab drücken</td><td>Verhält sich wie vorher (Fokuswechsel) — die Tastenbehandlung sitzt nur im JSON-Tab des Objekt-Editors</td><td>⬜</td></tr>
+</tbody>
+</table>
+
+---
+
 ## Ohne automatische Abdeckung
 
 Diese haben keinen Test hinter sich und verdienen besondere Aufmerksamkeit:
 
 - **M2** — für die Kommandoregistry von `StateList` existiert kein Test-Harness
+- **Q9**, **Q5**, **Q6** — `document.execCommand` fehlt in jsdom, daher prüft die Suite nur den Fallback-Pfad; der native Undo-Stack und jeder Fokuswechsel sind ausschließlich im Browser prüfbar
 - **E1**, Teil „Auswahl bleibt erhalten" — der Guard sitzt in `App.tsx`, wofür es keine Testdatei gibt
 - **B3**, **B3b**, **C2** — jsdom misst jedes Element mit 0×0, ein echter Scrolltest ist dort nicht möglich. Die Tests zum Fix von B-19 prüfen nur die Verdrahtung (jede Zeile trägt ihr `data-index` und meldet sich beim Messer an) und die Platzhalter-Arithmetik (`virtualSpacers`), nicht das Ergebnis an der Fensterkante. Genau diese Lücke hat B-19 durch die Suite gelassen — und den ersten Fixversuch gleich mit, der bei grüner Suite immer noch danebenlag
 

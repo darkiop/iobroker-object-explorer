@@ -1,6 +1,8 @@
-import { useRef, useMemo } from 'react';
-import type { CSSProperties } from 'react';
+import { useRef, useMemo, useLayoutEffect } from 'react';
+import type { CSSProperties, KeyboardEvent } from 'react';
 import { AlertTriangle } from 'lucide-react';
+import { applyEdit, indentEdit, dedentEdit, newlineEdit } from '../../utils/textIndent';
+import type { TextEdit } from '../../utils/textIndent';
 
 type TokenType = 'key' | 'string' | 'number' | 'boolean' | 'null' | 'punctuation' | 'other';
 interface Token { type: TokenType; value: string }
@@ -70,6 +72,57 @@ function JsonEditor({ value, onChange }: { value: string; onChange: (v: string) 
   const preRef  = useRef<HTMLPreElement>(null);
   const taRef   = useRef<HTMLTextAreaElement>(null);
   const tokens  = useMemo(() => tokenizeJson(value), [value]);
+  // Set by an indent edit, applied once the new value has reached the DOM.
+  const pendingSelRef = useRef<[number, number] | null>(null);
+
+  useLayoutEffect(() => {
+    const sel = pendingSelRef.current;
+    if (!sel || !taRef.current) return;
+    pendingSelRef.current = null;
+    taRef.current.setSelectionRange(sel[0], sel[1]);
+  }, [value]);
+
+  /**
+   * Writes an edit through `execCommand('insertText')` so the textarea's own
+   * undo stack keeps working (Ctrl+Z after a Tab), falling back to a plain
+   * onChange where that is unavailable.
+   */
+  function applyTextEdit(edit: TextEdit) {
+    const ta = taRef.current;
+    if (!ta) return;
+    pendingSelRef.current = [edit.selStart, edit.selEnd];
+    ta.setSelectionRange(edit.start, edit.end);
+    let inserted: boolean;
+    try {
+      inserted = document.execCommand('insertText', false, edit.text);
+    } catch {
+      inserted = false;
+    }
+    if (!inserted) onChange(applyEdit(ta.value, edit));
+  }
+
+  function handleKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {
+    const ta = taRef.current;
+    if (!ta || e.ctrlKey || e.metaKey || e.altKey || e.nativeEvent.isComposing) return;
+    const { selectionStart, selectionEnd, value: raw } = ta;
+
+    if (e.key === 'Tab') {
+      const edit = e.shiftKey
+        ? dedentEdit(raw, selectionStart, selectionEnd)
+        : indentEdit(raw, selectionStart, selectionEnd);
+      // Shift+Tab with nothing left to remove falls through, so the key still
+      // moves focus out of the editor.
+      if (!edit) return;
+      e.preventDefault();
+      applyTextEdit(edit);
+      return;
+    }
+
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      applyTextEdit(newlineEdit(raw, selectionStart, selectionEnd));
+    }
+  }
 
   function syncScroll() {
     if (!preRef.current || !taRef.current) return;
@@ -94,6 +147,7 @@ function JsonEditor({ value, onChange }: { value: string; onChange: (v: string) 
         ref={taRef}
         value={value}
         onChange={(e) => onChange(e.target.value)}
+        onKeyDown={handleKeyDown}
         onScroll={syncScroll}
         spellCheck={false}
         className="absolute inset-0 w-full h-full resize-none bg-transparent text-transparent caret-gray-700 dark:caret-gray-200 focus:outline-none border-0"
