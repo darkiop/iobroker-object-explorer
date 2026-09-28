@@ -421,11 +421,43 @@ Tab, Shift+Tab und Enter im JSON-Tab (Idee [Y](ideas.md#y--indentation-keys-in-t
 
 ---
 
+## R · JSON-Tab, Zeilennummern
+
+Die Zeilennummern-Spalte im JSON-Tab (Idee [H](ideas.md#h--line-numbers-in-the-json-editor)). Die Suite prüft Anzahl, Breite und die rote Markierung im DOM — nicht die **Ausrichtung** und nicht den Scroll-Gleichlauf, denn jsdom misst alles mit 0×0.
+
+<table width="100%">
+<colgroup>
+<col style="width: 4.5rem">
+<col style="width: 16rem">
+<col>
+<col>
+<col>
+</colgroup>
+<thead><tr><th align="left">#</th><th align="left">Test</th><th align="left">Schritte</th><th align="left">Erwartet</th><th align="left">2026-09-28</th></tr></thead>
+<tbody>
+<tr><td>R1</td><td>Nummern sitzen auf ihrer Zeile</td><td>Editor öffnen, JSON-Tab, ein Objekt mit mindestens 30 Zeilen wählen, oben und unten vergleichen</td><td>Jede Nummer liegt auf derselben Grundlinie wie ihre Zeile — auch bei Zeile 30, ohne aufsummierten Versatz</td><td>⬜</td></tr>
+<tr><td>R2</td><td>Senkrechter Gleichlauf</td><td>Im Textfeld nach unten scrollen (Rad und Cursor-Navigation)</td><td>Nummern scrollen mit, kein Nachziehen, keine halbe Zeile Versatz</td><td>⬜</td></tr>
+<tr><td>R3</td><td>Waagerecht bleibt die Spalte stehen</td><td>Eine lange Zeile erzeugen, waagerecht scrollen</td><td>Die Nummernspalte bleibt sichtbar an ihrem Platz, nur Text und Farbebene wandern</td><td>⬜</td></tr>
+<tr><td>R4</td><td>Breite wächst mit</td><td>Objekt mit unter 10 Zeilen und eines mit über 100 Zeilen ansehen</td><td>Spalte wird breiter, wenn die Nummern mehr Stellen brauchen; der Text springt entsprechend, ohne die Farbebene zu verschieben</td><td>⬜</td></tr>
+<tr><td>R5</td><td>Fehlerzeile wird markiert</td><td>Ein Komma in der Mitte des Dokuments löschen, Speichern drücken</td><td>Unten die Fehlermeldung, und genau die Nummer der gemeldeten Zeile ist rot und fett — Zeile prüfen, nicht nur „irgendeine ist rot"</td><td>⬜</td></tr>
+<tr><td>R6</td><td>Markierung verschwindet beim Tippen</td><td>Nach R5 ein Zeichen eingeben</td><td>Fehlerzeile und Meldung sind weg (<code>onDraftChange</code> setzt den Fehler zurück)</td><td>⬜</td></tr>
+<tr><td>R7</td><td>Speicherfehler markiert nichts</td><td>Speichern mit gültigem JSON erzwingen, während die Instanz nicht erreichbar ist (z. B. Adapter kurz stoppen)</td><td>Fehlerzeile bleibt ungefärbt, nur die Meldung unten erscheint</td><td>⬜</td></tr>
+<tr><td>R8</td><td>Schmaler Drawer</td><td>Drawer auf 25 % ziehen, JSON-Tab öffnen</td><td>Spalte kostet 2–3 Zeichen, der Text bleibt benutzbar, nichts wird abgeschnitten oder umgebrochen</td><td>⬜</td></tr>
+<tr><td>R9</td><td>Alle sechs Themes</td><td>JSON-Tab in <code>light</code>, <code>dark</code>, <code>abyss</code> und den drei Catppuccin-Themes öffnen</td><td>Spaltenhintergrund, Trennlinie und Nummern sind vom Editor unterscheidbar und passen zum Theme — kein weißer Block im dunklen Drawer; Rot der Fehlerzeile bleibt lesbar</td><td>⬜</td></tr>
+<tr><td>R10</td><td>Dialog-Oberfläche</td><td>Einstellung „Objekt-Editor als Dialog" einschalten, Editor neu öffnen, JSON-Tab</td><td>Spalte sieht gleich aus und läuft gleich mit wie im Drawer</td><td>⬜</td></tr>
+<tr><td>R11</td><td>Markieren und Kopieren</td><td>Im Textfeld mehrere Zeilen markieren und mit Ctrl+C kopieren, danach über die Nummern ziehen</td><td>Die Nummern landen nicht in der Zwischenablage und lassen sich nicht markieren</td><td>⬜</td></tr>
+<tr><td>R12</td><td>Zusammenspiel mit der Einrückung</td><td>Per Enter mehrere Zeilen einfügen und per Tab einrücken (Abschnitt Q)</td><td>Nummern kommen sofort dazu, bleiben deckungsgleich, Cursorzeile und Nummer passen zusammen</td><td>⬜</td></tr>
+</tbody>
+</table>
+
+---
+
 ## Ohne automatische Abdeckung
 
 Diese haben keinen Test hinter sich und verdienen besondere Aufmerksamkeit:
 
 - **M2** — für die Kommandoregistry von `StateList` existiert kein Test-Harness
+- **R1**–**R4**, **R9** — Ausrichtung, Scroll-Gleichlauf und Theme-Farben der Zeilennummern sind in jsdom nicht messbar (alles 0×0, keine Themes geladen); die Suite prüft nur Anzahl, Breite in `ch` und die geteilten Metrikwerte
 - **Q9**, **Q5**, **Q6** — `document.execCommand` fehlt in jsdom, daher prüft die Suite nur den Fallback-Pfad; der native Undo-Stack und jeder Fokuswechsel sind ausschließlich im Browser prüfbar
 - **E1**, Teil „Auswahl bleibt erhalten" — der Guard sitzt in `App.tsx`, wofür es keine Testdatei gibt
 - **B3**, **B3b**, **C2** — jsdom misst jedes Element mit 0×0, ein echter Scrolltest ist dort nicht möglich. Die Tests zum Fix von B-19 prüfen nur die Verdrahtung (jede Zeile trägt ihr `data-index` und meldet sich beim Messer an) und die Platzhalter-Arithmetik (`virtualSpacers`), nicht das Ergebnis an der Fensterkante. Genau diese Lücke hat B-19 durch die Suite gelassen — und den ersten Fixversuch gleich mit, der bei grüner Suite immer noch danebenlag
