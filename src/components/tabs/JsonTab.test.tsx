@@ -6,15 +6,24 @@ import JsonTab from './JsonTab'
 afterEach(() => cleanup())
 
 /** Stateful host, so the textarea behaves like it does inside ObjectEditor. */
-function Host({ initial, onDraft }: { initial: string; onDraft?: (v: string) => void }) {
+function Host({ initial, onDraft, jsonError = null }: {
+  initial: string
+  onDraft?: (v: string) => void
+  jsonError?: string | null
+}) {
   const [draft, setDraft] = useState(initial)
   return (
     <JsonTab
       draft={draft}
-      jsonError={null}
+      jsonError={jsonError}
       onDraftChange={(v) => { setDraft(v); onDraft?.(v) }}
     />
   )
+}
+
+function gutterLines(): string[] {
+  const gutter = screen.getByTestId('json-gutter')
+  return Array.from(gutter.querySelectorAll(':scope > div > div')).map((el) => el.textContent ?? '')
 }
 
 function editor(): HTMLTextAreaElement {
@@ -100,5 +109,61 @@ describe('JsonTab indentation keys', () => {
     ta.setSelectionRange(0, 0)
     expect(press(ta, 'Tab', { ctrlKey: true })).toBe(true)
     expect(ta.value).toBe('{}')
+  })
+})
+
+describe('JsonTab gutter', () => {
+  it('numbers every line of the document', () => {
+    render(<Host initial={'{\n  "a": 1\n}'} />)
+    expect(gutterLines()).toEqual(['1', '2', '3'])
+  })
+
+  it('counts a trailing empty line', () => {
+    render(<Host initial={'{}\n'} />)
+    expect(gutterLines()).toEqual(['1', '2'])
+  })
+
+  it('grows as lines are added', () => {
+    render(<Host initial="{}" />)
+    expect(gutterLines()).toEqual(['1'])
+    const ta = editor()
+    ta.setSelectionRange(1, 1)
+    press(ta, 'Enter')
+    expect(gutterLines()).toEqual(['1', '2', '3'])
+  })
+
+  it('widens to fit the highest number', () => {
+    render(<Host initial={Array.from({ length: 12 }, (_, i) => `"k${i}": 1`).join('\n')} />)
+    const inner = screen.getByTestId('json-gutter').firstElementChild as HTMLElement
+    expect(inner.style.width).toBe('2ch')
+  })
+
+  it('marks the line a parse error points at', () => {
+    render(<Host
+      initial={'{\n  "a": 1\n  "b": 2\n}'}
+      jsonError={`Invalid JSON: Expected ',' or '}' after property value in JSON at position 11 (line 3 column 3)`}
+    />)
+    const marked = screen.getByTestId('json-gutter').querySelectorAll('.text-red-500')
+    expect(marked).toHaveLength(1)
+    expect(marked[0].textContent).toBe('3')
+  })
+
+  it('marks nothing when the error carries no position', () => {
+    render(<Host initial={'{\n}'} jsonError="Save failed: Error: 500" />)
+    expect(screen.getByTestId('json-gutter').querySelectorAll('.text-red-500')).toHaveLength(0)
+  })
+
+  it('stays out of the accessibility tree', () => {
+    render(<Host initial={'{\n}'} />)
+    expect(screen.getByTestId('json-gutter').getAttribute('aria-hidden')).toBe('true')
+  })
+
+  it('shares the editor vertical metrics, so numbers line up', () => {
+    render(<Host initial={'{\n}'} />)
+    const inner = screen.getByTestId('json-gutter').firstElementChild as HTMLElement
+    const ta = editor()
+    expect(inner.style.fontSize).toBe(ta.style.fontSize)
+    expect(inner.style.lineHeight).toBe(ta.style.lineHeight)
+    expect(inner.style.paddingTop).toBe('16px')
   })
 })
