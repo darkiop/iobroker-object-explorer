@@ -132,10 +132,24 @@ describe('JsonTab gutter', () => {
     expect(gutterLines()).toEqual(['1', '2', '3'])
   })
 
+  it('keeps the width free of padding, so two-digit numbers cannot wrap', () => {
+    // Preflight is border-box: horizontal padding on the `Nch` element would
+    // eat the width and break every number after 9 into one digit per line.
+    render(<Host initial={Array.from({ length: 12 }, (_, i) => `"k${i}": 1`).join('\n')} />)
+    const gutter = screen.getByTestId('json-gutter')
+    const inner = gutter.firstElementChild as HTMLElement
+    expect(gutter.className).toContain('px-2')
+    expect(inner.style.paddingLeft).toBe('')
+    expect(inner.style.paddingRight).toBe('')
+    expect(inner.style.whiteSpace).toBe('nowrap')
+    expect(gutterLines()).toEqual(['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12'])
+  })
+
   it('widens to fit the highest number', () => {
     render(<Host initial={Array.from({ length: 12 }, (_, i) => `"k${i}": 1`).join('\n')} />)
     const inner = screen.getByTestId('json-gutter').firstElementChild as HTMLElement
-    expect(inner.style.width).toBe('2ch')
+    // minWidth, not width: a number must never be clipped by a box too small for it.
+    expect(inner.style.minWidth).toBe('2ch')
   })
 
   it('marks the line a parse error points at', () => {

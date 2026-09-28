@@ -73,16 +73,20 @@ const MONO: CSSProperties = {
  * The gutter shares MONO's vertical metrics — font, size, line height and the
  * top padding — because that is what keeps a number on the same baseline as
  * its line. Only the horizontal box differs.
+ *
+ * Horizontal padding lives on the wrapper, not here: Preflight makes every box
+ * `border-box`, so padding on the element that also carries the `Nch` width
+ * would eat that width and wrap every two-digit number one character per line.
+ * `whiteSpace: 'nowrap'` is the second guard on the same failure.
  */
 const GUTTER: CSSProperties = {
   fontFamily: MONO.fontFamily,
   fontSize: MONO.fontSize,
   lineHeight: MONO.lineHeight,
   paddingTop: MONO.padding,
-  paddingLeft: '8px',
-  paddingRight: '8px',
   margin: 0,
   textAlign: 'right',
+  whiteSpace: 'nowrap',
   transformOrigin: '0 0',
 };
 
@@ -162,10 +166,10 @@ function JsonEditor({ value, onChange, errorLine }: {
     <div className="flex flex-1 min-h-0 overflow-hidden bg-gray-50 dark:bg-gray-800">
       <div
         aria-hidden
-        className="shrink-0 overflow-hidden select-none border-r border-gray-200 dark:border-gray-700 bg-gray-100 dark:bg-gray-900 text-gray-400 dark:text-gray-500"
+        className="shrink-0 overflow-hidden select-none px-2 border-r border-gray-200 dark:border-gray-700 bg-gray-100 dark:bg-gray-900 text-gray-400 dark:text-gray-500"
         data-testid="json-gutter"
       >
-        <div ref={gutterRef} style={{ ...GUTTER, width: `${String(lineCount).length}ch` }}>
+        <div ref={gutterRef} style={{ ...GUTTER, minWidth: `${String(lineCount).length}ch` }}>
           {Array.from({ length: lineCount }, (_, i) => (
             <div key={i} className={i + 1 === errorLine ? 'text-red-500 font-semibold' : undefined}>
               {i + 1}
