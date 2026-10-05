@@ -124,3 +124,18 @@ export function makeAxes(dark: boolean, isEn: boolean, dateFormat: 'de' | 'us' |
     gridStroke: dark ? '#374151' : '#e5e7eb',
   };
 }
+
+/**
+ * Cell text for the history table's value columns.
+ *
+ * A stored `null` and an absent data point mean different things and used to
+ * collapse into the same em dash: the datapoint was written with no value, vs.
+ * this series has no row at that timestamp at all (only possible in the
+ * multi-series table, where the rows are the union of every series' timestamps).
+ * Keep them apart — `null` prints as `null`, a missing point stays the dash.
+ */
+export function formatTableValue(val: unknown, unit?: string): string {
+  if (val === null) return 'null';
+  if (val === undefined) return '—';
+  return unit ? `${val} ${unit}` : String(val);
+}
