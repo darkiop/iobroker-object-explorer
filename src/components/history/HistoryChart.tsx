@@ -29,7 +29,7 @@ import type { HistoryOptions } from '../../types/iobroker';
 import {
   ExtraSeries, SERIES_COLORS, ChartType, ViewMode, CompareOffset, ConfirmAction,
   CHART_TYPES, PRESETS, AGGREGATES, COMPARE_OFFSETS,
-  toLocalDatetime, formatTime, formatTooltipTime, makeAxes,
+  toLocalDatetime, formatTime, formatTooltipTime, formatTableValue, makeAxes,
 } from './HistoryChartUtils';
 
 export type { ExtraSeries };
@@ -187,7 +187,10 @@ export default function HistoryChart({ stateId, unit, fillHeight = false, extraS
   const multiChartData = useMemo(() => {
     if (!hasMultiSeries) return null;
     const extraDataArrays = [ed0, ed1, ed2, ed3].slice(0, es.length)
-      .map(d => (d ?? []).map(e => ({ ts: e.ts, val: typeof e.val === 'number' ? e.val : undefined as number | undefined })));
+      // A null val stays null (written with no value); anything else unusable
+      // becomes undefined, same as a timestamp this series has no row for.
+      // formatTableValue() renders the two differently.
+      .map(d => (d ?? []).map(e => ({ ts: e.ts, val: typeof e.val === 'number' ? e.val : (e.val === null ? null : undefined) as number | null | undefined })));
     const allSeries = [chartData, ...extraDataArrays];
     const maps = allSeries.map(s => new Map(s.map(p => [p.ts, p.val])));
     const allTs = new Set(allSeries.flatMap(s => s.map(p => p.ts)));
@@ -687,7 +690,7 @@ export default function HistoryChart({ stateId, unit, fillHeight = false, extraS
                     </td>
                     {seriesMeta.map(s => (
                       <td key={s.key} className="text-right px-3 py-1.5 text-gray-700 dark:text-gray-300">
-                        {row[s.key] != null ? String(row[s.key]) : '—'}
+                        {formatTableValue(row[s.key])}
                       </td>
                     ))}
                   </tr>
@@ -729,7 +732,7 @@ export default function HistoryChart({ stateId, unit, fillHeight = false, extraS
                     {formatTooltipTime(entry.ts, dateFormat)}
                   </td>
                   <td className={`text-right px-3 py-1.5 ${deleteMode ? 'text-red-500 dark:text-red-400' : 'text-gray-700 dark:text-gray-300'}`}>
-                    {entry.val != null ? `${entry.val}${unit ? ' ' + unit : ''}` : '—'}
+                    {formatTableValue(entry.val, unit)}
                   </td>
                   <td className="px-2 py-1.5 text-right">
                     <button
