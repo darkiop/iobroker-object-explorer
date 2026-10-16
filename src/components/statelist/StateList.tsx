@@ -1311,7 +1311,7 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
                 // selected or focused, letting the tr's fill show through underneath.
                 const sepCellBg = sepHighlight
                   ? ''
-                  : 'bg-white dark:bg-gray-800/60 group-hover/sep:bg-gray-200/70 dark:group-hover/sep:bg-gray-700/60';
+                  : 'bg-white dark:bg-gray-900';
                 const isSepDropTarget = dragEnabled && !!onRowDrop && !!item.prefix;
                 return (
                   <tr key={`sep_${item.prefix}`}
