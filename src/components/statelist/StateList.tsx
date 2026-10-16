@@ -73,7 +73,7 @@ interface StateListProps {
   smartIds?: Set<string>;
   onVisibleIdsChange?: (ids: string[]) => void;
   dragEnabled?: boolean;
-  onRowDrop?: (sourceId: string, targetPath: string) => void;
+  onRowDrop?: (sourceId: string, targetPath: string, invertMode?: boolean) => void;
   /**
    * Bumped by the owner to expand every path group in this list. Used when a
    * Source/Target link in the other pane navigates here: the target lands
@@ -1311,7 +1311,7 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
                 // selected or focused, letting the tr's fill show through underneath.
                 const sepCellBg = sepHighlight
                   ? ''
-                  : 'bg-white dark:bg-gray-800/60 group-hover/sep:bg-gray-200/70 dark:group-hover/sep:bg-gray-700/60';
+                  : 'bg-white dark:bg-gray-900';
                 const isSepDropTarget = dragEnabled && !!onRowDrop && !!item.prefix;
                 return (
                   <tr key={`sep_${item.prefix}`}
@@ -1325,7 +1325,7 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
                       setDropHoverPrefix(null);
                       const sourceId = e.dataTransfer.getData('application/iobroker-id');
                       if (sourceId && sourceId !== item.prefix) {
-                        onRowDrop!(sourceId, item.prefix);
+                        onRowDrop!(sourceId, item.prefix, !!(e.ctrlKey || e.metaKey));
                       }
                     } : undefined}
                     ref={(el) => {
@@ -1480,7 +1480,7 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
                               onClick={(e) => { e.stopPropagation(); onSelect(item.prefix); setEditorOpen(true); }}
                               className="ml-1 opacity-0 group-hover/sep:opacity-100 transition-opacity text-gray-400 hover:text-gray-900 dark:text-gray-500 dark:hover:text-white"
                             >
-                              <Pencil size={12} />
+                              <Pencil size={14} className="oe-i-lg" />
                             </button>
                           </Tooltip>
                         )}
@@ -1489,7 +1489,7 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
                             onClick={(e) => { e.stopPropagation(); setNewDatapointPrefix(item.prefix || null); setNewDatapointOpen(true); }}
                             className="opacity-0 group-hover/sep:opacity-100 transition-opacity text-gray-400 hover:text-gray-900 dark:text-gray-500 dark:hover:text-white"
                           >
-                            <Plus size={13} />
+                            <Plus size={14} className="oe-i-lg" />
                           </button>
                         </Tooltip>
                         {item.prefix && (
@@ -1498,7 +1498,7 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
                               onClick={(e) => { e.stopPropagation(); copyToClipboard(item.prefix).then(() => showToast(item.prefix, 'success')).catch(() => showToast(isEn ? 'Copy failed' : 'Kopieren fehlgeschlagen', 'error')); }}
                               className="opacity-0 group-hover/sep:opacity-100 transition-opacity text-gray-400 hover:text-gray-900 dark:text-gray-500 dark:hover:text-white"
                             >
-                              <Copy size={12} />
+                              <Copy size={14} className="oe-i-lg" />
                             </button>
                           </Tooltip>
                         )}
@@ -1508,7 +1508,7 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
                             aria-label={isEn ? 'Set as filter' : 'Als Filter setzen'}
                             className="opacity-0 group-hover/sep:opacity-100 transition-opacity text-gray-400 hover:text-gray-900 dark:text-gray-500 dark:hover:text-white"
                           >
-                            <Search size={12} />
+                            <Search size={14} className="oe-i-lg" />
                           </button>
                         </Tooltip>
                         <Tooltip content={isEn ? 'Delete all datapoints in this group' : 'Alle Datenpunkte dieser Gruppe löschen'}>
@@ -1516,7 +1516,7 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
                             onClick={(e) => { e.stopPropagation(); setDeletingGroupPrefix(item.prefix); }}
                             className={`${_sepDetailCols.length === 0 ? 'ml-auto' : ''} opacity-0 group-hover/sep:opacity-100 transition-opacity text-gray-400 hover:text-red-600 dark:text-gray-500 dark:hover:text-red-400`}
                           >
-                            <Trash2 size={13} />
+                            <Trash2 size={14} className="oe-i-lg" />
                           </button>
                         </Tooltip>
                       </div>

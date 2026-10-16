@@ -73,3 +73,16 @@
 .oe-fs-scope svg.oe-i-sm { width: var(--oe-icon-sm); height: var(--oe-icon-sm); }
 .oe-fs-scope svg.oe-i-lg { width: var(--oe-icon-lg); height: var(--oe-icon-lg); }
 .oe-fs-scope svg.oe-i-xl { width: var(--oe-icon-xl); height: var(--oe-icon-xl); }
+
+/* Row cursor for "click opens the editor": a pencil instead of the pointer hand.
+   White glyph with a faint dark halo so it reads on light and dark themes alike; hotspot at
+   the pencil tip (bottom-left). Falls back to pointer where data-URI cursors fail. */
+.cursor-edit {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M3 21l1-5L16.5 3.5a2.1 2.1 0 0 1 3 3L7 19z' fill='none' stroke='%23000' stroke-opacity='.45' stroke-width='3.4' stroke-linejoin='round'/%3E%3Cpath d='M3 21l1-5L16.5 3.5a2.1 2.1 0 0 1 3 3L7 19z' fill='white' stroke='white' stroke-width='1' stroke-linejoin='round'/%3E%3C/svg%3E") 3 21, pointer;
+}
+
+/* Same pencil with a small move-cross badge: the row is both clickable (opens the
+   editor) and draggable. Used instead of `.cursor-edit` while drag & drop is on. */
+.cursor-edit-drag {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cpath d='M3 21l1-5L16.5 3.5a2.1 2.1 0 0 1 3 3L7 19z' fill='none' stroke='%23000' stroke-opacity='.45' stroke-width='3.4' stroke-linejoin='round'/%3E%3Cpath d='M3 21l1-5L16.5 3.5a2.1 2.1 0 0 1 3 3L7 19z' fill='white' stroke='white' stroke-width='1' stroke-linejoin='round'/%3E%3Cg transform='translate%2819 19%29' stroke-linejoin='round' stroke-linecap='round'%3E%3Cg fill='none' stroke='%23000' stroke-opacity='.45' stroke-width='3'%3E%3Cpath d='M6 1v10M1 6h10'/%3E%3Cpath d='M6 1L4.3 2.9h3.4zM6 11L4.3 9.1h3.4zM1 6l1.9-1.7v3.4zM11 6L9.1 4.3v3.4z'/%3E%3C/g%3E%3Cg fill='white' stroke='white' stroke-width='1.2'%3E%3Cpath d='M6 1v10M1 6h10'/%3E%3Cpath d='M6 1L4.3 2.9h3.4zM6 11L4.3 9.1h3.4zM1 6l1.9-1.7v3.4zM11 6L9.1 4.3v3.4z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E") 3 21, grab;
+}

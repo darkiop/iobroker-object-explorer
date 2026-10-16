@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { cleanup, render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, fireEvent, createEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import StateRow from './StateRow';
@@ -356,10 +356,25 @@ describe('StateRow', () => {
   });
 
   describe('drag & drop (any row is a drop target now, not just alias.0.*)', () => {
-    function drop(container: HTMLElement, sourceId: string) {
+    function drop(container: HTMLElement, sourceId: string, mods: { ctrlKey?: boolean; metaKey?: boolean } = {}) {
       const tr = container.querySelector('tr') as HTMLTableRowElement;
-      fireEvent.drop(tr, { dataTransfer: { getData: () => sourceId } });
+      // jsdom builds a generic Event for drop, so modifier init fields are dropped —
+      // define them on the event itself.
+      const ev = createEvent.drop(tr, { dataTransfer: { getData: () => sourceId } });
+      for (const [k, v] of Object.entries(mods)) Object.defineProperty(ev, k, { value: v });
+      fireEvent(tr, ev);
     }
+
+    it('passes invertMode when Ctrl or Cmd is held on drop', () => {
+      const onRowDrop = vi.fn();
+      const { container } = renderRow({ dragEnabled: true, onRowDrop });
+
+      drop(container, 'other.0.bar', { ctrlKey: true });
+      drop(container, 'other.0.bar', { metaKey: true });
+
+      expect(onRowDrop).toHaveBeenNthCalledWith(1, 'other.0.bar', 'test.0', true);
+      expect(onRowDrop).toHaveBeenNthCalledWith(2, 'other.0.bar', 'test.0', true);
+    });
 
     it('dropping a non-alias source onto a plain (non-alias) row still calls onRowDrop', () => {
       const onRowDrop = vi.fn();
@@ -367,7 +382,7 @@ describe('StateRow', () => {
 
       drop(container, 'other.0.bar');
 
-      expect(onRowDrop).toHaveBeenCalledWith('other.0.bar', 'test.0');
+      expect(onRowDrop).toHaveBeenCalledWith('other.0.bar', 'test.0', false);
     });
 
     it('dropping an alias.0.* source onto a plain row also calls onRowDrop (used to be blocked)', () => {
@@ -376,7 +391,7 @@ describe('StateRow', () => {
 
       drop(container, 'alias.0.somewhere');
 
-      expect(onRowDrop).toHaveBeenCalledWith('alias.0.somewhere', 'test.0');
+      expect(onRowDrop).toHaveBeenCalledWith('alias.0.somewhere', 'test.0', false);
     });
 
     it('dropping the row onto itself is a no-op', () => {

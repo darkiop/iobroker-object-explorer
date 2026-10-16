@@ -115,7 +115,7 @@
 - Create alias: suggests `alias.0.<source-id>`; carries over name, type, role, unit, read/write, min/max/step, states and description from the source
 - Replace alias target (AliasReplaceModal): find & replace across all alias read/write targets with preview
 - Auto-create aliases (AutoCreateAliasModal): create `alias.0.*` entries in one go, assigning room/function directly — for all state children of a device from the context menus, or for exactly the checked rows from the Auto Alias toolbar button (base path = their common ancestor)
-- Drag & drop (opt-in, off by default): drag a row, group header, or tree folder onto another one — dropping a non-alias datapoint on `alias.0.*` opens Create Alias pre-filled; any other drop opens Move or Copy pre-filled with the target instead, per a setting. Works within one panel, onto the sidebar tree, or across panes in dual-pane view. Each of the three dialogs has an optional auto-confirm that submits immediately, falling back to the dialog on invalid/failed submission with a success toast offering an Edit shortcut
+- Drag & drop (opt-in, off by default): drag a row, group header, or tree folder onto another one — dropping a non-alias datapoint on `alias.0.*` opens Create Alias pre-filled; any other drop opens Move or Copy pre-filled with the target instead, per a setting (holding Ctrl/Cmd on drop flips it for that drop). Works within one panel, onto the sidebar tree, or across panes in dual-pane view. Each of the three dialogs has an optional auto-confirm that submits immediately, falling back to the dialog on invalid/failed submission with a success toast offering an Edit shortcut
 
 ## Virtual Folders (VirtualFoldersModal)
 

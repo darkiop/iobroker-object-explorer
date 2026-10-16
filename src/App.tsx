@@ -356,8 +356,10 @@ function AppContent() {
   }, [allObjects]);
 
   const [dropAction, setDropAction] = useState<{ type: 'alias' | 'move' | 'copy'; sourceId: string; targetPath: string } | null>(null);
-  const handleRowDrop = useCallback((sourceId: string, targetPath: string) => {
-    const action = resolveDropAction(sourceId, targetPath, appSettings.dragDropMode);
+  const handleRowDrop = useCallback((sourceId: string, targetPath: string, invertMode?: boolean) => {
+    // Ctrl/Cmd held on drop flips the configured move/copy mode for this one drop.
+    const mode = invertMode ? (appSettings.dragDropMode === 'copy' ? 'move' : 'copy') : appSettings.dragDropMode;
+    const action = resolveDropAction(sourceId, targetPath, mode);
     if (action) setDropAction(action);
   }, [appSettings.dragDropMode]);
 
