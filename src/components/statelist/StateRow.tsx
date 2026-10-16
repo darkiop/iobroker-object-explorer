@@ -238,7 +238,7 @@ const StateRow = React.memo(function StateRow({
       } : undefined}
       onClick={() => startTransition(() => onSelect(id))}
       onContextMenu={(e) => { e.preventDefault(); onContextMenu(e.clientX, e.clientY, id); }}
-      className={`group border-b border-gray-200 dark:border-gray-800 ${dragEnabled ? 'cursor-grab' : 'cursor-pointer'} select-none ${dropHover ? 'outline outline-2 -outline-offset-2 outline-emerald-500 bg-emerald-500/15 ' : ''}${
+      className={`group border-b border-gray-200 dark:border-gray-800 ${dragEnabled ? 'cursor-edit-drag' : 'cursor-edit'} select-none ${dropHover ? 'outline outline-2 -outline-offset-2 outline-emerald-500 bg-emerald-500/15 ' : ''}${
         isSelected
           ? 'bg-blue-600/20 text-blue-700 dark:text-blue-200'
           : isFocused
@@ -266,14 +266,15 @@ const StateRow = React.memo(function StateRow({
               {showObjectTypeIcons && obj?.type === 'channel' && <Tooltip content={isEn ? 'Channel' : 'Kanal'}><LayersIcon size={12} className="text-indigo-500/80 shrink-0" /></Tooltip>}
               {showObjectTypeIcons && obj?.type === 'folder'  && <Tooltip content={isEn ? 'Folder' : 'Ordner'}><Folder    size={12} className="text-yellow-500/80 shrink-0" /></Tooltip>}
               <ColoredId id={displayId ?? id} />
-              <CopyIdButton id={id} />
+              <span className="w-1.5 shrink-0" aria-hidden="true" />
+              <CopyIdButton id={id} large />
               <Tooltip content={isEn ? 'Set as filter' : 'Als Filter setzen'}>
                 <button
                   onClick={(e) => { e.stopPropagation(); onSetFilterClick(id); }}
                   aria-label={isEn ? 'Set as filter' : 'Als Filter setzen'}
                   className="opacity-0 group-hover/id:opacity-100 text-gray-400 hover:text-gray-900 dark:text-gray-500 dark:hover:text-white shrink-0"
                 >
-                  <Search size={12} />
+                  <Search size={14} className="oe-i-lg" />
                 </button>
               </Tooltip>
               {onRenameClick && (
@@ -283,7 +284,7 @@ const StateRow = React.memo(function StateRow({
                     aria-label={isEn ? 'Rename datapoint' : 'Datenpunkt umbenennen'}
                     className="opacity-0 group-hover/id:opacity-100 text-gray-400 hover:text-gray-900 dark:text-gray-500 dark:hover:text-white shrink-0"
                   >
-                    <PenLine size={12} />
+                    <PenLine size={14} className="oe-i-lg" />
                   </button>
                 </Tooltip>
               )}
@@ -294,7 +295,7 @@ const StateRow = React.memo(function StateRow({
                     aria-label={isEn ? 'Move datapoint' : 'Datenpunkt verschieben'}
                     className="opacity-0 group-hover/id:opacity-100 text-gray-400 hover:text-gray-900 dark:text-gray-500 dark:hover:text-white shrink-0"
                   >
-                    <FolderInput size={12} />
+                    <FolderInput size={14} className="oe-i-lg" />
                   </button>
                 </Tooltip>
               )}
@@ -303,7 +304,7 @@ const StateRow = React.memo(function StateRow({
                   onClick={(e) => { e.stopPropagation(); if (onEditClick) onEditClick(id); else onSelect(id); }}
                   className="opacity-0 group-hover/id:opacity-100 text-gray-400 hover:text-gray-900 dark:text-gray-500 dark:hover:text-white shrink-0"
                 >
-                  <Pencil size={12} />
+                  <Pencil size={14} className="oe-i-lg" />
                 </button>
               </Tooltip>
               <Tooltip content="Delete datapoint">
@@ -312,7 +313,7 @@ const StateRow = React.memo(function StateRow({
                   aria-label="Delete datapoint"
                   className="opacity-0 group-hover/id:opacity-100 text-gray-400 hover:text-red-600 dark:text-gray-500 dark:hover:text-red-400 shrink-0"
                 >
-                  <Trash2 size={12} />
+                  <Trash2 size={14} className="oe-i-lg" />
                 </button>
               </Tooltip>
             </div>
@@ -324,9 +325,9 @@ const StateRow = React.memo(function StateRow({
                     <Tooltip content={ownTargetExists ? ownTarget : `${ownTarget} (${isEn ? 'target does not exist' : 'Ziel existiert nicht'})`}>
                       <button
                         onClick={(e) => { e.stopPropagation(); onNavigateTo([ownTarget]); }}
-                        className={`font-mono underline decoration-dotted ${ownTargetExists ? 'hover:text-blue-500 dark:hover:text-blue-400' : 'text-red-500 dark:text-red-400 hover:text-red-600 dark:hover:text-red-300'}`}
+                        className={`font-mono hover:underline decoration-dotted ${ownTargetExists ? '' : 'text-red-500 dark:text-red-400 hover:text-red-600 dark:hover:text-red-300'}`}
                       >
-                        {ownTarget}
+                        {ownTargetExists ? <ColoredId id={ownTarget} /> : ownTarget}
                       </button>
                     </Tooltip>
                   </>
@@ -341,9 +342,9 @@ const StateRow = React.memo(function StateRow({
                         <Tooltip content={aid}>
                           <button
                             onClick={(e) => { e.stopPropagation(); onNavigateTo([aid]); }}
-                            className="font-mono underline decoration-dotted hover:text-blue-500 dark:hover:text-blue-400"
+                            className="font-mono hover:underline decoration-dotted"
                           >
-                            {aid}
+                            <ColoredId id={aid} />
                           </button>
                         </Tooltip>
                       </React.Fragment>
