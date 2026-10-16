@@ -448,8 +448,8 @@ export default function SettingsModal({ namespaceSuggestions = [] }: { namespace
                     value={settingsDraft.dragDropMode === 'copy'} onToggle={() => setSettingsDraft((prev) => ({ ...prev, dragDropMode: prev.dragDropMode === 'copy' ? 'move' : 'copy' }))} defaultValue={defaults.dragDropMode === 'copy'} />
                   <p className="text-[11px] text-gray-400 dark:text-gray-500 leading-relaxed pl-1">
                     {isEn
-                      ? 'Only takes effect together with drag & drop above, for drops that don\'t create an alias. Off (default) moves the datapoint to the drop target; on creates a copy there instead, leaving the original in place.'
-                      : 'Wirkt nur zusammen mit Drag & Drop oben, für Ablagen, die keinen Alias erstellen. Aus (Standard) verschiebt den Datenpunkt zum Ablageziel; an erstellt dort stattdessen eine Kopie, das Original bleibt erhalten.'}
+                      ? 'Only takes effect together with drag & drop above, for drops that don\'t create an alias. Off (default) moves the datapoint to the drop target; on creates a copy there instead, leaving the original in place. Holding Ctrl/Cmd while dropping uses the other mode for that one drop.'
+                      : 'Wirkt nur zusammen mit Drag & Drop oben, für Ablagen, die keinen Alias erstellen. Aus (Standard) verschiebt den Datenpunkt zum Ablageziel; an erstellt dort stattdessen eine Kopie, das Original bleibt erhalten. Mit gedrückter Strg-/Cmd-Taste beim Ablegen gilt für diesen einen Drop der jeweils andere Modus.'}
                   </p>
                 </div>
                 <div className="flex flex-col gap-1">
