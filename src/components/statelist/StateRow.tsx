@@ -82,7 +82,7 @@ export interface StateRowProps {
   animateEnter?: boolean;
   animateExit?: boolean;
   dragEnabled?: boolean;
-  onRowDrop?: (sourceId: string, targetPath: string) => void;
+  onRowDrop?: (sourceId: string, targetPath: string, invertMode?: boolean) => void;
   rowHeight?: UiRowHeight;
   /**
    * Position of this row in the virtualizer's item list, written to `data-index`.
@@ -233,7 +233,7 @@ const StateRow = React.memo(function StateRow({
         setDropHover(false);
         const sourceId = e.dataTransfer.getData('application/iobroker-id');
         if (sourceId && sourceId !== id) {
-          onRowDrop!(sourceId, id.split('.').slice(0, -1).join('.'));
+          onRowDrop!(sourceId, id.split('.').slice(0, -1).join('.'), !!(e.ctrlKey || e.metaKey));
         }
       } : undefined}
       onClick={() => startTransition(() => onSelect(id))}

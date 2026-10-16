@@ -73,7 +73,7 @@ interface StateListProps {
   smartIds?: Set<string>;
   onVisibleIdsChange?: (ids: string[]) => void;
   dragEnabled?: boolean;
-  onRowDrop?: (sourceId: string, targetPath: string) => void;
+  onRowDrop?: (sourceId: string, targetPath: string, invertMode?: boolean) => void;
   /**
    * Bumped by the owner to expand every path group in this list. Used when a
    * Source/Target link in the other pane navigates here: the target lands
@@ -1325,7 +1325,7 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
                       setDropHoverPrefix(null);
                       const sourceId = e.dataTransfer.getData('application/iobroker-id');
                       if (sourceId && sourceId !== item.prefix) {
-                        onRowDrop!(sourceId, item.prefix);
+                        onRowDrop!(sourceId, item.prefix, !!(e.ctrlKey || e.metaKey));
                       }
                     } : undefined}
                     ref={(el) => {

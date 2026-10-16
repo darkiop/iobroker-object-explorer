@@ -26,7 +26,7 @@ interface StateTreeProps {
    *  not the global search pattern; those two used to disagree). */
   onSetIdFilter: (id: string) => void;
   onTreeScope: (prefix: string) => void;
-  onRowDrop?: (sourceId: string, targetPath: string) => void;
+  onRowDrop?: (sourceId: string, targetPath: string, invertMode?: boolean) => void;
   /** The "Filter tree…" quick-search box's value and setter, resolved by the
    *  caller to whichever pane is active — this component renders once and is
    *  shared across both panes in dual-pane mode, so it can't read these
@@ -85,7 +85,7 @@ const TreeNodeComponent = memo(function TreeNodeComponent({
   onAutoCreateAlias?: (deviceId: string) => void;
   onAddToTreeFilter: (path: string) => void;
   treeCountMode?: 'off' | 'states' | 'objects' | 'both';
-  onRowDrop?: (sourceId: string, targetPath: string) => void;
+  onRowDrop?: (sourceId: string, targetPath: string, invertMode?: boolean) => void;
   openInDrawer: (id: string) => void;
 }) {
   const isEn = language === 'en';
@@ -149,7 +149,7 @@ const TreeNodeComponent = memo(function TreeNodeComponent({
       setIsDragOver(false);
       const sourceId = e.dataTransfer?.getData('application/iobroker-id');
       if (sourceId) {
-        dropPropsRef.current.onRowDrop?.(sourceId, dropPropsRef.current.fullPath);
+        dropPropsRef.current.onRowDrop?.(sourceId, dropPropsRef.current.fullPath, !!(e.ctrlKey || e.metaKey));
       }
     };
     el.addEventListener('dragenter', onEnter);
