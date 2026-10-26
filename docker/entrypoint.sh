@@ -6,10 +6,9 @@ set -e
 : "${IOBROKER_HOST:?IOBROKER_HOST is not set. Set it in docker-compose.yml or via -e IOBROKER_HOST=...}"
 : "${SOCKETIO_PORT:=8084}"
 export SOCKETIO_PORT
-jq -n \
-  --arg host "${IOBROKER_HOST}:${IOBROKER_PORT:-8093}" \
-  '{"ioBrokerHost": $host}' \
-  | printf 'window.__CONFIG__ = %s;\n' "$(cat)" \
+# Escape backslash and double quote so the value stays a valid JS string.
+host=$(printf '%s:%s' "${IOBROKER_HOST}" "${IOBROKER_PORT:-8093}" | sed 's/\\/\\\\/g; s/"/\\"/g')
+printf 'window.__CONFIG__ = {"ioBrokerHost": "%s"};\n' "$host" \
   > /usr/share/nginx/html/config.js
 
 # Hand off to nginx's own entrypoint which processes nginx.conf templates
