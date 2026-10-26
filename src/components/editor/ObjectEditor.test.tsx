@@ -682,3 +682,34 @@ describe('ObjectEditor — a failed save protects the draft', () => {
     expect(screen.getByTestId('draft-stale-reload')).toBeDefined()
   })
 })
+
+describe('ObjectEditor — description banner', () => {
+  it('renders common.desc between the header and the tab bar', () => {
+    renderEditor({ obj: makeObj(STATE_ID, { common: { name: 'Temperature', desc: 'Measured at the thermostat.' } }) })
+    const el = screen.getByTestId('editor-desc')
+    expect(el.textContent).toBe('Measured at the thermostat.')
+  })
+
+  it('keeps line breaks instead of collapsing them', () => {
+    renderEditor({ obj: makeObj(STATE_ID, { common: { name: 'Temperature', desc: 'First line\nsecond line' } }) })
+    const el = screen.getByTestId('editor-desc')
+    expect(el.textContent).toBe('First line\nsecond line')
+    expect(el.className).toContain('whitespace-pre-wrap')
+  })
+
+  it('resolves a multilingual desc through the UI language', () => {
+    const obj = makeObj(STATE_ID, { common: { name: 'Temperature', desc: { en: 'English desc', de: 'Deutsche Beschreibung' } } })
+    renderEditor({ obj, language: 'de' })
+    expect(screen.getByTestId('editor-desc').textContent).toBe('Deutsche Beschreibung')
+  })
+
+  it('renders nothing when desc is missing', () => {
+    renderEditor()
+    expect(screen.queryByTestId('editor-desc')).toBeNull()
+  })
+
+  it('renders nothing when desc is whitespace only', () => {
+    renderEditor({ obj: makeObj(STATE_ID, { common: { name: 'Temperature', desc: '   ' } }) })
+    expect(screen.queryByTestId('editor-desc')).toBeNull()
+  })
+})

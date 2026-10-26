@@ -21,6 +21,7 @@ import SmartNameTab, { initSmartNameDraft, smartNameDraftToValue } from '../tabs
 import StatesTab from '../tabs/StatesTab';
 import { useDerivedDraft } from './useDerivedDraft';
 import { parseStates, statesToValue, validateStates } from '../../utils/commonStates';
+import { getLocalizedName } from '../../utils/i18n';
 
 interface Props {
   id: string;
@@ -205,6 +206,9 @@ export default function ObjectEditor({
   );
 
   const isWritable = obj.common?.write === true;
+
+  // Trimmed so a desc of nothing but whitespace stays invisible.
+  const desc = getLocalizedName(obj.common?.desc, language).trim();
 
   // Whichever draft the visible tab owns — the stale banner and its reload
   // button are shared, so they need to address the right one.
@@ -460,7 +464,8 @@ export default function ObjectEditor({
       )}
       <div className="flex flex-col h-full min-h-0 min-w-0">
           {/* Header */}
-          <div className="flex items-center justify-between px-5 py-3 border-b border-gray-200 dark:border-gray-700 shrink-0">
+          <div className="px-5 py-3 border-b border-gray-200 dark:border-gray-700 shrink-0">
+          <div className="flex items-center justify-between">
             <ModalTitle
               titleId="object-edit-title"
               icon={obj.common?.write === false
@@ -495,6 +500,24 @@ export default function ObjectEditor({
                 <X size={15} />
               </button>
             </div>
+          </div>
+
+          {/* Description — the read-only rendering of `common.desc`, which the
+              Details tab also offers as an editable field. Plain text with the
+              line breaks kept, never HTML or markdown: the value comes from
+              whatever adapter created the object. It sits inside the header
+              block rather than in a band of its own, so it reads as a subtitle
+              under the id instead of competing with the tab bar for a second
+              separator. Capped in height so a long description still cannot
+              push the tabs out of view. */}
+          {desc && (
+            <div
+              data-testid="editor-desc"
+              className="mt-1.5 text-[11px] leading-snug text-gray-400 dark:text-gray-500 whitespace-pre-wrap break-words max-h-20 overflow-y-auto"
+            >
+              {desc}
+            </div>
+          )}
           </div>
 
           {/* Tabs */}
