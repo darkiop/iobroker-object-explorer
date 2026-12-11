@@ -126,7 +126,7 @@ Resizable drag handle sits between **StateTree** sidebar and main content. In **
 - **Collapsible sidebar**: header button toggles the sidebar open/closed (CSS transition); state persisted in `localStorage`
 - **Drag-resize**: divider between sidebar and main area is draggable (180–600 px); width persisted in `localStorage`
 - **Fullscreen mode**: Maximize/Minimize button in header; press ESC to exit
-- **Theme**: Light / Dark / Abyss / Catppuccin Frappé / Macchiato / Mocha — switchable in Settings, saved in `localStorage`
+- **Theme**: Light / Dark / Abyss / Abyss Pro / Catppuccin Frappé / Macchiato / Mocha — switchable in Settings, saved in `localStorage`
 - **Language toggle**: EN/DE selector in Settings → General, saved in settings
 - **Filter history navigation**: Back / Forward arrow buttons in the header (next to the app title) navigate through the history of applied search filters — works like browser back/forward for filter state
 - **Expert mode toggle**: Wrench icon in the header (left of Settings); amber when active. Hideable via Settings → General → "Expert mode button in header" (expert mode itself stays togglable from Settings either way)
@@ -351,7 +351,7 @@ Manages multiple saved ioBroker instances — switching between them is also ava
 
 | Setting | Options | Default | Description |
 |---------|---------|---------|-------------|
-| Theme | Light / Dark / Abyss / Catppuccin Frappé / Macchiato / Mocha | Light | UI color scheme; saved immediately to `localStorage` |
+| Theme | Light / Dark / Abyss / Abyss Pro / Catppuccin Frappé / Macchiato / Mocha | Light | UI color scheme; saved immediately to `localStorage` |
 | Language | EN / DE | EN | UI language for labels, dialogs, and tooltips |
 | Date format | DD.MM.YYYY · MM/DD/YYYY · YYYY-MM-DD | DD.MM.YYYY | Timestamp display in the Value Last Update column |
 | Table font size | S / M / L / XL | M | Row text size in the datapoint table |

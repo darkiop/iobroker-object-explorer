@@ -271,7 +271,7 @@ Grenzen: Objekt zuerst wiederherstellen, dann die History — ohne Datenpunkt in
 
 ## UI & General
 
-- 6 themes: Light, Dark, Abyss, Catppuccin Frappé, Catppuccin Macchiato, Catppuccin Mocha; switched by click in the header, persisted in localStorage
+- 7 themes: Light, Dark, Abyss, Abyss Pro (navy-black), Catppuccin Frappé, Catppuccin Macchiato, Catppuccin Mocha; switched by click in the header, persisted in localStorage
 - German and English (switchable in the header)
 - Responsive layout; sidebar collapsible for more table width
 - Fullscreen mode

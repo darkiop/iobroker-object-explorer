@@ -1,6 +1,6 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { Sun, Moon, Eclipse, Flower2, PanelLeftClose, PanelLeftOpen, Settings, CircleHelp, Maximize, Minimize, RefreshCw, ExternalLink, Info, WifiOff, FilterX, Columns2, ArrowLeft, ArrowRight, Server, ChevronDown, Check, Download, Play, Pause } from 'lucide-react';
+import { Sun, Moon, Eclipse, Flower2, Waves, PanelLeftClose, PanelLeftOpen, Settings, CircleHelp, Maximize, Minimize, RefreshCw, ExternalLink, Info, WifiOff, FilterX, Columns2, ArrowLeft, ArrowRight, Server, ChevronDown, Check, Download, Play, Pause } from 'lucide-react';
 import { getConnections, getActiveConnectionId, switchToConnection } from '../api/iobroker';
 import type { SavedConnection } from '../api/iobroker';
 import { useTheme } from '../context/ThemeContext';
@@ -386,10 +386,10 @@ export default function Layout({ sidebar, children, apiConnected = true, realtim
           <button
             onClick={cycle}
             className="hidden sm:block p-1.5 rounded-lg transition-colors text-gray-500 hover:text-gray-700 hover:bg-gray-200 dark:text-gray-400 dark:hover:text-gray-200 dark:hover:bg-gray-700"
-            title={theme === 'light' ? 'Dark Mode' : theme === 'dark' ? 'Abyss Mode' : theme === 'abyss' ? 'Catppuccin Frappé Mode' : theme === 'catppuccin-frappe' ? 'Catppuccin Macchiato Mode' : theme === 'catppuccin-macchiato' ? 'Catppuccin Mocha Mode' : 'Light Mode'}
-            aria-label={theme === 'light' ? 'Dark Mode' : theme === 'dark' ? 'Abyss Mode' : theme === 'abyss' ? 'Catppuccin Frappé Mode' : theme === 'catppuccin-frappe' ? 'Catppuccin Macchiato Mode' : theme === 'catppuccin-macchiato' ? 'Catppuccin Mocha Mode' : 'Light Mode'}
+            title={theme === 'light' ? 'Dark Mode' : theme === 'dark' ? 'Abyss Mode' : theme === 'abyss' ? 'Abyss Pro Mode' : theme === 'abyss-pro' ? 'Catppuccin Frappé Mode' : theme === 'catppuccin-frappe' ? 'Catppuccin Macchiato Mode' : theme === 'catppuccin-macchiato' ? 'Catppuccin Mocha Mode' : 'Light Mode'}
+            aria-label={theme === 'light' ? 'Dark Mode' : theme === 'dark' ? 'Abyss Mode' : theme === 'abyss' ? 'Abyss Pro Mode' : theme === 'abyss-pro' ? 'Catppuccin Frappé Mode' : theme === 'catppuccin-frappe' ? 'Catppuccin Macchiato Mode' : theme === 'catppuccin-macchiato' ? 'Catppuccin Mocha Mode' : 'Light Mode'}
           >
-            {theme === 'light' ? <Moon size={16} /> : theme === 'dark' ? <Eclipse size={16} /> : theme === 'abyss' ? <Flower2 size={16} /> : theme === 'catppuccin-frappe' ? <Flower2 size={16} /> : theme === 'catppuccin-macchiato' ? <Flower2 size={16} /> : <Sun size={16} />}
+            {theme === 'light' ? <Moon size={16} /> : theme === 'dark' ? <Eclipse size={16} /> : theme === 'abyss' ? <Waves size={16} /> : theme === 'abyss-pro' ? <Flower2 size={16} /> : theme === 'catppuccin-frappe' ? <Flower2 size={16} /> : theme === 'catppuccin-macchiato' ? <Flower2 size={16} /> : <Sun size={16} />}
           </button>
           <div className="hidden sm:block w-px h-4 bg-gray-300 dark:bg-gray-600" />
           <button

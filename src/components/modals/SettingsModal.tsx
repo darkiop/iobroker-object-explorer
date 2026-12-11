@@ -300,6 +300,7 @@ export default function SettingsModal({ namespaceSuggestions = [] }: { namespace
                       { value: 'light',                labelEn: 'Light',                labelDe: 'Hell',                 preview: 'bg-white border-gray-300 text-gray-800' },
                       { value: 'dark',                 labelEn: 'Dark',                 labelDe: 'Dunkel',               preview: 'bg-gray-800 border-gray-600 text-gray-100' },
                       { value: 'abyss',                labelEn: 'Abyss',                labelDe: 'Abyss',                preview: 'bg-black border-[#2a2a2a] text-[#f0f0f0]' },
+                      { value: 'abyss-pro',            labelEn: 'Abyss Pro',            labelDe: 'Abyss Pro',            preview: 'bg-[#070b12] border-[#223042] text-[#e6edf7]' },
                     ] as { value: Theme; labelEn: string; labelDe: string; preview: string }[]).map(({ value, labelEn, labelDe, preview }) => (
                       <button
                         key={value}
