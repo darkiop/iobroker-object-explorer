@@ -1,0 +1,84 @@
+/* ============================================================
+   Abyss Pro Theme — navy-black, cool-tinted grays
+   Applied via .abyss-pro class on <html> alongside .dark
+
+   Same selector list as abyss.css with a navy ramp (#070b12 base,
+   #0b111b panels, #223042 borders). Keeps Tailwind's own blue like abyss.
+   ============================================================ */
+
+/* Scrollbar */
+.abyss-pro ::-webkit-scrollbar-thumb { background: #223042; }
+.abyss-pro ::-webkit-scrollbar-thumb:hover { background: #2e4058; }
+.abyss-pro * { scrollbar-color: #223042 transparent; }
+
+/* --- Backgrounds (gray) --- */
+.abyss-pro .dark\:bg-gray-900  { background-color: #070b12 !important; }
+.abyss-pro .dark\:bg-gray-800  { background-color: #0b111b !important; }
+.abyss-pro .dark\:bg-gray-700  { background-color: #0f1722 !important; }
+.abyss-pro .dark\:bg-gray-600  { background-color: #16212f !important; }
+.abyss-pro .dark\:bg-gray-500  { background-color: #223042 !important; }
+.abyss-pro .dark\:bg-gray-300  { background-color: #5d7088 !important; }
+
+.abyss-pro .dark\:bg-gray-800\/20 { background-color: rgb(11 17 27 / 0.2) !important; }
+.abyss-pro .dark\:bg-gray-800\/30 { background-color: rgb(11 17 27 / 0.3) !important; }
+.abyss-pro .dark\:bg-gray-800\/40 { background-color: rgb(11 17 27 / 0.4) !important; }
+.abyss-pro .dark\:bg-gray-800\/50 { background-color: rgb(11 17 27 / 0.5) !important; }
+.abyss-pro .dark\:bg-gray-800\/60 { background-color: rgb(11 17 27 / 0.6) !important; }
+.abyss-pro .dark\:bg-gray-800\/70 { background-color: rgb(11 17 27 / 0.7) !important; }
+.abyss-pro .dark\:bg-gray-700\/50 { background-color: rgb(15 23 34 / 0.5) !important; }
+.abyss-pro .dark\:bg-gray-700\/60 { background-color: rgb(15 23 34 / 0.6) !important; }
+.abyss-pro .dark\:bg-gray-700\/70 { background-color: rgb(15 23 34 / 0.7) !important; }
+.abyss-pro .dark\:bg-gray-500\/40 { background-color: rgb(34 48 66 / 0.4) !important; }
+
+/* --- Hover backgrounds --- */
+.abyss-pro .dark\:hover\:bg-gray-600:hover  { background-color: #16212f !important; }
+.abyss-pro .dark\:hover\:bg-gray-700:hover  { background-color: #0f1722 !important; }
+.abyss-pro .dark\:hover\:bg-gray-800:hover  { background-color: #0b111b !important; }
+.abyss-pro .dark\:hover\:bg-gray-600\/60:hover  { background-color: rgb(22 33 47 / 0.6) !important; }
+.abyss-pro .dark\:hover\:bg-gray-700\/50:hover  { background-color: rgb(15 23 34 / 0.5) !important; }
+.abyss-pro .dark\:hover\:bg-gray-700\/60:hover  { background-color: rgb(34 48 66 / 0.6) !important; }
+.abyss-pro .group\/sep:hover .dark\:group-hover\/sep\:bg-gray-700\/60 { background-color: rgb(34 48 66 / 0.6) !important; }
+.abyss-pro .dark\:hover\:bg-gray-700\/80:hover  { background-color: rgb(15 23 34 / 0.8) !important; }
+.abyss-pro .dark\:hover\:bg-gray-800\/40:hover  { background-color: rgb(11 17 27 / 0.4) !important; }
+.abyss-pro .dark\:hover\:bg-gray-800\/50:hover  { background-color: rgb(11 17 27 / 0.5) !important; }
+
+/* --- Text --- */
+.abyss-pro .dark\:text-gray-100 { color: #e6edf7 !important; }
+.abyss-pro .dark\:text-gray-200 { color: #d3dcea !important; }
+.abyss-pro .dark\:text-gray-300 { color: #a9b8cc !important; }
+.abyss-pro .dark\:text-gray-400 { color: #8fa3bd !important; }
+.abyss-pro .dark\:text-gray-500 { color: #5d7088 !important; }
+.abyss-pro .dark\:text-gray-600 { color: #2e4058 !important; }
+.abyss-pro .dark\:text-gray-700 { color: #223042 !important; }
+
+/* --- Hover text --- */
+.abyss-pro .dark\:hover\:text-gray-200:hover { color: #d3dcea !important; }
+.abyss-pro .dark\:hover\:text-gray-300:hover { color: #a9b8cc !important; }
+.abyss-pro .dark\:hover\:text-gray-400:hover { color: #8fa3bd !important; }
+.abyss-pro .dark\:hover\:text-white:hover { color: #f0f4fa !important; }
+.abyss-pro .dark\:hover\:text-red-400:hover { color: #f87171 !important; }
+
+/* --- Borders --- */
+.abyss-pro .dark\:border-gray-900 { border-color: #070b12 !important; }
+.abyss-pro .dark\:border-gray-800 { border-color: #0b111b !important; }
+.abyss-pro .dark\:border-gray-700 { border-color: #16212f !important; }
+.abyss-pro .dark\:border-gray-600 { border-color: #223042 !important; }
+.abyss-pro .dark\:border-gray-500 { border-color: #2e4058 !important; }
+
+.abyss-pro .dark\:border-gray-800\/60 { border-color: rgb(11 17 27 / 0.6) !important; }
+.abyss-pro .dark\:border-gray-700\/60 { border-color: rgb(22 33 47 / 0.6) !important; }
+.abyss-pro .dark\:border-gray-600\/50 { border-color: rgb(34 48 66 / 0.5) !important; }
+.abyss-pro .dark\:border-gray-600\/60 { border-color: rgb(34 48 66 / 0.6) !important; }
+.abyss-pro .dark\:border-gray-600\/70 { border-color: rgb(34 48 66 / 0.7) !important; }
+
+/* --- Hover border --- */
+.abyss-pro .dark\:hover\:border-gray-600:hover { border-color: #223042 !important; }
+
+/* --- Placeholder --- */
+.abyss-pro .dark\:placeholder-gray-400::placeholder { color: #8fa3bd !important; }
+.abyss-pro .dark\:placeholder-gray-500::placeholder { color: #5d7088 !important; }
+.abyss-pro .dark\:placeholder-gray-600::placeholder { color: #2e4058 !important; }
+
+/* --- Divide --- */
+.abyss-pro .dark\:divide-gray-700 > * + * { border-color: #16212f !important; }
+.abyss-pro .dark\:divide-gray-800 > * + * { border-color: #0b111b !important; }

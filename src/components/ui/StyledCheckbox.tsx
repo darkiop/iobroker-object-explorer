@@ -16,7 +16,7 @@ function StyledCheckbox({ checked, indeterminate, onChange, title }: {
         ref={(el) => { if (el) el.indeterminate = !!indeterminate; }}
         className="sr-only"
       />
-      <span className={`w-3.5 h-3.5 rounded border flex items-center justify-center flex-shrink-0 transition-colors ${
+      <span className={`w-3.5 h-3.5 rounded border flex items-center justify-center shrink-0 transition-colors ${
         checked
           ? 'bg-blue-500 border-blue-500'
           : indeterminate

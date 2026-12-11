@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback, useImperativeHandle, forwardRef } from 'react';
+import React, { useState, useRef, useCallback, useImperativeHandle, forwardRef } from 'react';
 import { X, Check } from 'lucide-react';
 import {
   buildSuggestions,
@@ -36,7 +36,9 @@ function CheckToggle({ checked, onChange, label }: { checked: boolean; onChange:
   return (
     <label className="inline-flex items-center gap-1.5 text-xs text-gray-400 dark:text-gray-500 cursor-pointer select-none px-0.5 w-fit">
       <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="sr-only peer" />
-      <span className={`w-4 h-4 rounded border flex items-center justify-center transition-colors ${
+      {/* `peer-focus` is not decoration: the real input is `sr-only`, which
+          takes the browser's own focus ring with it (B-48). */}
+      <span className={`w-4 h-4 rounded border flex items-center justify-center transition-colors peer-focus:ring-1 peer-focus:ring-blue-400 dark:peer-focus:ring-blue-500 ${
         checked ? 'bg-blue-500 border-blue-500' : 'bg-gray-100 dark:bg-gray-700 border-gray-400 dark:border-gray-500'
       }`}>
         {checked && <Check size={11} className="text-white" strokeWidth={3} />}
@@ -63,7 +65,9 @@ const SearchBar = forwardRef<SearchBarHandle, SearchBarProps>(function SearchBar
   allObjectIds = [],
   saveButton,
 }: SearchBarProps, ref) {
-  const [value, setValue] = useState('');
+  const [value, setValue] = useState(
+    () => (initialPattern && initialPattern !== SEARCH_ALL ? initialPattern : '')
+  );
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
   const [activeIndex, setActiveIndex] = useState(-1);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -72,13 +76,15 @@ const SearchBar = forwardRef<SearchBarHandle, SearchBarProps>(function SearchBar
   const dropdownRef = useRef<HTMLDivElement>(null);
   const isEn = language === 'en';
 
-  useEffect(() => {
-    if (initialPattern === SEARCH_ALL) {
-      setValue('');
-    } else if (initialPattern) {
-      setValue(initialPattern);
-    }
-  }, [initialPattern]);
+  // Follow the pattern when it changes from outside (saved filter, tree scope,
+  // history navigation). Applied during render, so the input never paints one
+  // frame of the previous pattern first.
+  const [seenPattern, setSeenPattern] = useState(initialPattern);
+  if (initialPattern !== seenPattern) {
+    setSeenPattern(initialPattern);
+    if (initialPattern === SEARCH_ALL) setValue('');
+    else if (initialPattern) setValue(initialPattern);
+  }
 
   const closeSuggestions = useCallback(() => {
     setSuggestions([]);
@@ -183,10 +189,10 @@ const SearchBar = forwardRef<SearchBarHandle, SearchBarProps>(function SearchBar
           />
           {value !== '' && (
             <button type="button" onClick={handleClear}
-              className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300"
+              className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
               title={isEn ? 'Reset filters' : 'Filter zurücksetzen'}
             >
-              <X size={14} />
+              <X size={16} strokeWidth={2.5} />
             </button>
           )}
 

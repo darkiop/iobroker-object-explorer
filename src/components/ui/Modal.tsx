@@ -7,8 +7,8 @@ export type ModalLayer = 'base' | 'nested' | 'top';
 
 const LAYER_Z: Record<ModalLayer, string> = {
   base: 'z-50',
-  nested: 'z-[60]',
-  top: 'z-[70]',
+  nested: 'z-60',
+  top: 'z-70',
 };
 
 const PANEL_BASE =

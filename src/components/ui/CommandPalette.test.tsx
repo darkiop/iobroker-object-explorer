@@ -12,11 +12,15 @@ function cmd(id: string, titleEn: string, run = () => {}): Command {
   return { id, titleEn, titleDe: titleEn, group: 'data', run };
 }
 
+// Hoisted rather than declared inside `Harness` — a component created during
+// another component's render is a new type on every render, so React remounts
+// it and the registration effect would re-run each time.
+function Reg({ cmds }: { cmds: Command[] }) { useRegisterCommands(cmds); return null; }
+
 function Harness({ cmds, onClose, ids = [], rooms = [], onApplyPattern }: { cmds: Command[]; onClose?: () => void; ids?: string[]; rooms?: string[]; onApplyPattern?: (p: string) => void }) {
-  function Reg() { useRegisterCommands(cmds); return null; }
   return (
     <CommandProvider>
-      <Reg />
+      <Reg cmds={cmds} />
       <CommandPalette
         onClose={onClose ?? (() => {})}
         language="en"

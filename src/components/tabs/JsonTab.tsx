@@ -1,6 +1,9 @@
-import { useRef, useMemo } from 'react';
-import type { CSSProperties } from 'react';
+import { useRef, useMemo, useLayoutEffect } from 'react';
+import type { CSSProperties, KeyboardEvent } from 'react';
 import { AlertTriangle } from 'lucide-react';
+import { applyEdit, indentEdit, dedentEdit, newlineEdit } from '../../utils/textIndent';
+import type { TextEdit } from '../../utils/textIndent';
+import { errorLineFromMessage } from '../../utils/jsonErrorLine';
 
 type TokenType = 'key' | 'string' | 'number' | 'boolean' | 'null' | 'punctuation' | 'other';
 interface Token { type: TokenType; value: string }
@@ -66,39 +69,137 @@ const MONO: CSSProperties = {
   tabSize: 2,
 };
 
-function JsonEditor({ value, onChange }: { value: string; onChange: (v: string) => void }) {
-  const preRef  = useRef<HTMLPreElement>(null);
-  const taRef   = useRef<HTMLTextAreaElement>(null);
-  const tokens  = useMemo(() => tokenizeJson(value), [value]);
+/**
+ * The gutter shares MONO's vertical metrics — font, size, line height and the
+ * top padding — because that is what keeps a number on the same baseline as
+ * its line. Only the horizontal box differs.
+ *
+ * Horizontal padding lives on the wrapper, not here: Preflight makes every box
+ * `border-box`, so padding on the element that also carries the `Nch` width
+ * would eat that width and wrap every two-digit number one character per line.
+ * `whiteSpace: 'nowrap'` is the second guard on the same failure.
+ */
+const GUTTER: CSSProperties = {
+  fontFamily: MONO.fontFamily,
+  fontSize: MONO.fontSize,
+  lineHeight: MONO.lineHeight,
+  paddingTop: MONO.padding,
+  margin: 0,
+  textAlign: 'right',
+  whiteSpace: 'nowrap',
+  transformOrigin: '0 0',
+};
+
+function JsonEditor({ value, onChange, errorLine }: {
+  value: string;
+  onChange: (v: string) => void;
+  errorLine: number | null;
+}) {
+  const preRef    = useRef<HTMLPreElement>(null);
+  const taRef     = useRef<HTMLTextAreaElement>(null);
+  const gutterRef = useRef<HTMLDivElement>(null);
+  const tokens    = useMemo(() => tokenizeJson(value), [value]);
+  const lineCount = useMemo(() => value.split('\n').length, [value]);
+  // Set by an indent edit, applied once the new value has reached the DOM.
+  const pendingSelRef = useRef<[number, number] | null>(null);
+
+  useLayoutEffect(() => {
+    const sel = pendingSelRef.current;
+    if (!sel || !taRef.current) return;
+    pendingSelRef.current = null;
+    taRef.current.setSelectionRange(sel[0], sel[1]);
+  }, [value]);
+
+  /**
+   * Writes an edit through `execCommand('insertText')` so the textarea's own
+   * undo stack keeps working (Ctrl+Z after a Tab), falling back to a plain
+   * onChange where that is unavailable.
+   */
+  function applyTextEdit(edit: TextEdit) {
+    const ta = taRef.current;
+    if (!ta) return;
+    pendingSelRef.current = [edit.selStart, edit.selEnd];
+    ta.setSelectionRange(edit.start, edit.end);
+    let inserted: boolean;
+    try {
+      inserted = document.execCommand('insertText', false, edit.text);
+    } catch {
+      inserted = false;
+    }
+    if (!inserted) onChange(applyEdit(ta.value, edit));
+  }
+
+  function handleKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {
+    const ta = taRef.current;
+    if (!ta || e.ctrlKey || e.metaKey || e.altKey || e.nativeEvent.isComposing) return;
+    const { selectionStart, selectionEnd, value: raw } = ta;
+
+    if (e.key === 'Tab') {
+      const edit = e.shiftKey
+        ? dedentEdit(raw, selectionStart, selectionEnd)
+        : indentEdit(raw, selectionStart, selectionEnd);
+      // Shift+Tab with nothing left to remove falls through, so the key still
+      // moves focus out of the editor.
+      if (!edit) return;
+      e.preventDefault();
+      applyTextEdit(edit);
+      return;
+    }
+
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      applyTextEdit(newlineEdit(raw, selectionStart, selectionEnd));
+    }
+  }
 
   function syncScroll() {
-    if (!preRef.current || !taRef.current) return;
-    preRef.current.style.transform =
-      `translate(${-taRef.current.scrollLeft}px, ${-taRef.current.scrollTop}px)`;
+    const ta = taRef.current;
+    if (!ta) return;
+    if (preRef.current) {
+      preRef.current.style.transform = `translate(${-ta.scrollLeft}px, ${-ta.scrollTop}px)`;
+    }
+    // The gutter follows vertically only — it does not scroll sideways with the text.
+    if (gutterRef.current) gutterRef.current.style.transform = `translateY(${-ta.scrollTop}px)`;
   }
 
   return (
-    <div className="relative flex-1 min-h-0 overflow-hidden bg-gray-50 dark:bg-gray-800">
-      <pre
-        ref={preRef}
+    <div className="flex flex-1 min-h-0 overflow-hidden bg-gray-50 dark:bg-gray-800">
+      <div
         aria-hidden
-        className="absolute top-0 left-0 pointer-events-none select-none m-0 border-0 min-w-full min-h-full"
-        style={{ ...MONO, overflow: 'visible', transformOrigin: '0 0' }}
+        className="shrink-0 overflow-hidden select-none px-2 border-r border-gray-200 dark:border-gray-700 bg-gray-100 dark:bg-gray-900 text-gray-400 dark:text-gray-500"
+        data-testid="json-gutter"
       >
-        {tokens.map((t, i) => (
-          <span key={i} className={tokenClass(t.type)}>{t.value}</span>
-        ))}
-        {'\n'}
-      </pre>
-      <textarea
-        ref={taRef}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        onScroll={syncScroll}
-        spellCheck={false}
-        className="absolute inset-0 w-full h-full resize-none bg-transparent text-transparent caret-gray-700 dark:caret-gray-200 focus:outline-none border-0"
-        style={MONO}
-      />
+        <div ref={gutterRef} style={{ ...GUTTER, minWidth: `${String(lineCount).length}ch` }}>
+          {Array.from({ length: lineCount }, (_, i) => (
+            <div key={i} className={i + 1 === errorLine ? 'text-red-500 font-semibold' : undefined}>
+              {i + 1}
+            </div>
+          ))}
+        </div>
+      </div>
+      <div className="relative flex-1 min-w-0 overflow-hidden">
+        <pre
+          ref={preRef}
+          aria-hidden
+          className="absolute top-0 left-0 pointer-events-none select-none m-0 border-0 min-w-full min-h-full"
+          style={{ ...MONO, overflow: 'visible', transformOrigin: '0 0' }}
+        >
+          {tokens.map((t, i) => (
+            <span key={i} className={tokenClass(t.type)}>{t.value}</span>
+          ))}
+          {'\n'}
+        </pre>
+        <textarea
+          ref={taRef}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          onKeyDown={handleKeyDown}
+          onScroll={syncScroll}
+          spellCheck={false}
+          className="absolute inset-0 w-full h-full resize-none bg-transparent text-transparent caret-gray-700 dark:caret-gray-200 focus:outline-none border-0"
+          style={MONO}
+        />
+      </div>
     </div>
   );
 }
@@ -112,9 +213,10 @@ interface JsonTabProps {
 }
 
 export default function JsonTab({ draft, jsonError, onDraftChange }: JsonTabProps) {
+  const errorLine = useMemo(() => errorLineFromMessage(jsonError, draft), [jsonError, draft]);
   return (
     <>
-      <JsonEditor value={draft} onChange={onDraftChange} />
+      <JsonEditor value={draft} onChange={onDraftChange} errorLine={errorLine} />
       {jsonError && (
         <div className="px-5 py-2 flex items-center gap-2 text-xs text-red-500 bg-red-50 dark:bg-red-900/20 shrink-0">
           <AlertTriangle size={13} className="shrink-0" />

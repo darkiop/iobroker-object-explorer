@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useCallback, useMemo, type ReactNode } from 'react';
+import { createContext, useContext, useState, useCallback, useMemo, useEffect, type ReactNode } from 'react';
 import { DEFAULT_COLS, ALL_COLUMNS } from '../components/statelist/StateListColumns';
 import type { SortKey, DateFormatSetting } from '../components/statelist/StateListColumns';
 import { clearScriptUsedIdsCache, getScriptUsedIds } from '../api/iobroker';
@@ -20,6 +20,16 @@ export const ROW_PADDING_Y: Record<UiRowHeight, string> = {
   normal: '0.5rem',
   comfortable: '0.75rem',
   spacious: '1rem',
+};
+
+/** Estimate-only pixel nudge per font-size step, added to the row-height
+ *  estimate so the scrollbar stays steady when tableFontSize changes.
+ *  measureElement remains the source of truth once rows are on screen. */
+export const FONT_ROW_BONUS_PX: Record<UiFontSize, number> = {
+  small: -2,
+  normal: 0,
+  large: 2,
+  xl: 5,
 };
 
 export interface AppSettings {
@@ -57,6 +67,11 @@ export interface AppSettings {
   animateGroupExpand: boolean;
   hideAliasSubRows: boolean;
   panel2Open: boolean;
+  /** Swaps which screen side Panel 1 and Panel 2 render on in dual-pane
+   *  mode. Purely a visual flip — each panel keeps its own filter/search/
+   *  column state, only the left/right position changes. No-op when
+   *  `panel2Open` is false. */
+  panelsSwapped: boolean;
   /** Realtime push transport — 'socketio' (default) connects to the `socketio` adapter
    *  (lower latency, live object/state push); 'longpolling' falls back to REST polling
    *  and is used automatically when socket.io is unreachable. */
@@ -81,15 +96,51 @@ export interface AppSettings {
   /** When on, the unit (common.unit) is appended to the value in the Value column
    *  so the unit is visible even when the Unit column is hidden. Off by default. */
   showUnitInValue: boolean;
+  /** When on, the ack indicator (green/yellow dot) is shown inside the Value column.
+   *  On by default (matches the pre-toggle behaviour where the dot was always shown).
+   *  Independent of the standalone Ack column. */
+  showAckInValue: boolean;
+  /** When on, the object-type icon is shown inside the Value column. On by default
+   *  (matches the pre-toggle behaviour, previously governed by showObjectTypeIcons).
+   *  Independent of both the standalone Type column and showObjectTypeIcons, which now
+   *  only governs the device/channel/folder icons in the ID column. */
+  showTypeInValue: boolean;
   /** When non-empty, only objects whose IDs start with one of these prefixes are fetched.
    *  Reduces data size for installs with large adapters you don't need to browse.
    *  Enums (rooms/functions) are always fetched regardless of this setting.
    *  E.g. ["alias.0.", "javascript.0."] fetches only those two namespaces. */
   includeIdPrefixes: string[];
-  /** When on, StateList rows are draggable onto alias.0.* tree nodes to create an
-   *  alias (only active in dual-pane view). Off by default — avoids click latency
-   *  from the native draggable attribute. */
+  /** When on, StateList rows/folders and tree nodes are draggable onto any
+   *  other row, folder, or tree node. Dropping a non-alias source onto the
+   *  alias.0.* namespace creates an alias there; any other drop moves or
+   *  copies the datapoint there instead (see `dragDropMode`). Off by
+   *  default — avoids click latency from the native draggable attribute. */
   dragDropEnabled: boolean;
+  /** 'move' (default) or 'copy': what a drag-and-drop that doesn't create an
+   *  alias (see `dragDropEnabled`) does with the dropped datapoint.
+   *  Meaningless while `dragDropEnabled` is off. */
+  dragDropMode: 'move' | 'copy';
+  /** When on, the Create Alias dialog opened by a drag-and-drop (not other
+   *  entry points) submits itself immediately with its auto-picked defaults
+   *  instead of waiting for confirmation. Falls back to showing the dialog,
+   *  pre-filled with the error, if those defaults turn out to be invalid
+   *  (duplicate id, missing name) or the create request fails. Only applies
+   *  to the alias-creation branch of drag & drop — see
+   *  `dragDropAutoConfirmMove` for the move/copy branch. Meaningless while
+   *  `dragDropEnabled` is off. Off by default. */
+  dragDropAutoConfirmAlias: boolean;
+  /** Same auto-confirm behavior as `dragDropAutoConfirmAlias`, but for the
+   *  move/copy branch of drag & drop (`dragDropMode`) — submits the Move or
+   *  Copy dialog's auto-picked defaults immediately, falling back to the
+   *  visible form pre-filled with the error on failure. Meaningless while
+   *  `dragDropEnabled` is off. Off by default. */
+  dragDropAutoConfirmMove: boolean;
+  /** Width of the object drawer in percent of the panel area. Written on
+   *  mouseup only — persisting on every mousemove would hammer localStorage. */
+  drawerWidth: number;
+  /** When on, the object editor opens as a full-screen dialog (the pre-drawer
+   *  behavior) instead of the resizable right-hand column. Off by default. */
+  editorAsModal: boolean;
   /** When on, every destructive database action (delete-all, 3-month purge,
    *  dedupe, orphan delete) downloads a JSON dump of the affected rows first and
    *  aborts the delete if that export fails. On by default. */
@@ -145,14 +196,22 @@ export function getDefaultAppSettings(): AppSettings {
     animateGroupExpand: false,
     hideAliasSubRows: false,
     panel2Open: false,
+    panelsSwapped: false,
     realtimeTransport: 'socketio',
     socketHost: '',
     objectsCacheReloads: '10',
     objectsCacheTTL: '24h',
     loadOnlyVisibleStateValues: false,
     showUnitInValue: true,
+    showAckInValue: true,
+    showTypeInValue: true,
     includeIdPrefixes: [],
     dragDropEnabled: false,
+    dragDropMode: 'move',
+    dragDropAutoConfirmAlias: false,
+    dragDropAutoConfirmMove: false,
+    drawerWidth: DRAWER_WIDTH_DEFAULT,
+    editorAsModal: false,
     dbBackupBeforeDelete: true,
     trashEnabled: true,
     trashRetentionDays: 30,
@@ -183,6 +242,18 @@ export function parseColWidthMap(raw: unknown): Partial<Record<SortKey, number>>
  *  the trash limits into "keep nothing". */
 function positiveIntOr(raw: unknown, fallback: number): number {
   return typeof raw === 'number' && Number.isFinite(raw) && raw > 0 ? Math.floor(raw) : fallback;
+}
+
+export const DRAWER_WIDTH_MIN = 25;
+export const DRAWER_WIDTH_MAX = 70;
+export const DRAWER_WIDTH_DEFAULT = 40;
+
+export function clampDrawerWidth(raw: unknown): number {
+  if (typeof raw !== 'number' || !Number.isFinite(raw)) return DRAWER_WIDTH_DEFAULT;
+  const clamped = Math.min(DRAWER_WIDTH_MAX, Math.max(DRAWER_WIDTH_MIN, raw));
+  // One decimal keeps drag smooth (~1.4 px steps at 1400 px) without writing
+  // a 15-digit float into localStorage.
+  return Math.round(clamped * 10) / 10;
 }
 
 export function loadAppSettings(): AppSettings {
@@ -245,16 +316,24 @@ export function loadAppSettings(): AppSettings {
       animateGroupExpand: parsed.animateGroupExpand === true,
       hideAliasSubRows: parsed.hideAliasSubRows === true,
       panel2Open: parsed.panel2Open === true,
+      panelsSwapped: parsed.panelsSwapped === true,
       realtimeTransport: parsed.realtimeTransport === 'longpolling' ? 'longpolling' : 'socketio',
       socketHost: typeof parsed.socketHost === 'string' ? parsed.socketHost.trim() : '',
       objectsCacheReloads: (['off','5','10','20','50'] as const).includes(parsed.objectsCacheReloads as 'off'|'5'|'10'|'20'|'50') ? parsed.objectsCacheReloads as 'off'|'5'|'10'|'20'|'50' : '10',
       objectsCacheTTL: (['off','1h','6h','24h','7d'] as const).includes(parsed.objectsCacheTTL as 'off'|'1h'|'6h'|'24h'|'7d') ? parsed.objectsCacheTTL as 'off'|'1h'|'6h'|'24h'|'7d' : '24h',
       loadOnlyVisibleStateValues: parsed.loadOnlyVisibleStateValues === true,
       showUnitInValue: parsed.showUnitInValue !== false,
+      showAckInValue: parsed.showAckInValue !== false,
+      showTypeInValue: parsed.showTypeInValue !== false,
       includeIdPrefixes: Array.isArray(parsed.includeIdPrefixes)
         ? parsed.includeIdPrefixes.filter((x): x is string => typeof x === 'string' && x.length > 0)
         : [],
       dragDropEnabled: parsed.dragDropEnabled === true,
+      dragDropMode: parsed.dragDropMode === 'copy' ? 'copy' : 'move',
+      dragDropAutoConfirmAlias: parsed.dragDropAutoConfirmAlias === true,
+      dragDropAutoConfirmMove: parsed.dragDropAutoConfirmMove === true,
+      drawerWidth: clampDrawerWidth(parsed.drawerWidth),
+      editorAsModal: parsed.editorAsModal === true,
       // Default on: an absent key (settings saved before this feature existed)
       // must mean "backup enabled", so `!== false` rather than `=== true`.
       dbBackupBeforeDelete: parsed.dbBackupBeforeDelete !== false,
@@ -288,6 +367,7 @@ export interface AppSettingsContextValue {
   handleToggleExpertMode: () => void;
   handleToggleToolbarLabels: () => void;
   handleToggleGroupByPath: () => void;
+  handleSetDrawerWidth: (width: number) => void;
   handleScriptRefreshConfirmed: (allObjectKeys: string[]) => Promise<void>;
 }
 
@@ -348,6 +428,14 @@ export function UIContextProvider({ children }: { children: ReactNode }) {
 
   const openSettings = useCallback(() => setSettingsOpen(true), []);
 
+  // Stamp the font-size settings on <html> so the CSS ladder in styles/table.css
+  // reaches even the Editable-cell dropdowns, which portal onto document.body and
+  // so escape any cascade rooted at the StateList scroll container.
+  useEffect(() => {
+    document.documentElement.setAttribute('data-table-fontsize', appSettings.tableFontSize);
+    document.documentElement.setAttribute('data-tree-fontsize', appSettings.treeFontSize);
+  }, [appSettings.tableFontSize, appSettings.treeFontSize]);
+
   const persistSettings = useCallback((next: AppSettings) => {
     setAppSettings(next);
     localStorage.setItem(LS_APP_SETTINGS, JSON.stringify(next));
@@ -387,6 +475,14 @@ export function UIContextProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
+  const handleSetDrawerWidth = useCallback((width: number) => {
+    setAppSettings((prev) => {
+      const next = { ...prev, drawerWidth: clampDrawerWidth(width) };
+      localStorage.setItem(LS_APP_SETTINGS, JSON.stringify(next));
+      return next;
+    });
+  }, []);
+
   const handleScriptRefreshConfirmed = useCallback(async (allObjectKeys: string[]) => {
     setConfirmScriptRefresh(false);
     setScriptsFetching(true);
@@ -405,11 +501,11 @@ export function UIContextProvider({ children }: { children: ReactNode }) {
     appSettings, expertMode, scriptUsedIds, scriptLastUpdated, scriptsFetching, confirmScriptRefresh,
     setAppSettings, setExpertMode, setScriptUsedIds, setScriptLastUpdated, setScriptsFetching, setConfirmScriptRefresh,
     persistSettings, handleLanguageChange, handleToggleExpertMode, handleToggleToolbarLabels,
-    handleToggleGroupByPath, handleScriptRefreshConfirmed,
+    handleToggleGroupByPath, handleSetDrawerWidth, handleScriptRefreshConfirmed,
   }), [
     appSettings, expertMode, scriptUsedIds, scriptLastUpdated, scriptsFetching, confirmScriptRefresh,
     persistSettings, handleLanguageChange, handleToggleExpertMode, handleToggleToolbarLabels,
-    handleToggleGroupByPath, handleScriptRefreshConfirmed,
+    handleToggleGroupByPath, handleSetDrawerWidth, handleScriptRefreshConfirmed,
   ]);
 
   // Volatile value — changes on every modal open/close.

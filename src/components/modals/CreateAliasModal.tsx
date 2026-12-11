@@ -12,6 +12,12 @@ interface Props {
   onCreated?: (aliasId: string) => void;
   language?: 'en' | 'de';
   initialAliasId?: string;
+  /** Submits the auto-picked defaults immediately on mount, without ever
+   *  rendering the form — used for the drag-and-drop entry point when
+   *  `AppSettings.dragDropAutoConfirmAlias` is on. Falls back to rendering
+   *  normally, pre-filled with the error, if validation or the create
+   *  request itself fails. */
+  autoConfirm?: boolean;
 }
 
 const ALIAS_PREFIX = 'alias.0.';
@@ -28,9 +34,11 @@ function getObjectName(obj: IoBrokerObject | undefined): string {
 }
 
 
-export default function CreateAliasModal({ sourceId = '', sourceObj, existingIds, onClose, onCreated, language = 'en', initialAliasId }: Props) {
+export default function CreateAliasModal({ sourceId = '', sourceObj, existingIds, onClose, onCreated, language = 'en', initialAliasId, autoConfirm = false }: Props) {
   const isEn = language === 'en';
   const freeSource = sourceId === '';
+  const autoConfirmedRef = useRef(false);
+  const [autoConfirmFailed, setAutoConfirmFailed] = useState(false);
   const [localSourceId, setLocalSourceId] = useState(sourceId);
   const [aliasId, setAliasId] = useState(() => {
     if (initialAliasId?.startsWith(ALIAS_PREFIX)) return initialAliasId.slice(ALIAS_PREFIX.length);
@@ -81,7 +89,11 @@ export default function CreateAliasModal({ sourceId = '', sourceObj, existingIds
 
   useEffect(() => {
     const el = inputRef.current;
-    if (el) { el.focus(); const len = el.value.length; el.setSelectionRange(len, len); }
+    if (!el) return;
+    el.focus();
+    const len = el.value.length;
+    const lastDot = el.value.lastIndexOf('.');
+    el.setSelectionRange(lastDot >= 0 ? lastDot + 1 : 0, len);
   }, []);
 
 
@@ -94,10 +106,13 @@ export default function CreateAliasModal({ sourceId = '', sourceObj, existingIds
     return '';
   }
 
-  function handleCreate(e: React.FormEvent) {
-    e.preventDefault();
+  function submitCreate(): void {
     const err = validate();
-    if (err) { setError(err); return; }
+    if (err) {
+      setError(err);
+      if (autoConfirm) setAutoConfirmFailed(true);
+      return;
+    }
 
     create.mutate(
       {
@@ -128,13 +143,38 @@ export default function CreateAliasModal({ sourceId = '', sourceObj, existingIds
           onCreated?.(fullAliasId);
           onClose();
         },
-        onError: (err) => setError(String(err)),
+        onError: (err) => {
+          setError(String(err));
+          if (autoConfirm) setAutoConfirmFailed(true);
+        },
       }
     );
   }
 
+  function handleCreate(e: React.FormEvent) {
+    e.preventDefault();
+    submitCreate();
+  }
+
+  // Runs once on mount for the drag-and-drop entry point: submits the
+  // already-computed defaults immediately, no user interaction. The ref
+  // guard survives React StrictMode's dev-only double effect invocation.
+  // Falls through to the normal form (see submitCreate's failure paths)
+  // if the defaults are invalid or the request itself fails.
+  useEffect(() => {
+    if (!autoConfirm || autoConfirmedRef.current) return;
+    autoConfirmedRef.current = true;
+    submitCreate();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const labelCls = 'text-xs font-medium text-gray-500 dark:text-gray-400';
   const inputCls = 'px-2.5 py-1.5 text-sm rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none focus:ring-1 focus:ring-blue-400 dark:focus:ring-blue-500';
+
+  // Auto-confirming: render nothing while the request is in flight or has
+  // already succeeded (onClose unmounts this). Only surfaces the form if
+  // submitCreate hit a validation or request error (autoConfirmFailed).
+  if (autoConfirm && !autoConfirmFailed) return null;
 
   return (
     <Modal

@@ -1,6 +1,9 @@
+import { roleTop } from './roleMatch';
+
 export function getRoleColor(role: string): string {
   if (!role) return 'text-gray-500 dark:text-gray-400';
-  const top = role.split('.')[0];
+  // Lower-cased, or `"Switch"` falls through to `default` and loses its colour (B-31).
+  const top = roleTop(role);
   switch (top) {
     case 'switch':
     case 'button':    return 'text-blue-500 dark:text-blue-400';

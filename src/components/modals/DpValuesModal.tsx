@@ -9,6 +9,8 @@ import { useToast } from '../../context/ToastContext';
 import { useAppSettingsContext } from '../../context/UIContext';
 import { useDbBackup } from '../../hooks/useDbBackup';
 import { ColoredId } from '../../utils/coloredId';
+import ModalTitle from '../ui/ModalTitle';
+import CopyIdButton from '../cells/CopyIdButton';
 import StyledCheckbox from '../ui/StyledCheckbox';
 import HistoryModal from './HistoryModal';
 import { DbWarningBanner } from './DbWarningBanner';
@@ -72,7 +74,7 @@ export default function DpValuesModal({ id, type, language, onClose }: Props) {
   // When set, the dedupe ignores the timestamp filter and scans the whole datapoint.
   const [dedupeWholeDp, setDedupeWholeDp] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
-  const [addTs, setAddTs] = useState(Date.now());
+  const [addTs, setAddTs] = useState(() => Date.now());
   const [addVal, setAddVal] = useState('');
   const [addAck, setAddAck] = useState(true);
   const [adding, setAdding] = useState(false);
@@ -291,12 +293,6 @@ export default function DpValuesModal({ id, type, language, onClose }: Props) {
     }
   }
 
-  function copyId() {
-    copyToClipboard(id)
-      .then(() => showToast(isEn ? 'ID copied' : 'ID kopiert', 'success'))
-      .catch(() => showToast(isEn ? 'Copy failed' : 'Kopieren fehlgeschlagen', 'error'));
-  }
-
   function copySql() {
     const sql = buildDpValuesSql(id, type, PAGE_SIZE, page * PAGE_SIZE, startTs, endTs);
     copyToClipboard(sql)
@@ -377,18 +373,12 @@ export default function DpValuesModal({ id, type, language, onClose }: Props) {
         <div className="flex flex-col gap-2 px-5 py-3 border-b border-gray-200 dark:border-gray-700 shrink-0">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
-              <Table2 size={15} className="text-blue-500 shrink-0" />
-              <h2 id="dp-values-title" className="text-sm font-semibold text-gray-800 dark:text-gray-100 shrink-0">
-                {isEn ? 'Stored values' : 'Gespeicherte Werte'}
-              </h2>
-              <ColoredId id={id} className="text-xs font-mono truncate" />
-              <button
-                onClick={copyId}
-                title={isEn ? 'Copy ID' : 'ID kopieren'}
-                className="shrink-0 p-1 rounded text-gray-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-gray-100 dark:hover:bg-gray-800"
-              >
-                <Copy size={12} />
-              </button>
+              <ModalTitle
+                titleId="dp-values-title"
+                icon={<Table2 size={15} className="text-blue-500 shrink-0" />}
+                title={isEn ? 'Stored values:' : 'Gespeicherte Werte:'}
+                id={id}
+              />
               <span
                 className="shrink-0 px-1.5 py-0.5 rounded bg-gray-500/10 text-xs font-mono text-gray-600 dark:text-gray-300"
                 title={isEn ? 'Source table' : 'Quell-Tabelle'}
@@ -510,7 +500,7 @@ export default function DpValuesModal({ id, type, language, onClose }: Props) {
             value={fromStr}
             onChange={(e) => { setFromStr(e.target.value); setPage(0); }}
             title={isEn ? 'From' : 'Von'}
-            className="px-2 py-1 text-xs rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 focus:outline-none focus:ring-1 focus:ring-blue-400 [color-scheme:light] dark:[color-scheme:dark]"
+            className="px-2 py-1 text-xs rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 focus:outline-none focus:ring-1 focus:ring-blue-400 scheme-light dark:scheme-dark"
           />
           <span className="text-xs text-gray-400">→</span>
           <input
@@ -518,7 +508,7 @@ export default function DpValuesModal({ id, type, language, onClose }: Props) {
             value={toStr}
             onChange={(e) => { setToStr(e.target.value); setPage(0); }}
             title={isEn ? 'To' : 'Bis'}
-            className="px-2 py-1 text-xs rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 focus:outline-none focus:ring-1 focus:ring-blue-400 [color-scheme:light] dark:[color-scheme:dark]"
+            className="px-2 py-1 text-xs rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 focus:outline-none focus:ring-1 focus:ring-blue-400 scheme-light dark:scheme-dark"
           />
           {(fromStr || toStr) && (
             <button
@@ -737,7 +727,7 @@ export default function DpValuesModal({ id, type, language, onClose }: Props) {
       {confirmPurge && (
         <Modal
           onClose={() => setConfirmPurge(false)}
-          panelClassName="w-full max-w-2xl flex flex-col !border-red-300 dark:!border-red-800"
+          panelClassName="w-full max-w-2xl flex flex-col border-red-300! dark:border-red-800!"
           layer="top"
           closeOnBackdrop={!purging}
           closeOnEscape={!purging}
@@ -751,8 +741,10 @@ export default function DpValuesModal({ id, type, language, onClose }: Props) {
             </div>
 
             <div className="px-5 py-4 space-y-3">
-              <div className="text-xs text-gray-700 dark:text-gray-300 flex items-center gap-1.5">
+              <div className="group/id text-xs text-gray-700 dark:text-gray-300 flex items-center gap-1.5">
+                <span className="font-semibold shrink-0">{isEn ? 'Datapoint:' : 'Datenpunkt:'}</span>
                 <ColoredId id={id} className="font-mono" />
+                <CopyIdButton id={id} />
               </div>
 
               <p className="text-sm text-red-600 dark:text-red-400 flex items-center gap-1.5">
@@ -886,8 +878,10 @@ export default function DpValuesModal({ id, type, language, onClose }: Props) {
             </div>
 
             <div className="px-5 py-4 space-y-3">
-              <div className="text-xs text-gray-700 dark:text-gray-300 flex items-center gap-1.5">
+              <div className="group/id text-xs text-gray-700 dark:text-gray-300 flex items-center gap-1.5">
+                <span className="font-semibold shrink-0">{isEn ? 'Datapoint:' : 'Datenpunkt:'}</span>
                 <ColoredId id={id} className="font-mono" />
+                <CopyIdButton id={id} />
                 <span className="px-1.5 py-0.5 rounded bg-gray-500/10 font-mono text-gray-600 dark:text-gray-300">
                   {tsTableForType(type)}
                 </span>
@@ -905,7 +899,7 @@ export default function DpValuesModal({ id, type, language, onClose }: Props) {
                     const ms = new Date(e.target.value).getTime();
                     if (!Number.isNaN(ms)) setAddTs(ms);
                   }}
-                  className="px-2 py-1 text-xs rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 focus:outline-none focus:ring-1 focus:ring-blue-400 [color-scheme:light] dark:[color-scheme:dark]"
+                  className="px-2 py-1 text-xs rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 focus:outline-none focus:ring-1 focus:ring-blue-400 scheme-light dark:scheme-dark"
                 />
                 <input
                   type="number"
@@ -1000,7 +994,7 @@ export default function DpValuesModal({ id, type, language, onClose }: Props) {
       {confirmDedupe && (
         <Modal
           onClose={() => setConfirmDedupe(false)}
-          panelClassName="w-full max-w-2xl flex flex-col !border-red-300 dark:!border-red-800"
+          panelClassName="w-full max-w-2xl flex flex-col border-red-300! dark:border-red-800!"
           layer="top"
           closeOnBackdrop={!deduping && !scanningDedupe}
           closeOnEscape={!deduping && !scanningDedupe}
@@ -1014,8 +1008,10 @@ export default function DpValuesModal({ id, type, language, onClose }: Props) {
             </div>
 
             <div className="px-5 py-4 space-y-3">
-              <div className="text-xs text-gray-700 dark:text-gray-300 flex items-center gap-1.5">
+              <div className="group/id text-xs text-gray-700 dark:text-gray-300 flex items-center gap-1.5">
+                <span className="font-semibold shrink-0">{isEn ? 'Datapoint:' : 'Datenpunkt:'}</span>
                 <ColoredId id={id} className="font-mono" />
+                <CopyIdButton id={id} />
               </div>
 
               <p className="text-sm text-red-600 dark:text-red-400 flex items-center gap-1.5">
@@ -1135,7 +1131,7 @@ export default function DpValuesModal({ id, type, language, onClose }: Props) {
         <HistoryModal
           stateId={id}
           language={language}
-          zClass="z-[70]"
+          zClass="z-70"
           onClose={() => setHistoryOpen(false)}
         />
       )}

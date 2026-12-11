@@ -1,13 +1,14 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import DOMPurify from 'dompurify';
-import { Check, X } from 'lucide-react';
+import { Check, X, PenLine } from 'lucide-react';
 import type { IoBrokerObject, IoBrokerState } from '../../types/iobroker';
 import { useSetState } from '../../hooks/useStates';
-import { ColoredId } from '../../utils/coloredId';
+import ModalTitle from '../ui/ModalTitle';
 import { getTypeColor } from '../../utils/typeColor';
 import { getRoleColor } from '../../utils/roleColor';
 import { validateNumberRange } from '../../utils/validation';
 import Modal from '../ui/Modal';
+import { parseStates, lookupStateLabel } from '../../utils/commonStates';
 
 interface ValueEditModalProps {
   id: string;
@@ -156,18 +157,28 @@ export default function ValueEditModal({ id, state, obj, onClose, language = 'en
   const [forceWrite, setForceWrite] = useState(false);
   const setStateMutation = useSetState();
 
-  useEffect(() => {
-    setDraft(valueToDraft(state?.val));
-    setAck(state?.ack ?? false);
+  // Re-seed the form when the datapoint changes or its value arrives/updates
+  // from elsewhere. During render rather than in an effect, so the inputs never
+  // show one frame of the previous datapoint's value.
+  const stateVal = state?.val;
+  const stateAck = state?.ack ?? false;
+  const [seeded, setSeeded] = useState({ id, val: stateVal, ack: stateAck });
+  if (seeded.id !== id || seeded.val !== stateVal || seeded.ack !== stateAck) {
+    setSeeded({ id, val: stateVal, ack: stateAck });
+    setDraft(valueToDraft(stateVal));
+    setAck(stateAck);
     setError('');
-  }, [id, state?.val, state?.ack]);
+  }
 
 
   const jsonText = useMemo(() => getJsonText(state?.val), [state?.val]);
   const jsonTokens = useMemo(() => (jsonText ? tokenizeJson(jsonText) : []), [jsonText]);
   const htmlValue = isHtmlValue(state?.val) ? state.val : null;
-  const statesMap = obj?.common?.states;
-  const hasStates = statesMap && Object.keys(statesMap).length > 0;
+  const rawStates = obj?.common?.states;
+  // Parsed once per open, not per render branch — the dropdown, the label on
+  // the current value and the input-kind decision all read the same list.
+  const stateEntries = useMemo(() => parseStates(rawStates), [rawStates]);
+  const hasStates = stateEntries.length > 0;
 
   const valueInputKind: 'number' | 'text' | 'boolean' | 'json' | 'states' = useMemo(() => {
     if (hasStates) return 'states';
@@ -206,8 +217,12 @@ export default function ValueEditModal({ id, state, obj, onClose, language = 'en
     >
         <div className="px-5 py-3 border-b border-gray-200 dark:border-gray-700 grid grid-cols-[1fr_auto_1fr] items-center gap-2">
           <div className="min-w-0">
-            <h3 id="value-edit-title" className="text-sm font-semibold text-gray-900 dark:text-gray-100">{isEn ? 'Edit value' : 'Wert ändern'}</h3>
-            <ColoredId id={id} className="text-xs font-mono" />
+            <ModalTitle
+              titleId="value-edit-title"
+              icon={<PenLine size={15} className="text-blue-500 shrink-0" />}
+              title={isEn ? 'Edit value:' : 'Wert ändern:'}
+              id={id}
+            />
             <p className="text-[11px] text-gray-500 dark:text-gray-400">
               {isEn ? 'Type' : 'Typ'}: <span className={`font-mono font-semibold ${getTypeColor(valType || '')}`}>{valType || '—'}</span>
               {obj?.common?.role && <span className="ml-2">· {isEn ? 'Role' : 'Rolle'}: <span className={`font-mono font-semibold ${getRoleColor(obj.common.role)}`}>{obj.common.role}</span></span>}
@@ -269,17 +284,17 @@ export default function ValueEditModal({ id, state, obj, onClose, language = 'en
                 <div className="prose prose-sm dark:prose-invert max-w-none" dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(htmlValue) }} />
               )}
               {!htmlValue && jsonText && (
-                <pre className="m-0 text-xs leading-5 whitespace-pre-wrap break-words font-mono">
+                <pre className="m-0 text-xs leading-5 whitespace-pre-wrap wrap-break-word font-mono">
                   {jsonTokens.map((t, i) => (
                     <span key={i} className={tokenClass(t.type)}>{t.value}</span>
                   ))}
                 </pre>
               )}
               {!htmlValue && !jsonText && (
-                <pre className="m-0 text-xs leading-5 whitespace-pre-wrap break-words font-mono text-gray-700 dark:text-gray-200">
+                <pre className="m-0 text-xs leading-5 whitespace-pre-wrap wrap-break-word font-mono text-gray-700 dark:text-gray-200">
                   {(() => {
                     const raw = valueToDraft(state?.val) || '—';
-                    const label = statesMap && state?.val !== null && state?.val !== undefined ? statesMap[String(state.val)] : undefined;
+                    const label = lookupStateLabel(rawStates, state?.val);
                     return label ? `${label} (${raw})` : raw;
                   })()}
                 </pre>
@@ -298,7 +313,7 @@ export default function ValueEditModal({ id, state, obj, onClose, language = 'en
                   autoFocus
                   className="w-full h-10 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm font-mono text-gray-800 dark:text-gray-100 px-3 focus:outline-none focus:ring-2 focus:ring-blue-500/40 disabled:opacity-60"
                 >
-                  {statesMap && Object.entries(statesMap).map(([key, label]) => (
+                  {stateEntries.map(({ key, label }) => (
                     <option key={key} value={key}>{label} ({key})</option>
                   ))}
                 </select>

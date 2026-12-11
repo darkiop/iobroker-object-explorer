@@ -8,10 +8,9 @@ interface HistoryTabProps {
   language: 'en' | 'de';
   dateFormat: 'de' | 'us' | 'iso';
   onOpenHistory?: () => void;
-  onClose: () => void;
 }
 
-export default function HistoryTab({ id, obj, language, dateFormat, onOpenHistory, onClose }: HistoryTabProps) {
+export default function HistoryTab({ id, obj, language, dateFormat, onOpenHistory }: HistoryTabProps) {
   const isEn = language === 'en';
   return (
     <div className="px-4 py-3 overflow-y-auto flex-1 flex flex-col gap-1">
@@ -23,7 +22,14 @@ export default function HistoryTab({ id, obj, language, dateFormat, onOpenHistor
         dateFormat={dateFormat}
         statsAction={onOpenHistory ? (
           <button
-            onClick={() => { onClose(); onOpenHistory(); }}
+            // Opens the modal on top of the editor and leaves it standing
+            // (B-27). Closing first is a leftover from the days when the editor
+            // was itself a full-screen dialog; the drawer is a layout column,
+            // and its Escape handler already stands down for stacked dialogs
+            // via `hasOpenModal()`. On the dialog surface both run through the
+            // `ui/Modal` shell, where mount order puts the later HistoryModal
+            // on top and `useModalStack` gives it Escape.
+            onClick={onOpenHistory}
             className="flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-md bg-blue-600 hover:bg-blue-700 text-white transition-colors shadow-sm"
             title={isEn ? 'Open in history modal' : 'Im History-Modal öffnen'}
           >

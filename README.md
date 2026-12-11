@@ -17,7 +17,7 @@ npm run dev        # Dev server on port 5173
 
 > **⚠️ No auth support:** Neither the REST API nor the optional Socket.io realtime transport currently support authentication (login/token). Only use this dashboard against ioBroker instances reachable solely from a trusted network — do not expose the REST API or Socket.io adapter to the internet.
 
-The ioBroker address can be configured in the browser via **Settings → Connection**: enter `host:port` and use "Test & Connect" (saved in `localStorage`, reloads on connect). The browser connects directly to the ioBroker REST API (no server-side proxy required).
+The ioBroker address can be configured in the browser via **Settings → Connections**: edit the connection's `host:port` and use "Test" to probe it, then Save (saved in `localStorage`; saving a changed host on the active connection reloads the page). Multiple ioBroker instances can be saved and switched between — see [Settings Modal](#settings-modal). The browser connects directly to the ioBroker REST API (no server-side proxy required).
 
 **Dev server configuration:** Copy `.env.local.example` to `.env.local` and set `VITE_IOBROKER_TARGET`. The Vite dev server proxies `/api` to this address as a fallback when no host is set in the browser.
 
@@ -25,7 +25,7 @@ The ioBroker address can be configured in the browser via **Settings → Connect
 
 ## Docker
 
-The Nginx container proxies `/api` to the ioBroker REST API. `IOBROKER_HOST` is **required** — the container exits on startup if the variable is missing. The entrypoint generates `/config.js` with `window.__CONFIG__`, used as the initial host value in the browser. The host can be changed at any time via Settings → Connection (saved in localStorage).
+The Nginx container proxies `/api` to the ioBroker REST API. `IOBROKER_HOST` is **required** — the container exits on startup if the variable is missing. The entrypoint generates `/config.js` with `window.__CONFIG__`, used as the initial host value in the browser (auto-wrapped into a "Default" saved connection on first load). The host can be changed at any time via Settings → Connections (saved in localStorage).
 
 ### docker-compose (recommended)
 
@@ -99,7 +99,7 @@ The app is then reachable at `http://localhost:8080`.
 │                     ├─────────────────────────────────────────────────────────┤
 │                     │ StateList (virtualized table)                           │
 │                     │  StateRow | StateRow | StateRow | ...                   │
-│                     │  click/right-click row -> ObjectEditModal               │
+│                     │  click/right-click row -> ObjectDrawer (right column)   │
 │                     ├─────────────────────────────────────────────────────────┤
 │                     │ BatchComboControl bar (rows checked)                    │
 │                     ├─────────────────────────────────────────────────────────┤
@@ -107,7 +107,7 @@ The app is then reachable at `http://localhost:8080`.
 └─────────────────────┴─────────────────────────────────────────────────────────┘
 ```
 
-Resizable drag handle sits between **StateTree** sidebar and main content. In **dual-pane mode** (`Columns2` icon) the right side renders a second independent `Toolbar + SearchBar + StateList` stack side by side.
+Resizable drag handle sits between **StateTree** sidebar and main content. In **dual-pane mode** (`Columns2` icon) the right side renders a second independent `Toolbar + SearchBar + StateList` stack side by side. With the default drawer surface, opening the object editor takes over that right slot instead — see [Object Editor](#object-editor-objecteditor).
 
 | Area | Component | Notes |
 |---|---|---|
@@ -117,7 +117,7 @@ Resizable drag handle sits between **StateTree** sidebar and main content. In **
 | Search bar | inside `StateList.tsx` | Pattern input, quick/saved filters |
 | Table | `StateList.tsx` + `StateRow.tsx` | Virtualized rows, sortable/resizable columns |
 | Batch bar | `BatchComboControl.tsx` | Appears when rows are checked |
-| Edit modal | `ObjectEditModal.tsx` | Opens on row click / right-click |
+| Object editor | `editor/ObjectDrawer.tsx` or `editor/ObjectEditModal.tsx` + `editor/ObjectEditor.tsx` | Resizable drawer on the right (default) or a full-screen dialog (opt-in setting); opens on row click / right-click |
 
 ---
 
@@ -126,12 +126,14 @@ Resizable drag handle sits between **StateTree** sidebar and main content. In **
 - **Collapsible sidebar**: header button toggles the sidebar open/closed (CSS transition); state persisted in `localStorage`
 - **Drag-resize**: divider between sidebar and main area is draggable (180–600 px); width persisted in `localStorage`
 - **Fullscreen mode**: Maximize/Minimize button in header; press ESC to exit
-- **Theme**: Light / Dark / Abyss / Catppuccin Frappé / Macchiato / Mocha — switchable in Settings, saved in `localStorage`
-- **Language toggle**: EN/DE selector in Settings → Display, saved in settings
+- **Theme**: Light / Dark / Abyss / Abyss Pro / Catppuccin Frappé / Macchiato / Mocha — switchable in Settings, saved in `localStorage`
+- **Language toggle**: EN/DE selector in Settings → General, saved in settings
 - **Filter history navigation**: Back / Forward arrow buttons in the header (next to the app title) navigate through the history of applied search filters — works like browser back/forward for filter state
-- **Expert mode toggle**: Wrench icon in the header (left of Settings); amber when active
+- **Expert mode toggle**: Wrench icon in the header (left of Settings); amber when active. Hideable via Settings → General → "Expert mode button in header" (expert mode itself stays togglable from Settings either way)
+- **ioBroker Admin link**: external-link icon in the header opens ioBroker Admin on the configured admin port; hideable via Settings → General → "ioBroker Admin link in header"
 - **Saved filters**: frequently used filter combinations can be named and saved; accessible via the bookmark icon in the search bar; persisted to `localStorage`
-- **Connection status**: host badge in the header (left of the version number) shows status + current host with a refresh button; change the host in Settings → Connection
+- **Multiple connections**: Server-icon dropdown in the header (left of the connection status badge) lists every saved ioBroker instance, checkmarks the active one, and switches on click — no confirmation dialog. Only rendered once at least one connection is saved (always true after first load, see below). "Manage connections..." at the bottom opens Settings → Connections — see [Settings Modal](#settings-modal)
+- **Connection status**: host badge in the header (left of the version number) shows connected/disconnected + the active connection's host; it's read-only display now — manage hosts in Settings → Connections
 
 ---
 
@@ -140,14 +142,17 @@ Resizable drag handle sits between **StateTree** sidebar and main content. In **
 Toggle with the **Columns2** icon in the header. Shows two independent datapoint tables side by side — like a dual-pane file manager (FreeCommander style).
 
 - **Active panel**: click a panel to activate it (blue top border); the sidebar search and tree navigation always target the active panel
+- **Search pattern chip**: each panel's toolbar shows its own search pattern as a small chip (with a ✕ to clear it) whenever one is set — since the sidebar search box only ever shows the active panel's pattern, this is how you see (and clear) the other panel's search without switching to it
 - **Tab** key (outside an input field) switches the active panel
 - **Independent per panel**: search pattern, column filters, tree scope, visible columns, flat/grouped view — all saved independently in `localStorage`
 - **Reduced default columns** in dual-pane: ID, Room, Function, Type, Role, Value, Unit (to save horizontal space); each panel's column selection is saved independently
 - **Stretch to 100%** is automatically triggered when dual-pane is closed
-- **Cross-panel**: right-click → **"Open in other panel"** navigates the other panel to the selected datapoint's namespace
-- **Drag & drop to create aliases** (opt-in, dual-pane only): drag a datapoint from one pane onto an `alias.0.*` row or folder/device/channel header in the other to open the Create Alias dialog — see [Drag & drop to create aliases](#drag--drop-to-create-aliases)
+- **Cross-panel**: right-click a row, or a folder/device/channel group row → **"Open in other panel"** navigates the other panel to that namespace; if dual-pane is off, it turns dual-pane on first
+- **Cross-panel alias links**: with dual-pane on, clicking an alias's Source/Target sub-row link (see [Row Actions](#row-actions)) sets the *other* panel's ID column filter to that id and switches focus there, instead of searching the panel you clicked in — the panel you clicked stays exactly as it was, filter and all
+- **Drag & drop** (opt-in) also works between the two panes — it is not limited to dual-pane, see [Drag & drop](#drag--drop)
 - **Reset Filters** button resets both panels simultaneously
 - **Hidden column tooltips**: when columns are hidden (e.g. Name, Ack, Timestamp), their values appear highlighted in blue at the top of the row hover tooltip
+- **Object editor always opens as a dialog in dual-pane mode**: two lists plus a drawer would leave nothing usable of either, so `editorSurface` resolves to the dialog regardless of the "Open the object editor as a dialog" setting — the editor is a portal overlay and both panels stay exactly as they were underneath it. Exception: if the drawer was already open in single-pane mode when you turn dual-pane on, it stays open (taking the right slot, hiding the other panel) until you close it — the surface only re-resolves the next time the editor opens, so an in-progress edit is never dropped by the layout change
 
 ---
 
@@ -155,8 +160,8 @@ Toggle with the **Columns2** icon in the header. Shows two independent datapoint
 
 - **Pattern search** with wildcard support (e.g. `alias.0.*`, `0_userdata.0.*`)
 - **Enum filter syntax**: add `room:"Living Room"` or `function:"Lights"` to the search pattern to filter by room or function
-- **Quick filter buttons** for frequently used namespaces in the sidebar
-- **Configurable extra quick filters**: additional buttons can be added in Settings
+- **Quick search buttons** for frequently used namespaces in the sidebar
+- **Configurable extra quick searches**: additional buttons can be added in Settings
 - Empty input matches all objects (`*`)
 - **History filter**: shows only datapoints with active history recording (badge with match count)
 - **SmartName filter**: shows only datapoints with a configured SmartHome name (badge with match count)
@@ -174,7 +179,7 @@ Toggle with the **Columns2** icon in the header. Shows two independent datapoint
 - **Copy icon**: copies the ID or pattern (e.g. `folder.*`) to clipboard with visual feedback
 - **Expand / Collapse all**: buttons in the sidebar toolbar
 - Responds live to history and SmartName filters
-- **Right-click context menu**: copy ID, set as filter, edit object, rename, move, delete datapoint; on device/channel nodes: **"Auto-create aliases…"**; on `alias.*` nodes: **"Find & Replace in targets…"**
+- **Right-click context menu**: copy ID, set as filter (datapoint nodes: sets the table's ID column filter, same as the table's own "Set as filter" — not the search pattern, unlike the folder magnifier icon above), edit object, rename, move, delete datapoint; on device/channel nodes: **"Auto-create aliases…"**; on `alias.*` nodes: **"Find & Replace in targets…"**
 
 ---
 
@@ -189,26 +194,29 @@ Toggle with the **Columns2** icon in the header. Shows two independent datapoint
 | Write-protected | Lock icon for read-only datapoints |
 | History | Clickable history icon — opens the History modal directly |
 | SmartName | Microphone icon with SmartName value tooltip |
-| Alias | Amber link icon when an alias points to this datapoint; multiple aliases show a count badge; clickable (jumps to alias) |
+| Alias | Amber link icon when an alias points to this datapoint; multiple aliases show a count badge; clickable (opens the object editor's Alias tab for this row) |
 | ID | Monospace; copy button on hover |
 | Name | Inline-editable via pencil icon |
 | Room | Derived from `enum.rooms.*`; editable on click (dropdown with all available rooms) |
 | Function | Derived from `enum.functions.*`; editable on click (dropdown with all available functions) |
 | Role | Inline-editable with autocomplete (portal dropdown) |
+| Type | `common.type` (state/number/string/boolean/...); inline-editable dropdown |
 | Value | Left-aligned; truncated to 20 chars (tooltip shows full value). Inline indicators: green ▲ / red ▼ trend arrow when a numeric value rose/fell since the last refresh; ⚠ triangle when the value is near (yellow) or outside (red) the `min`/`max` range; pencil (on hover) opens the value editor. Booleans show green (true) / red (false), `null` is greyed out. Editable datapoints with role `switch` render a toggle, role `button` a ⚡ trigger button (non-expert mode); `url` values render as clickable links |
-| Unit | Unit of the value |
+| Unit | Unit of the value; inline-editable dropdown with autocomplete |
 | Ack | Green (acknowledged) / yellow (unacknowledged) dot |
 | Last Update | Timestamp `DD.MM.YYYY HH:MM:SS` |
 | **Delete** | Trash icon with confirmation dialog (last column, always visible) |
 
 All data columns (except + and Delete) can be toggled via the **column picker dropdown**. The selection is saved in `localStorage`.
 
+Name, Room, Function, Role, Type, Value, and Unit are the seven inline-editable cells; **while the object editor drawer is open they lock** — pencil icons hide and clicks do nothing, since the drawer is already editing that row. The Value column's boolean switch and its ⚡ trigger button are exempt (they actuate the datapoint, not an editor), and the batch bar for checked rows is unaffected. Locking applies to the drawer surface only — with the dialog surface the table sits behind the overlay and is unreachable regardless. See [Object Editor](#object-editor-objecteditor).
+
 #### Column Management
 
 - **Resize columns**: drag the right edge of a column header (minimum 40 px)
 - **Auto-fit**: double-click the column edge to fit to content
 - **Stretch to 100%**: expands all content columns to fill the available container width; indicator columns keep their fixed width
-- **Reset settings**: restores default widths, visibility, and filters
+- **Reset settings**: restores default widths, visibility, and filters — the button lives in **Settings → Danger zone**, not in the table toolbar
 - Column widths are saved in `localStorage`
 
 #### Sorting & Filtering
@@ -220,11 +228,15 @@ All data columns (except + and Delete) can be toggled via the **column picker dr
 
 #### Row Actions
 
-- **Click row**: opens ObjectEditModal with live value, object metadata, and edit controls
+- **Click row**: opens the object editor with live value, object metadata, and edit controls. By default it's a resizable drawer on the right — the table stays visible and ↑/↓ moves the selection with the drawer following immediately, though the row's own inline cell editors lock while the drawer is open (see the column table above). With the opt-in dialog surface (Settings → General), or whenever dual-pane view is on, it opens as a full-screen dialog instead and the table is not reachable while it's open
 - **Right-click row**: opens context menu (see below)
 - **History icon**: opens the History modal directly
+- **Copy ID icon** (ID cell, on hover): copies the ID to clipboard with visual feedback
+- **Rename icon** (ID cell, on hover): opens RenameDatapointModal directly, without going through the object editor
+- **Move icon** (ID cell, on hover): opens MoveDatapointModal directly, without going through the object editor
 - **Delete icon** (far right): shows confirmation dialog before irreversible deletion
 - **Checkbox**: multi-select for bulk delete
+- **Alias Source/Target sub-row link** (when alias sub-rows aren't hidden — see "Hide alias sub-rows" toggle): click the source or target id shown beneath an alias/aliased row to search the table for that id. In dual-pane view, this instead sets the *other* panel's ID column filter to that id and switches focus there — see [Dual-Pane View](#dual-pane-view)
 
 #### Right-click Context Menu (Table)
 
@@ -239,13 +251,30 @@ All data columns (except + and Delete) can be toggled via the **column picker dr
 | Edit room | Open room dropdown directly |
 | Edit function | Open function dropdown directly |
 | Edit value | Open ValueEditModal |
-| Edit object | Open ObjectEditModal (Details / JSON / Alias / Custom Settings) |
-| Open in other panel | Navigate the other panel to this datapoint's namespace (dual-pane mode only) |
+| Edit object | Open the object editor (Details / JSON / Alias / Custom Settings) — drawer or dialog, per Settings → General |
+| Open in other panel | Navigate the other panel to this datapoint's namespace; turns dual-pane on first if it's off |
 | Copy datapoint | Open copy dialog |
 | Rename datapoint | Open rename dialog |
 | Move datapoint | Open move dialog |
 | Create alias | Open alias dialog (non-`alias.0.*` datapoints only) |
+| Find & Replace in targets… | Open Find & Replace in Alias Targets, pre-filled with this alias's target (`alias.*` datapoints only) |
 | Delete datapoint | Confirmation dialog for deletion |
+
+#### Right-click Context Menu (Folder / Device / Channel Group Row)
+
+Right-clicking a group-separator row (grouped view) opens a menu scoped to that path prefix:
+
+| Entry | Action |
+|-------|--------|
+| Copy path | Copy the group's path to clipboard |
+| Set as filter | Set the path as the ID column filter |
+| Expand group / Collapse group | Toggle that group's rows |
+| Select all / Deselect all | Check or uncheck every datapoint in the group |
+| Auto-create aliases… | Open AutoCreateAliasModal for all child states under this path |
+| Find & Replace in targets… | Open Find & Replace in Alias Targets, pre-filled with this group's own alias target if it has one (`alias.*` groups only) |
+| Open in other panel | Navigate the other panel to this group's namespace; turns dual-pane on first if it's off |
+| Optimize… | Open OptimizeModal scoped to this path |
+| Delete all datapoints (*n*) | Confirmation dialog to delete every datapoint in the group |
 
 #### Toolbar
 
@@ -256,30 +285,40 @@ Left side (action buttons):
 | **New** | <img src="https://api.iconify.design/lucide:plus.svg?color=%236b7280" width="16"> | Opens dropdown: **New datapoint** (<img src="https://api.iconify.design/lucide:plus.svg?color=%236b7280" width="14">) or **New alias** (<img src="https://api.iconify.design/lucide:link-2.svg?color=%236b7280" width="14">); ID pre-filled from current search pattern |
 | **Export** | <img src="https://api.iconify.design/lucide:download.svg?color=%236b7280" width="16"> | Dropdown: export filtered datapoints as **JSON file**, **CSV file**, or **JSON to clipboard**. JSON carries every field (empty ones as `null`) and is re-importable; CSV is nine flat columns for Excel — see [Export Datapoints](#export-datapoints) |
 | **Import** | <img src="https://api.iconify.design/lucide:upload.svg?color=%236b7280" width="16"> | Opens ImportDatapointsModal to import datapoints from a JSON file |
-| **Enums** | <img src="https://api.iconify.design/lucide:tag.svg?color=%236b7280" width="16"> | Opens the Enum Manager modal to manage rooms and functions |
-| **Statistics** | <img src="https://api.iconify.design/lucide:bar-chart-2.svg?color=%236b7280" width="16"> | Opens TreeStatsModal — namespace-level statistics table (total objects, states, structure nodes, history-enabled, smart, aliases, scripts) with subtree delete and namespace navigation |
-| **Script Index** | <img src="https://api.iconify.design/lucide:rotate-ccw.svg?color=%236b7280" width="16"> | Rebuilds and shows the script-usage index — which datapoint IDs are referenced by `javascript.0` scripts; cached in `localStorage` for 1 h |
-| **Optimize** | <img src="https://api.iconify.design/lucide:wand-2.svg?color=%236b7280" width="16"> | Opens OptimizeModal — scans datapoints for missing metadata (room, function, role, name, description, unit, min/max, type) and allows bulk-fixing them inline with batch controls |
-| **Database** | <img src="https://api.iconify.design/lucide:database.svg?color=%236b7280" width="16"> | Opens DbOverviewModal — lists all datapoints stored in the `sql.0` database (via `getDpOverview`), with per-row value count, DB-name rename, and history deletion — see [Database Overview](#database-overview-dboverviewmodal) |
+| **Tools** | <img src="https://api.iconify.design/lucide:more-horizontal.svg?color=%236b7280" width="16"> | Overflow menu holding the seven analysis tools listed below; its footer points at Ctrl+K for everything else |
 | **Alias Replace** | <img src="https://api.iconify.design/lucide:link-2.svg?color=%236b7280" width="16"> | Appears when at least one checked row starts with `alias.`; opens Find & Replace in Alias Targets modal pre-filled with the first selected alias target |
 | **Auto Alias** | <img src="https://api.iconify.design/lucide:link-2.svg?color=%236b7280" width="16"> | Auto-creates aliases for the **checked rows** — the alias base path is the common ancestor of the checked IDs (`alias.*` rows are ignored); disabled while nothing is checked |
 | **History** | <img src="https://api.iconify.design/lucide:history.svg?color=%236b7280" width="16"> | Opens HistoryModal for 1–2 checked datapoints with history (disabled otherwise) |
 | **Delete N** | <img src="https://api.iconify.design/lucide:trash-2.svg?color=%236b7280" width="16"> | Appears when rows are checked; deletes all selected datapoints after confirmation |
 
-Center: filtered datapoint count.
+Inside the **Tools** overflow menu:
+
+| Entry | Icon | Description |
+|--------|------|-------------|
+| **Manage enums** | <img src="https://api.iconify.design/lucide:tag.svg?color=%236b7280" width="14"> | Opens the Enum Manager modal to manage rooms and functions |
+| **Namespace statistics** | <img src="https://api.iconify.design/lucide:bar-chart-2.svg?color=%236b7280" width="14"> | Opens TreeStatsModal — namespace-level statistics table (total objects, states, structure nodes, history-enabled, smart, aliases, scripts) with subtree delete and namespace navigation |
+| **Refresh script index** | <img src="https://api.iconify.design/lucide:rotate-ccw.svg?color=%236b7280" width="14"> | Rebuilds and shows the script-usage index — which datapoint IDs are referenced by `javascript.0` scripts; cached in `localStorage` for 1 h. Disabled while a scan runs; the tooltip carries the last update time |
+| **Optimize** | <img src="https://api.iconify.design/lucide:wand-2.svg?color=%236b7280" width="14"> | Opens OptimizeModal — scans datapoints for missing metadata (room, function, role, name, description, unit, min/max, type) and allows bulk-fixing them inline with batch controls |
+| **Find virtual folders** | <img src="https://api.iconify.design/lucide:folder-x.svg?color=%236b7280" width="14"> | Opens VirtualFoldersModal — folder paths that appear in the tree but have no ioBroker object behind them |
+| **Database overview** | <img src="https://api.iconify.design/lucide:database.svg?color=%236b7280" width="14"> | Opens DbOverviewModal — lists all datapoints stored in the `sql.0` database (via `getDpOverview`), with per-row value count, DB-name rename, and history deletion — see [Database Overview](#database-overview-dboverviewmodal) |
+| **Trash** | <img src="https://api.iconify.design/lucide:archive-restore.svg?color=%236b7280" width="14"> | Opens TrashModal — restore deleted objects and deleted history rows (also on Ctrl+K → *Trash*) |
+
+Center: the active tree-filter chip (clearable via X) and, with full-text search on, the current search term.
 
 Right side (view controls):
 
 | Button | Icon | Description |
 |--------|------|-------------|
-| **Show description** | <img src="https://api.iconify.design/lucide:align-left.svg?color=%236b7280" width="16"> | Toggle `common.desc` below name in the Name column |
+| **Hide description** | <img src="https://api.iconify.design/lucide:captions-off.svg?color=%236b7280" width="16"> | Toggle `common.desc` below name in the Name column |
 | **Hide alias sub-rows** | <img src="https://api.iconify.design/lucide:eye-off.svg?color=%236b7280" width="16"> | Toggle alias source/target sub-rows |
-| **Group / Flat view** | <img src="https://api.iconify.design/lucide:folder-open.svg?color=%236b7280" width="16"> / <img src="https://api.iconify.design/lucide:list.svg?color=%236b7280" width="16"> | Toggle grouped-by-path vs. flat paginated view |
-| **Shorten paths** | <img src="https://api.iconify.design/lucide:indent.svg?color=%236b7280" width="16"> | Toggle abbreviated group headers (only visible in grouped mode) |
+| **Flat / grouped view** | <img src="https://api.iconify.design/lucide:rows-3.svg?color=%236b7280" width="16"> | Toggle grouped-by-path vs. flat view. One fixed glyph in both states — direction lives in the tooltip, current state in the highlight |
+| **Shorten paths** | <img src="https://api.iconify.design/lucide:indent.svg?color=%236b7280" width="16"> | Toggle abbreviated group headers. Present in both views, disabled in the flat one (no group paths to shorten) so the button row keeps its width across a grouping toggle |
 | **Stretch 100%** | <img src="https://api.iconify.design/lucide:maximize-2.svg?color=%236b7280" width="16"> | Expand all columns to fill container width |
-| **Reset settings** | <img src="https://api.iconify.design/lucide:rotate-ccw.svg?color=%236b7280" width="16"> | Reset all column widths and settings from `localStorage` |
-| **Compact view** | <img src="https://api.iconify.design/lucide:layout-list.svg?color=%236b7280" width="16"> | Toggle compact row density |
 | **Column picker** | dropdown | Show/hide individual table columns |
+
+The first four are toggles and share one highlight rule (`toggleClass()` in `StateListToolbar.tsx`): **blue means the setting deviates from its default**, compared against `getDefaultAppSettings()` rather than a hardcoded value. An untouched toolbar is therefore completely unlit, and every blue button marks something you changed — `showDesc`, `groupByPath` and `shortenGroupPaths` all default to `true`, so their lit state is the *off* one. The three menu buttons on the left (New, Export, Tools) use the same blue for something else: their menu is open.
+
+Column widths and table layout are reset from **Settings → Danger zone**, not from this row.
 
 #### Batch Editing
 
@@ -295,65 +334,110 @@ When one or more rows are checked via the checkbox column, a batch bar appears b
 
 ### Settings Modal
 
-Opened via the gear icon in the header. Changes are applied only on **Save** (draft pattern). Exception: Expert mode and toolbar labels toggles take effect immediately.
+Opened via the gear icon in the header, or the "Manage connections..." link in the header's connection dropdown. Changes are applied only on **Save** (draft pattern). Exceptions: Expert mode, toolbar labels, and `groupByPath` take effect immediately; editing a **connection** applies as soon as you hit that row's own **Save** button (see below), independent of the modal's Save.
 
-**Tab: Connection**
+**Tab: Connections**
 
-| Setting | Description |
-|---------|-------------|
-| REST API IP / Port | ioBroker host and REST API adapter port; "Test & Connect" probes connectivity then reloads |
-| Admin UI Port | ioBroker Admin port (default 8081); used for object icon URLs and direct admin links |
-| Swagger UI link | Opens the REST API adapter's built-in Swagger UI for the configured host |
-| Realtime transport | Socket.io (default) / Long Polling (fallback); selects the push transport for live state/object updates — see [Realtime Updates](#realtime-updates--long-polling--socketio) |
-| Socket host | Override `host:port` for the Socket.io adapter (default guess: `<restHost>:8084`); only shown when transport is set to Socket.io |
+Manages multiple saved ioBroker instances — switching between them is also available from the Server-icon dropdown in the header (see [Layout & Navigation](#layout--navigation)).
 
-**Tab: Display**
+- Each row shows the connection's name, host, an **Active** pill on the current one, and **Switch** / **Edit** (pencil) / **Delete** (trash) buttons. Deleting the active connection auto-switches to the next one in the list
+- **Edit** expands an inline form: Name, REST API host (`host:port` of `ioBroker.rest-api`) with a **Test** button (probes `/v1/objects?limit=1`) and a Swagger UI link, Realtime transport (Long polling / Socket.IO, default Socket.IO), Socket.IO host override (shown only when transport is Socket.IO) with its own **Test** button, and Admin UI port (default 8081) with a direct ioBroker Admin link. Its **Save** button turns amber once the form is dirty
+  - Saving the **active** connection with a changed host clears the IndexedDB objects cache and reloads the page; changing only the transport/socket host/admin port applies without a reload
+- **Add Connection**: name + host inputs, no connectivity test required to add
+- **First run / migration**: if no connections exist yet, the single legacy `ioBrokerHost` setting (or the Docker-injected `window.__CONFIG__.ioBrokerHost`) is auto-wrapped into one connection named "Default" — existing single-host setups keep working with no manual step
+- **Data** group (applies regardless of how many connections you have): Auto-refresh objects (Off/30s/1m/5m/10m, default Off — periodic background re-fetch of the full object list), Reuse cache for up to N loads (Off/5/10/20/50, default 10 — how many page loads reuse the persisted IndexedDB objects/scripts payload before refetching), Max cache age (Off/1h/6h/24h/7d, default 24h — discards the cache once it's older than this regardless of the load counter; whichever of the two limits triggers first wins), Fetch state values for visible rows only (default off — restricts state-value fetching/polling to rows scrolled into view, reducing request size on large pages at the cost of a brief "loading" flicker for newly visible rows), Value fetch limit (200/500/1000/3000, default 200 — only used together with the visible-rows-only setting)
+
+**Tab: General**
 
 | Setting | Options | Default | Description |
 |---------|---------|---------|-------------|
-| Theme | Light / Dark / Abyss / Catppuccin Frappé / Macchiato / Mocha | Light | UI color scheme; saved immediately to `localStorage` |
+| Theme | Light / Dark / Abyss / Abyss Pro / Catppuccin Frappé / Macchiato / Mocha | Light | UI color scheme; saved immediately to `localStorage` |
 | Language | EN / DE | EN | UI language for labels, dialogs, and tooltips |
 | Date format | DD.MM.YYYY · MM/DD/YYYY · YYYY-MM-DD | DD.MM.YYYY | Timestamp display in the Value Last Update column |
-| Toolbar button labels | on/off | on | Show/hide text labels next to toolbar icons |
 | Table font size | S / M / L / XL | M | Row text size in the datapoint table |
-| Value fetch limit | 200 / 500 / 1000 / 3000 | 200 | Max rows per state-value fetch; only used with **Fetch values for visible rows only** |
+| Sidebar tree font size | S / M / L / XL | M | Text size in the object tree |
+| Toolbar button labels | on/off | on | Show/hide text labels next to toolbar icons |
+| Expert mode button in header | on/off | on | Shows the wrench icon that toggles expert mode; off just hides the button — expert mode can still be toggled from here |
+| ioBroker Admin link in header | on/off | on | Shows the external-link icon that opens ioBroker Admin on the active connection's admin port |
+| Open the object editor as a dialog | on/off | off | Off puts the editor in a resizable column on the right and keeps the table visible (the drawer); on restores the full-screen dialog. Takes effect the next time the editor opens — changing it while the editor is open does nothing until you close and reopen it. With dual-pane view on, this toggle has no visible effect — dual-pane always forces the dialog either way |
+| Default to alias.0.* filter on startup | on/off | on | When there's no saved search pattern yet, the app starts filtered to `alias.0.*` instead of `*`; off starts with all objects |
+
+**Tab: Drag & Drop**
+
+| Setting | Options | Default | Description |
+|---------|---------|---------|-------------|
+| Drag & drop | on/off | off | Lets you drag a datapoint row, group header, or tree folder onto another one to create an alias (non-alias source → `alias.0.*` target) or move/copy the datapoint (any other drop); off by default to avoid click latency from the native `draggable` attribute — see [Drag & drop](#drag--drop) |
+| Drag & drop copies instead of moving | on/off | off | Only takes effect together with the setting above, for drops that don't create an alias. Off moves the datapoint to the drop target; on copies it there instead. Holding Ctrl/Cmd while dropping flips the mode for that one drop — see [Drag & drop](#drag--drop) |
+| Auto-confirm alias from drag & drop | on/off | off | Only takes effect together with drag & drop above. Skips the Create Alias dialog and submits its pre-filled values immediately; falls back to the dialog with the error shown if they're invalid or the request fails — see [Drag & drop](#drag--drop) |
+| Auto-confirm move/copy from drag & drop | on/off | off | Only takes effect together with drag & drop above, for drops that don't create an alias. Skips the Move/Copy dialog and submits its pre-filled values immediately; falls back to the dialog with the error shown if they're invalid or the request fails — see [Drag & drop](#drag--drop) |
+
+**Tab: StateList**
+
+| Setting | Options | Default | Description |
+|---------|---------|---------|-------------|
+| Row height | S / M / L / XL | M | Table row height, independent of font size |
 | Group table by path | on/off | on | Groups rows by namespace path; uses virtual rendering |
 | Description below name | on/off | on | Shows `common.desc` below the name in the Name column |
 | Show object icons in Name column | on/off | off | Fetches and shows the adapter icon next to each object name |
 | Show type icons | on/off | on | Shows a small type icon (state/device/channel/folder) in the table |
 | Animate group expand/collapse | on/off | off | Smooth CSS animation when expanding/collapsing path groups |
 | Hide alias source/target lines | on/off | off | Hides the extra sub-rows showing an alias's source/target datapoint beneath the alias row |
-| Drag & drop to create aliases | on/off | off | Lets you drag a datapoint row onto an `alias.0.*` row or folder/device/channel header (dual-pane view only) to open the Create Alias dialog pre-filled; off by default to avoid click latency from the native `draggable` attribute — see [Drag & drop to create aliases](#drag--drop-to-create-aliases) |
-| Back up database values before deleting | on/off | on | Downloads a JSON dump of the affected rows before delete-all, the 3-month purge, dedupe, orphan delete and deleting a single row. If the export fails, nothing is deleted — see [Backup & Restore](#backup--restore-db-values) |
-| Sidebar tree font size | S / M / L / XL | M | Text size in the object tree |
-| Tree count badge | Off / Objects / States / Both | Objects | What count is shown in the badge next to each tree node |
-| Auto-refresh objects | Off / 30 s / 1 m / 5 m / 10 m | Off | Periodic background re-fetch of the full object cache |
-| Reuse cached objects for | Off / 5 / 10 / 20 / 50 reloads | 10 | How many browser reloads reuse the persisted (IndexedDB) objects/scripts payload before refetching; works together with cache TTL — whichever triggers first wins |
-| Objects cache TTL | Off / 1h / 6h / 24h / 7d | 24h | Max age of the persisted objects cache before it's considered stale, regardless of the reload counter |
-| Fetch state values for visible rows only | on/off | off | Restricts state-value fetching/polling to rows currently scrolled into view (reported by the table virtualizer) instead of the whole page — reduces request size on large pages at the cost of a brief "loading" flicker for newly visible rows |
+| Show unit in Value column | on/off | off | Appends the unit (e.g. "°C", "W") after the value — useful when the Unit column is hidden |
+| Show ack in Value column | on/off | on | Shows the acknowledged indicator (green/yellow dot) inside the Value column, independent of the standalone Ack column |
+| Show type in Value column | on/off | on | Shows the object-type icon inside the Value column, independent of the standalone Type column |
 
-**Tab: Columns**
+Below these: toggle visibility of each table column individually (at least one must remain visible), per-column width customization (default/min/max px, "Reset all" reverts to built-ins), and — under "Danger zone" when the table layout was customized — **"Reset table layout"**, which reverts visible columns and widths to their defaults (not registered in the command palette; reachable only from here).
 
-- Toggle visibility of each table column individually; at least one must remain visible
-- Per-column width customization: set default, min, and max width in px for each configurable column
-- "Reset all" reverts to built-in widths
+**Tab: StateTree**
 
-**Tab: Filters**
+- **Tree count badge**: Off / Objects only / States only / Both, default Objects only — shows a small badge next to each tree node with the number of states and/or objects nested beneath it
 
-- Add custom ID patterns (wildcards supported, e.g. `hm-rpc.0.*`) that appear as additional quick-filter buttons in the sidebar
-- Remove custom patterns individually; built-in quick filters (Aliases, SmartName, Custom, History, Script) are not affected
+**Tab: Database**
+
+- **Back up database values before deleting** (on by default): downloads a JSON dump of the affected rows before delete-all, the 3-month purge, dedupe, orphan delete, and deleting a single row. If the export fails, nothing is deleted — see [Backup & Restore](#backup--restore-db-values)
+- **Keep deleted data in the trash** (on by default): deleted objects and deleted history rows are kept in IndexedDB and restorable via the Trash toolbar button (opens `TrashModal`, also reachable via Ctrl+K → *Trash*). **Keep for (days)** (default 30) and **Max size (MB)** (default 200) control retention; independent of the backup-before-delete setting above
+- **Show database warning banner** (on by default): the red reminder banner at the top of the database modals that changes act directly on the database; dismissible with its own X
+
+**Tab: Quick Search**
+
+- Add custom ID patterns (wildcards supported, e.g. `hm-rpc.0.*`) that appear as additional quick-search buttons in the sidebar
+- Remove custom patterns individually; built-in quick searches (Aliases, SmartName, Custom, History, Script) are not affected
+
+**Tab: Namespaces**
+
+- **Included namespaces** (`includeIdPrefixes`, empty by default = fetch everything): when set, only objects whose ID starts with one of these prefixes are fetched from the REST API at all — reduces transfer size and processing on large installs. Enums (rooms/functions) are always fetched regardless. Example: `alias.0.` fetches only alias objects
 
 ---
 
-### Edit Object (ObjectEditModal)
+### Object Editor (ObjectEditor)
 
-Opened via **row click** or **right-click → "Edit object"** in the table and tree.
+Opened via **row click**, **right-click → "Edit object"**, the tree's folder pencil / context menu, or the palette command **"Toggle object editor"**. The editor itself (`ObjectEditor`) is the same component either way; which frame it renders in resolves from **Settings → General → "Open the object editor as a dialog"** (off by default) **or** from dual-pane view — either one being on selects the dialog:
 
-- **Details tab**: editable fields (name, type, role, unit, description, min/max, read/write); live value with controls (switch/button/number/boolean/text based on type and role); expert mode (wrench icon) for free-form value input; inline mini history chart when history is active
-- **JSON tab**: raw JSON editor with syntax error display; save directly via `PUT`
-- **Alias tab**: set or remove alias target; supports **separate read/write IDs** (`alias.id` as `{read, write}`); read/write JS conversion formulas (`alias.read`, `alias.write`) with inline formula tester
-- **Custom Settings tab**: edit `common.custom` adapter-specific settings as JSON
-- **Header buttons**: expert mode toggle (wrench), delete datapoint (trash)
+- **Drawer** (default, `ObjectDrawer`) — a **resizable column on the right**; the table stays visible next to it. Only available in single-pane mode
+  - **Divider**: drag to resize (25–70% of the content width); double-click resets to 40%. Width persists across sessions
+  - **Follows the selection**: with the drawer open, ↑/↓ in the table moves the selection and the drawer swaps content immediately — no extra click needed
+  - **Locks the table's inline cell editors**: while the drawer is open, the seven `Editable*` cells (Name, Role, Unit, Type, Value, Room, Function) render read-only — pencil icons hidden, clicks inert — so a stray click while paging with ↑/↓ can't pop a dropdown out from under the drawer. The Value column's boolean switch and ⚡ trigger button still work (they actuate the datapoint, not an editor), and the batch bar is unaffected. Only the drawer locks them; the dialog surface already makes the table unreachable
+  - **Below 768 px viewport width**: the drawer takes the full content width and the list hides
+  - The sidebar collapses automatically while the drawer is open and comes back on close, unless you toggled it yourself in the meantime
+- **Dialog** (opt-in via the setting, or forced by dual-pane view, `ObjectEditModal`) — the pre-drawer full-screen dialog, a plain overlay. None of the drawer's layout behaviours apply: the table is unreachable while it's open, so ↑/↓ only move the focus ring (not the editor), no panel is hidden in dual-pane mode, and the sidebar does not auto-collapse — the overlay already covers it
+- **Dual-pane view forces the dialog**: two lists plus a drawer would leave nothing usable of either, so turning on dual-pane view selects the dialog surface even with the setting off. See [Dual-Pane View](#dual-pane-view)
+- **The surface is frozen for the lifetime of an editor session**: flipping the setting, or toggling dual-pane view, while the editor is open does nothing until you close and reopen it. This is deliberate — it stops the frame from being swapped out from under an unsaved draft. Concretely: opening the drawer in single-pane mode and then turning dual-pane on keeps the drawer mounted (coexisting with both panels) until you close it
+- **Description under the title**: when the object has a `common.desc`, it is rendered read-only as a muted subtitle directly below the id — inside the header block, not in a band of its own — on both surfaces, so it stays readable on every tab instead of only on Details. Plain text — line breaks are kept, nothing is parsed as HTML or markdown, since the value comes from whichever adapter wrote the object. A multilingual `desc` (`{en, de}`) resolves through the UI language, a long one scrolls within a capped height so the tabs can't be pushed out of view, and an object with no description (or one of nothing but whitespace) renders nothing at all. The Details tab keeps the editable field — that is still the only place `desc` is written
+- **Escape**: closes the editor, either surface (after a confirm if there are unsaved changes); Escape in the table (not focused in a filter input) clears every column filter set in that pane's header, on top of the focus ring; a filter input focused directly (ID/name) clears just that field
+- **Tabs**: Details, JSON, Alias (only for `alias.*` ids), States (only for a `state` object whose `common.type` is `number` or `string`), Custom Settings, SmartName, Usage, and History (only when history is configured)
+  - **Details**: editable fields (name, type, role, unit, description, min/max, read/write); live value with controls (switch/button/number/boolean/text based on type and role); expert mode (wrench icon) for free-form value input. Fields save individually as you leave them, like before
+  - **JSON**: raw JSON editor with a line-number gutter and syntax error display; save via `PUT`. A parse error marks its line red in the gutter, so the reported position can be found without counting lines. **Tab** indents by two spaces (with lines selected: every line of the selection), **Shift+Tab** dedents, **Enter** keeps the indent of the line above and opens a block when pressed between `{` and `}`. Undo (Ctrl+Z) walks back through those edits one at a time. Shift+Tab on a line with nothing left to remove moves focus out of the editor instead, and Escape leaves it as well — so the keyboard is never stuck inside the text field
+  - **Alias**: set or remove alias target; supports **separate read/write IDs** (`alias.id` as `{read, write}`); read/write JS conversion formulas (`alias.read`, `alias.write`) with inline formula tester
+  - **States**: edit `common.states`, the value→label map for an enumerated datapoint, as rows of value + label; add/delete rows, and the row matching the datapoint's live value carries a read-only marker icon. An "Edit as JSON" toggle swaps the rows for a textarea of the same map, for pasting a whole enum at once — invalid JSON or a bad shape shows an error and blocks Save. Reads all three encodings ioBroker accepts (`{"0":"off"}`, `["off","on"]`, `"0:off;1:on"`) and always saves the object form; an empty list removes `common.states` entirely. Setting a value stays on the Details tab / value dialog
+  - **Custom Settings**: edit `common.custom` adapter-specific settings as JSON
+  - **SmartName**: smart-home name configuration
+  - **Usage**: everything referencing the current datapoint — incoming alias references, `common.custom` mentions on other objects, and javascript.0 scripts (text-match search, so false positives are possible for the custom and script sections; VIS views, Node-RED flows, and Blockly aren't covered — not visible through the REST API)
+  - **History**: the history chart, shown only when history is configured (sql.0)
+- **Saving**: JSON / Alias / States / Custom Settings / SmartName have an explicit Save button and a "Saved" toast — the editor stays open afterward, so you can keep working on the same or the next datapoint
+- **Rename / Move**: the editor follows the object to its new id instead of closing
+- **Delete**: closes the editor; if the object disappears out from under it for another reason (e.g. deleted elsewhere, or a trash restore), it also closes
+- **Header buttons**: expert mode toggle (wrench), delete datapoint (trash), close (X)
+- A tree folder node with no backing object yet (an intermediate path segment with no real ioBroker object — see `docs/features.md` → Virtual Folders) still opens the editor with a synthesised skeleton — saving materialises the object
 
 ---
 
@@ -366,14 +450,17 @@ Opened via **right-click → "Create alias"** (non-`alias.0.*` datapoints only).
 - Sets `common.alias.id` to the source ID
 - Alias ID must start with `alias.0.` (validated)
 
-#### Drag & drop to create aliases
+#### Drag & drop
 
-Enable **"Drag & drop to create aliases"** in Settings → Display (**off by default**). Only active in **dual-pane view**:
+Enable **"Drag & drop"** in Settings → **Drag & Drop** tab (**off by default**). Works within a single pane, onto the sidebar tree, and — in dual-pane view — across the two panes:
 
-- Drag a source datapoint row from one pane and drop it onto a target in the other pane — an `alias.0.*` row, or (in grouped view) a **folder / device / channel** header below `alias.0`
+- Drag a source datapoint row, group header, or tree folder and drop it onto another row, group header, or tree folder
 - The drop target is highlighted in green while hovering
-- On drop, the Create Alias dialog opens **pre-filled**: target path + the source's leaf name, e.g. dragging `0_userdata.0.test-2` onto `alias.0.test1` suggests `alias.0.test1.test-2`
+- Dropping a **non-alias** datapoint onto an `alias.0.*` row, or (in grouped view) a **folder / device / channel** header below `alias.0`, opens the Create Alias dialog **pre-filled**: target path + the source's leaf name, e.g. dragging `0_userdata.0.test-2` onto `alias.0.test1` suggests `alias.0.test1.test-2`
+- Any **other** drop — including an `alias.0.*` datapoint dropped onto another `alias.0.*` target — instead opens the **Move** or **Copy** datapoint dialog, pre-filled with the drop target as the new path/id. Which one opens is controlled by **"Drag & drop copies instead of moving"**, same tab (off by default, i.e. move). Hold **Ctrl** (**Cmd** on macOS) while dropping to use the opposite mode for that single drop
+- Dropping a datapoint back onto its own current folder does nothing
 - Off by default because the native `draggable` attribute can add a slight delay to row clicks
+- **"Auto-confirm alias from drag & drop"** and **"Auto-confirm move/copy from drag & drop"** (both in the same tab, off by default) skip their respective dialog and submit its pre-filled values immediately. Each falls back to showing the dialog, pre-filled with the error, if the suggested id already exists or the request fails. A success toast offers an **Edit** shortcut straight to the result
 
 ---
 
@@ -392,7 +479,7 @@ Opened via **right-click on a device or channel node → "Auto-create aliases…
 
 ### Find & Replace in Alias Targets
 
-Opened via **right-click on an `alias.*` tree node → "Find & Replace in targets…"** or from the header of that context menu.
+Opened via **right-click on an `alias.*` tree node**, an `alias.*` table row, or an `alias.*` group row → **"Find & Replace in targets…"**.
 
 - Enter an **old string** and a **new string** — all `alias.0.*` objects whose `common.alias.id` contains the old string are shown in a preview table
 - Supports both simple string targets (`alias.id`) and dual read/write targets (`alias.id.read` / `alias.id.write`)
@@ -468,7 +555,7 @@ Opened via **toolbar → Optimize** or **right-click → "Set as filter & Optimi
 - **Checks performed**: Room missing, Function missing, Role missing, Name missing, Description missing, Unit missing (number types only), Min/Max missing (number types only), Type not set
 - Results shown in a table grouped by check type with total and per-check counts
 - **Inline batch editing**: select failing datapoints and apply correct values via BatchComboControl (Role, Unit, Room, Function)
-- Click a datapoint row to open ObjectEditModal for manual editing
+- Click a datapoint row to open the object editor drawer for manual editing
 - Re-run the scan after fixes to verify progress
 
 ---
@@ -524,7 +611,7 @@ Finds value rows in `ts_number` / `ts_string` / `ts_bool` whose numeric `id` no 
 
 #### Backup & Restore DB values
 
-**Backup before delete** — Settings → Display → **"Back up database values before deleting"** (`dbBackupBeforeDelete`, **on** by default). The four destructive DB actions — clear/remove a datapoint in the overview, the 3-month purge and dedupe in DpValuesModal, and the orphan-group delete — first download a JSON dump of exactly the affected rows. **A failed export aborts the delete**; a dump written after the delete would be worthless, and one that fails silently is worse than none.
+**Backup before delete** — Settings → Database → **"Back up database values before deleting"** (`dbBackupBeforeDelete`, **on** by default). The four destructive DB actions — clear/remove a datapoint in the overview, the 3-month purge and dedupe in DpValuesModal, and the orphan-group delete — first download a JSON dump of exactly the affected rows. **A failed export aborts the delete**; a dump written after the delete would be worthless, and one that fails silently is worse than none.
 
 - **Format** (`src/api/dbBackup.ts`, deliberately IO-free and unit-tested): `{ format: 'iobroker-object-explorer/db-dump', version: 1, createdAt, source: { db, host }, trigger, truncated, series[] }`. A series is `named` (has an `id`) or `orphan` (has a numeric `dbId`), carries its `table` / `type` / `range` / `count`, and stores rows as `[ts, val, ack, q, sourceName]` tuples — array-of-arrays rather than objects, roughly 60 % smaller at 500 k rows. The column order is pinned by `DUMP_VERSION`
 - **Row cap**: `DB_DUMP_MAX_ROWS` = 5 000 000 (~220 MB of JSON, ~715 MB heap; V8 caps strings at ~536 M chars ≈ 12 M rows). Above the cap the UI stops and asks — export the newest `cap` rows or cancel — rather than silently dropping the oldest ones. Fetching runs in `sendTo` batches with an abort button
@@ -671,8 +758,10 @@ Press **`?`** to open the keyboard shortcuts overview.
 | `Ctrl B` / `Cmd B` | Global | Toggle sidebar |
 | `?` | Global | Show keyboard shortcuts modal |
 | `Esc` | Global | Close open modal / deselect row |
-| `↑` / `↓` | Table focused | Navigate rows up/down |
-| `Enter` | Table focused | Open focused row in ObjectEditModal |
+| `Esc` | Object editor open | Close the editor (confirms first if there are unsaved changes); both surfaces |
+| `↑` / `↓` | Table focused, drawer surface open | Move the selection; the drawer follows immediately |
+| `↑` / `↓` | Table focused, editor closed or dialog surface open | Move the focus ring only — the dialog covers the table |
+| `Enter` | Table focused | Open the focused row in the object editor |
 | `Esc` | Column filter | Clear focused column filter input |
 
 ---
@@ -725,7 +814,8 @@ SearchBar (pattern input)
   → StateTree               — hierarchical navigation
 
 Row click / Right-click → Edit object
-  → ObjectEditModal         — Details / JSON / Alias / Custom Settings tabs
+  → ObjectDrawer (default) or ObjectEditModal (opt-in setting), frozen for the editor session
+     → ObjectEditor         — Details / JSON / Alias / Custom Settings / SmartName / Usage / History tabs
 
 History icon / menu entry
   → HistoryModal            — multi-series chart with zoom, pan, export, comparison
@@ -793,7 +883,7 @@ All subsequent filtering (search pattern, fulltext, column filters, room/functio
 | GET | `/objects?type=channel` | App start (parallel) | Channel nodes |
 | GET | `/objects?type=script` | Scripts column active / Scripts modal tab | Script sources for datapoint usage search |
 | GET | `/objects?type=instance` | Custom Settings tab open | Instances where `supportCustoms=true` |
-| GET | `/object/:id` | ObjectEditModal — Custom tab / fresh fetch | Single object, bypasses cache |
+| GET | `/object/:id` | Object editor — Custom tab / fresh fetch | Single object, bypasses cache |
 | PUT | `/object/:id` | Save edits, enum membership, rename, import | Full object replace (`PUT` semantics) |
 | DELETE | `/object/:id` | Delete single or bulk (up to 8 parallel) | Permanent — no undo |
 
@@ -826,7 +916,7 @@ The app probes Tier 1 on the first call and caches the result (`_bulkStatesSuppo
 
 ### Realtime Updates — Long-Polling & Socket.io
 
-The app supports two interchangeable push transports for live state/object updates, selectable in **Settings → Connection → Realtime transport**:
+The app supports two interchangeable push transports for live state/object updates, selectable per connection in **Settings → Connections → (edit a connection) → Realtime transport**:
 
 - **Socket.io** (default) — connects to a separate `socketio` adapter instance (default port `8084`, requires `socket.io-client@2`/v2.x server) for low-latency push; subscribes per-pattern to both state and object changes (`stateChange`/`objectChange`), live-patching the React Query caches directly. If the adapter is unreachable, the app automatically activates long-polling as a fallback and reflects the *effective* transport in the connection-status badge (amber fallback marker), recovering automatically once Socket.io reconnects.
 - **Long Polling** (fallback / manual) — HTTP long-hold against the standard REST API adapter, always available, no extra setup. Activates automatically when Socket.io is unreachable, or can be selected explicitly in Settings.
@@ -934,7 +1024,7 @@ All writes go directly to the REST API. React Query optimistic updates (`onMutat
 
 | Key | Contents |
 |-----|----------|
-| `iobroker-app-settings` | Full `AppSettings` object: language, dateFormat, visibleCols, extraQuickFilters, toolbarLabels, pageSize, tableFontSize, treeFontSize, treeCountMode, showDesc, groupByPath, treeViewMode, adminPort, customDefaultWidths, customMinWidths, customMaxWidths, objectsRefreshInterval, includeScripts, shortenGroupPaths, showObjectIcons, showObjectTypeIcons, animateGroupExpand |
+| `iobroker-app-settings` | Full `AppSettings` object: language, dateFormat, visibleCols, extraQuickFilters, toolbarLabels, pageSize, tableFontSize, treeFontSize, treeCountMode, showDesc, groupByPath, treeViewMode, adminPort, customDefaultWidths, customMinWidths, customMaxWidths, objectsRefreshInterval, includeScripts, shortenGroupPaths, showObjectIcons, showObjectTypeIcons, animateGroupExpand, showUnitInValue, showAckInValue, showTypeInValue |
 | `iobroker-expert-mode` | Expert mode on/off (`"true"` / `"false"`) |
 | `iobroker-col-widths` | Column widths in px per column key |
 | `iobroker-filter-state` | Last active filter state (pattern, historyOnly, smartOnly, page, colFilters, roomFilters, functionFilters, quickPatterns, treeFilter, …) — restored on reload |
@@ -953,7 +1043,7 @@ All writes go directly to the REST API. React Query optimistic updates (`onMutat
 | Path | Contents |
 |------|----------|
 | `src/types/iobroker.ts` | TypeScript interfaces (IoBrokerState, IoBrokerObject, …) |
-| `src/api/iobroker.ts` | REST API client with global object cache, alias reverse map, enum helpers |
+| `src/api/iobroker.ts` | REST API client with global object cache, alias reverse map, enum helpers, saved-connection management (`SavedConnection`, `switchToConnection`) |
 | `src/api/dbBackup.ts` | IO-free dump format: build / serialize / validate / parse, restore classification, filename |
 | `src/hooks/useStates.ts` | Re-export barrel (useObjectMutations + useEnumMutations) |
 | `src/hooks/useObjectQueries.ts` | React Query hooks (objects, states, history, room/function enums, CRUD) |
@@ -982,7 +1072,7 @@ All writes go directly to the REST API. React Query optimistic updates (`onMutat
 | `src/components/Layout.tsx` | App shell: header, collapsible sidebar, drag-resize |
 | `src/components/SearchBar.tsx` | Pattern search input with wildcard support |
 | `src/components/StateTree.tsx` | Hierarchical object tree with context menu |
-| `src/components/HostConnectedButton.tsx` | Connection status badge in header with host input |
+| `src/components/HostConnectedButton.tsx` | Read-only connection status badge in header (connected/disconnected, active host, realtime transport) |
 | `src/components/LanguageDropdown.tsx` | EN/DE language selector |
 | `src/components/TypeIcon.tsx` | Object type icon component |
 | `src/components/statelist/StateList.tsx` | Main table: columns, sorting, filters, context menu, batch edit bar, threshold highlighting |
@@ -994,7 +1084,11 @@ All writes go directly to the REST API. React Query optimistic updates (`onMutat
 | `src/components/statelist/StateListUtils.ts` | Pure utility functions (name extraction, threshold check, …) |
 | `src/components/history/HistoryChart.tsx` | Recharts chart with time range, aggregation, multi-series, zoom/pan, periodic comparison, stats, export PNG, delete functions |
 | `src/components/history/HistoryChartUtils.ts` | Chart helper utilities (aggregation, data processing) |
-| `src/components/modals/ObjectEditModal.tsx` | Edit modal shell (tabs: Details, JSON, Alias, Custom Settings, Scripts); opened on row click and via context menu |
+| `src/components/editor/ObjectDrawer.tsx` | Resizable right-hand drawer frame (default surface): width (`AppSettings.drawerWidth`), scoped Escape handler, divider drag; selection-following and the dirty gate come from `useEditorSelection` |
+| `src/components/editor/ObjectEditModal.tsx` | Full-screen dialog frame (opt-in via `AppSettings.editorAsModal`), the pre-drawer behavior; same `useEditorSelection` hook, renders through the shared `ui/Modal` shell |
+| `src/components/editor/useEditorSelection.ts` | Shared selection-following + dirty-gate hook consumed by both frames: `shownId` (lags the selection while a draft is dirty), the discard-changes prompt, rename/move follow, delete-elsewhere close |
+| `src/components/editor/ObjectEditor.tsx` | Editor body (tabs: Details, JSON, Alias, Custom Settings, SmartName, Usage, History), frame-agnostic; opened on row click, context menu, tree folder pencil, or the "Toggle object editor" palette command |
+| `src/utils/panelSlots.ts` | IO-free `panelSlotClasses()`: which pane gets `order`/`hidden` classes when the drawer surface is open in dual-pane mode (a no-op when the dialog surface is active) |
 | `src/components/modals/HistoryModal.tsx` | Full-size history modal with extra series management (up to 4 additional datapoints) |
 | `src/components/modals/NewDatapointModal.tsx` | Form for creating new datapoints |
 | `src/components/modals/CreateAliasModal.tsx` | Dialog for creating a single alias datapoint |
@@ -1017,11 +1111,11 @@ All writes go directly to the REST API. React Query optimistic updates (`onMutat
 | `src/components/modals/HelpModal.tsx` | In-app help / feature overview |
 | `src/components/modals/SettingsModal.tsx` | All settings tabs (Connection, Display, Columns, Filters) |
 | `src/components/modals/StateListModals.tsx` | Modal container rendered within StateList context |
-| `src/components/tabs/DetailsTab.tsx` | Details tab of ObjectEditModal (editable fields + live value + mini history chart) |
+| `src/components/tabs/DetailsTab.tsx` | Details tab of the object editor (editable fields + live value + mini history chart) |
 | `src/components/tabs/AliasTab.tsx` | Alias tab; supports separate read/write IDs and JS conversion formulas with inline tester |
 | `src/components/tabs/JsonTab.tsx` | Raw JSON editor tab |
 | `src/components/tabs/CustomTab.tsx` | `common.custom` adapter settings tab |
-| `src/components/tabs/ScriptsTab.tsx` | Shows javascript.0 scripts that reference the current datapoint ID |
+| `src/components/tabs/UsageTab.tsx` | Usage tab: incoming alias references, `common.custom` mentions on other objects, javascript.0 scripts that reference the current datapoint ID |
 | `src/components/ui/ContextMenu.tsx` | Portal-based right-click menu |
 | `src/components/ui/ColPicker.tsx` | Column visibility picker dropdown |
 | `src/components/ui/SortHeader.tsx` | Sortable column header with resize handle |

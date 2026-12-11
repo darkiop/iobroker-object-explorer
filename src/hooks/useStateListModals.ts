@@ -21,8 +21,6 @@ export function useStateListModals() {
   const [copySourceId, setCopySourceId] = useState<string | null>(null);
   const [renameId, setRenameId] = useState<string | null>(null);
   const [moveId, setMoveId] = useState<string | null>(null);
-  const [editObjId, setEditObjId] = useState<string | null>(null);
-  const [editObjInitialTab, setEditObjInitialTab] = useState<'details' | 'json' | 'alias' | 'custom'>('details');
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
   const exportMenuRef = useRef<HTMLDivElement>(null);
   const [overflowMenuOpen, setOverflowMenuOpen] = useState(false);
@@ -86,8 +84,6 @@ export function useStateListModals() {
     copySourceId, setCopySourceId,
     renameId, setRenameId,
     moveId, setMoveId,
-    editObjId, setEditObjId,
-    editObjInitialTab, setEditObjInitialTab,
     exportMenuOpen, setExportMenuOpen,
     exportMenuRef,
     overflowMenuOpen, setOverflowMenuOpen,

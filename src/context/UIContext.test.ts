@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { getDefaultAppSettings, normalizeQuickPattern, loadAppSettings } from './UIContext'
+import { getDefaultAppSettings, normalizeQuickPattern, loadAppSettings, clampDrawerWidth, DRAWER_WIDTH_DEFAULT, FONT_ROW_BONUS_PX } from './UIContext'
 
 const LS_KEY = 'iobroker-app-settings'
 
@@ -11,6 +11,7 @@ describe('getDefaultAppSettings', () => {
     expect(defaults.pageSize).toBe(200)
     expect(defaults.toolbarLabels).toBe(true)
     expect(defaults.includeScripts).toBe(false)
+    expect(defaults.panelsSwapped).toBe(false)
     expect(Array.isArray(defaults.visibleCols)).toBe(true)
     expect(defaults.visibleCols.length).toBeGreaterThan(0)
   })
@@ -127,6 +128,12 @@ describe('loadAppSettings', () => {
     expect(s.includeScripts).toBe(true)
   })
 
+  it('panelsSwapped true is preserved', () => {
+    localStorage.setItem(LS_KEY, JSON.stringify({ panelsSwapped: true }))
+    const s = loadAppSettings()
+    expect(s.panelsSwapped).toBe(true)
+  })
+
   it('valid full object is round-tripped correctly', () => {
     const settings = { ...getDefaultAppSettings(), language: 'de' as const }
     localStorage.setItem(LS_KEY, JSON.stringify(settings))
@@ -134,5 +141,73 @@ describe('loadAppSettings', () => {
     expect(s.language).toBe('de')
     expect(s.dateFormat).toBe(settings.dateFormat)
     expect(s.pageSize).toBe(settings.pageSize)
+  })
+})
+
+describe('loadAppSettings — dragDropMode / dragDropAutoConfirmMove', () => {
+  beforeEach(() => {
+    localStorage.clear()
+  })
+
+  it('defaults to move mode, auto-confirm off', () => {
+    const s = loadAppSettings()
+    expect(s.dragDropMode).toBe('move')
+    expect(s.dragDropAutoConfirmMove).toBe(false)
+  })
+
+  it('valid "copy" mode is preserved', () => {
+    localStorage.setItem(LS_KEY, JSON.stringify({ dragDropMode: 'copy' }))
+    const s = loadAppSettings()
+    expect(s.dragDropMode).toBe('copy')
+  })
+
+  it('invalid mode value falls back to "move"', () => {
+    localStorage.setItem(LS_KEY, JSON.stringify({ dragDropMode: 'delete' }))
+    const s = loadAppSettings()
+    expect(s.dragDropMode).toBe('move')
+  })
+
+  it('dragDropAutoConfirmMove true is preserved', () => {
+    localStorage.setItem(LS_KEY, JSON.stringify({ dragDropAutoConfirmMove: true }))
+    const s = loadAppSettings()
+    expect(s.dragDropAutoConfirmMove).toBe(true)
+  })
+})
+
+describe('FONT_ROW_BONUS_PX', () => {
+  it('is zero at normal and grows with the step', () => {
+    expect(FONT_ROW_BONUS_PX.normal).toBe(0)
+    expect(FONT_ROW_BONUS_PX.small).toBeLessThan(0)
+    expect(FONT_ROW_BONUS_PX.large).toBeGreaterThan(0)
+    expect(FONT_ROW_BONUS_PX.xl).toBeGreaterThan(FONT_ROW_BONUS_PX.large)
+  })
+})
+
+describe('clampDrawerWidth', () => {
+  it('value inside range passes through unchanged', () => {
+    expect(clampDrawerWidth(50)).toBe(50)
+  })
+
+  it('clamps below the minimum', () => {
+    expect(clampDrawerWidth(10)).toBe(25)
+  })
+
+  it('clamps above the maximum', () => {
+    expect(clampDrawerWidth(90)).toBe(70)
+  })
+
+  it('rounds to one decimal place', () => {
+    expect(clampDrawerWidth(42.68965517241379)).toBe(42.7)
+  })
+
+  it.each([
+    ['NaN', NaN],
+    ['Infinity', Infinity],
+    ['-Infinity', -Infinity],
+    ['a string', '50'],
+    ['null', null],
+    ['undefined', undefined],
+  ])('falls back to DRAWER_WIDTH_DEFAULT for %s', (_label, value) => {
+    expect(clampDrawerWidth(value)).toBe(DRAWER_WIDTH_DEFAULT)
   })
 })

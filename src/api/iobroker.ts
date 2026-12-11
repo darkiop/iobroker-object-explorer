@@ -1652,6 +1652,34 @@ export function buildAliasReverseMap(allObjects: Record<string, IoBrokerObject>)
   return map;
 }
 
+export interface CustomUsage {
+  objectId: string;
+  name: string;
+  instances: string[];
+}
+
+/**
+ * Scans every object's `common.custom` blob for mentions of `id` (substring
+ * match, same caveat class as the script-source search). Skips `id` itself —
+ * an object referencing its own id in its own custom settings is not usage.
+ */
+export function findCustomReferences(id: string, allObjects: Record<string, IoBrokerObject>): CustomUsage[] {
+  const results: CustomUsage[] = [];
+  for (const [objectId, obj] of Object.entries(allObjects)) {
+    if (objectId === id) continue;
+    const custom = obj.common?.custom;
+    if (!custom) continue;
+    const instances: string[] = [];
+    for (const [instanceId, settings] of Object.entries(custom)) {
+      if (JSON.stringify(settings).includes(id)) instances.push(instanceId);
+    }
+    if (instances.length > 0) {
+      results.push({ objectId, name: getLocalizedName(obj.common?.name) || objectId, instances });
+    }
+  }
+  return results.sort((a, b) => a.objectId.localeCompare(b.objectId));
+}
+
 export function hasHistory(obj: IoBrokerObject): boolean {
   return obj.common?.custom?.['sql.0']?.enabled === true;
 }

@@ -1,10 +1,30 @@
 import React from 'react';
-import { X, History, Maximize2, Trash2, Plus, Link2, Download, Wand2, Upload, Tag, BarChart2, RotateCcw, EyeOff, Indent, FolderOpen, List, AlignLeft, FolderX, Database, ArchiveRestore, MoreHorizontal } from 'lucide-react';
-import { isGlobPattern } from '../../api/iobroker';
+import { X, History, Maximize2, Trash2, Plus, Link2, Download, Wand2, Upload, Tag, BarChart2, RotateCcw, EyeOff, CaptionsOff, Indent, Rows3, FolderX, Database, ArchiveRestore, MoreHorizontal } from 'lucide-react';
+import { getDefaultAppSettings } from '../../context/UIContext';
 import ColPicker from '../ui/ColPicker';
 import type { SortKey } from './StateListColumns';
 import type { IoBrokerObject } from '../../types/iobroker';
 import type { ExtraSeries } from '../history/HistoryChart';
+
+/**
+ * One rule for the four view toggles below (B-33): **lit means "this deviates
+ * from the default"**, so an untouched toolbar is entirely unlit and every blue
+ * button marks something the user changed. Before, three of the four lit up in
+ * their own default state — `showDesc` (default `true`) styled itself on
+ * `showDesc`, `groupByPath` and `shortenGroupPaths` (both default `true`) on
+ * their negation, and only `hideAliasSubRows` (default `false`) happened to
+ * look right. Comparing against the default rather than against a hardcoded
+ * value is what keeps this true if a default is ever flipped.
+ */
+const SETTING_DEFAULTS = getDefaultAppSettings();
+
+function toggleClass(deviates: boolean): string {
+  return `p-2 rounded-lg transition-colors ${
+    deviates
+      ? 'text-blue-600 bg-blue-500/15 hover:bg-blue-500/25 dark:text-blue-400 dark:hover:bg-blue-500/20'
+      : 'text-gray-400 hover:text-blue-600 hover:bg-blue-500/10 dark:text-gray-500 dark:hover:text-blue-400 dark:hover:bg-blue-500/10'
+  }`;
+}
 
 interface StateListToolbarProps {
   isEn: boolean;
@@ -17,6 +37,8 @@ interface StateListToolbarProps {
   treeFilter: string | null | undefined;
   pattern: string | null | undefined;
   fulltextEnabled: boolean;
+  showPatternChip: boolean;
+  onClearPattern: () => void;
   checkedIds: Set<string>;
   visibleCols: SortKey[];
   scriptsFetching: boolean;
@@ -56,12 +78,16 @@ interface StateListToolbarProps {
   onToggleShortenGroupPaths: () => void;
   onFitToContainer: () => void;
   onColChange: (cols: SortKey[]) => void;
+  /** Shifts the toolbar's own left padding out a bit further, so its
+   *  leftmost buttons clear the dual-pane swap button (App.tsx) that
+   *  overlaps a few pixels into this pane from the divider on its left. */
+  indentStart?: boolean;
 }
 
 export default function StateListToolbar({
   isEn, language, showToolbarLabels,
   groupByPath, shortenGroupPaths, showDesc, hideAliasSubRows,
-  treeFilter, pattern, fulltextEnabled,
+  treeFilter, pattern, fulltextEnabled, showPatternChip, onClearPattern,
   checkedIds, visibleCols,
   scriptsFetching, scriptLastUpdated,
   allHistoryIds, objects,
@@ -73,6 +99,7 @@ export default function StateListToolbar({
   onDeleteSelected, onClearTreeFilter,
   onToggleShowDesc, onToggleHideAliasSubRows, onToggleGroupByPath, onToggleShortenGroupPaths,
   onFitToContainer, onColChange,
+  indentStart = false,
 }: StateListToolbarProps) {
   const checkedArr = [...checkedIds];
   const historyChecked = checkedArr.filter(id => allHistoryIds.has(id));
@@ -119,7 +146,7 @@ export default function StateListToolbar({
   }
 
   return (
-    <div className="flex items-center justify-between pl-1 pr-3 py-1 shrink-0 border-b border-gray-200 dark:border-gray-800">
+    <div className={`flex items-center justify-between ${indentStart ? 'pl-6' : 'pl-1'} pr-3 py-1 shrink-0 border-b border-gray-200 dark:border-gray-800`}>
       <div className="flex items-center gap-2">
         {/* ── Create ─────────────────────────────────────────── */}
         <div className="flex items-center gap-1">
@@ -333,9 +360,12 @@ export default function StateListToolbar({
             </button>
           </span>
         )}
-        {fulltextEnabled && pattern && !isGlobPattern(pattern) && pattern !== '*' && (
+        {showPatternChip && pattern && (
           <span className="flex items-center gap-1 px-2 py-0.5 rounded bg-violet-500/15 border border-violet-400/30 text-violet-600 dark:text-violet-400 text-sm font-mono max-w-[520px]">
-            <span className="truncate">Volltext: {pattern}</span>
+            <span className="truncate">{fulltextEnabled ? `${isEn ? 'Fulltext' : 'Volltext'}: ${pattern}` : pattern}</span>
+            <button onClick={onClearPattern} title={isEn ? 'Clear search' : 'Suche leeren'} className="shrink-0 hover:text-violet-800 dark:hover:text-violet-200">
+              <X size={10} />
+            </button>
           </span>
         )}
       </div>
@@ -345,56 +375,54 @@ export default function StateListToolbar({
           title={showDesc
             ? (isEn ? 'Hide description in Name column' : 'Beschreibung in der Name-Spalte ausblenden')
             : (isEn ? 'Show description in Name column' : 'Beschreibung in der Name-Spalte anzeigen')}
-          className={`p-2 rounded-lg transition-colors ${
-            showDesc
-              ? 'text-blue-600 bg-blue-500/15 hover:bg-blue-500/25 dark:text-blue-400 dark:hover:bg-blue-500/20'
-              : 'text-gray-400 hover:text-blue-600 hover:bg-blue-500/10 dark:text-gray-500 dark:hover:text-blue-400 dark:hover:bg-blue-500/10'
-          }`}
+          className={toggleClass(showDesc !== SETTING_DEFAULTS.showDesc)}
         >
-          <AlignLeft size={17} />
+          {/* A crossed-out caption block: the description is the small line
+              under the name, and the glyph has to name the *action* (hiding it)
+              the way EyeOff next door names hiding the alias sub-rows — not the
+              current state, which the highlight already carries (B-39). */}
+          <CaptionsOff size={17} />
         </button>
         <button
           onClick={onToggleHideAliasSubRows}
           title={hideAliasSubRows
             ? (isEn ? 'Show alias source/target lines' : 'Alias-Quell-/Zielzeilen anzeigen')
             : (isEn ? 'Hide alias source/target lines' : 'Alias-Quell-/Zielzeilen ausblenden')}
-          className={`p-2 rounded-lg transition-colors ${
-            hideAliasSubRows
-              ? 'text-blue-600 bg-blue-500/15 hover:bg-blue-500/25 dark:text-blue-400 dark:hover:bg-blue-500/20'
-              : 'text-gray-400 hover:text-blue-600 hover:bg-blue-500/10 dark:text-gray-500 dark:hover:text-blue-400 dark:hover:bg-blue-500/10'
-          }`}
+          className={toggleClass(hideAliasSubRows !== SETTING_DEFAULTS.hideAliasSubRows)}
         >
           <EyeOff size={17} />
         </button>
         <button
           onClick={onToggleGroupByPath}
           title={groupByPath ? (isEn ? 'Switch to flat view' : 'Flache Ansicht') : (isEn ? 'Switch to grouped view' : 'Gruppierte Ansicht')}
-          className={`p-2 rounded-lg transition-colors ${
-            !groupByPath
-              ? 'text-blue-600 bg-blue-500/15 hover:bg-blue-500/25 dark:text-blue-400 dark:hover:bg-blue-500/20'
-              : 'text-gray-400 hover:text-blue-600 hover:bg-blue-500/10 dark:text-gray-500 dark:hover:text-blue-400 dark:hover:bg-blue-500/10'
-          }`}
+          className={toggleClass(groupByPath !== SETTING_DEFAULTS.groupByPath)}
         >
-          <span className="group/gbp">
-            {groupByPath
-              ? <><FolderOpen size={17} className="group-hover/gbp:hidden" /><List size={17} className="hidden group-hover/gbp:block" /></>
-              : <><List size={17} className="group-hover/gbp:hidden" /><FolderOpen size={17} className="hidden group-hover/gbp:block" /></>
-            }
-          </span>
+          {/* One fixed glyph, like every other toggle in this row (B-39). It
+              used to render FolderOpen while grouping was on, List while it was
+              off, and swap to the other on hover — three appearances for one
+              control, so the button the user had just clicked no longer looked
+              like the one they clicked. `Rows3` reads as the flat table this
+              button switches to, the same way CaptionsOff and EyeOff next door
+              name what their click does rather than the current state; `title`
+              spells out the direction and the highlight says where the setting
+              stands. */}
+          <Rows3 size={17} />
         </button>
-        {groupByPath && (
-          <button
-            onClick={onToggleShortenGroupPaths}
-            title={shortenGroupPaths ? (isEn ? 'Show full paths' : 'Vollständige Pfade anzeigen') : (isEn ? 'Shorten paths' : 'Pfade kürzen')}
-            className={`p-2 rounded-lg transition-colors ${
-              !shortenGroupPaths
-                ? 'text-blue-600 bg-blue-500/15 hover:bg-blue-500/25 dark:text-blue-400 dark:hover:bg-blue-500/20'
-                : 'text-gray-400 hover:text-blue-600 hover:bg-blue-500/10 dark:text-gray-500 dark:hover:text-blue-400 dark:hover:bg-blue-500/10'
-            }`}
-          >
-            <Indent size={17} />
-          </button>
-        )}
+        {/* Shown in both views, inert in the flat one: there are no group paths
+            to shorten without groups. Rendering it conditionally made the row
+            gain and lose a button on every grouping toggle, which moved every
+            control to its right — the same "the toolbar rearranges under you"
+            complaint as the icon swap next door (B-39). */}
+        <button
+          onClick={onToggleShortenGroupPaths}
+          disabled={!groupByPath}
+          title={!groupByPath
+            ? (isEn ? 'Only applies to the grouped view' : 'Nur in der gruppierten Ansicht wirksam')
+            : shortenGroupPaths ? (isEn ? 'Show full paths' : 'Vollständige Pfade anzeigen') : (isEn ? 'Shorten paths' : 'Pfade kürzen')}
+          className={`${toggleClass(groupByPath && shortenGroupPaths !== SETTING_DEFAULTS.shortenGroupPaths)} disabled:opacity-40`}
+        >
+          <Indent size={17} />
+        </button>
         <button
           onClick={onFitToContainer}
           title={isEn ? 'Stretch columns to 100%' : 'Spalten auf 100% strecken'}

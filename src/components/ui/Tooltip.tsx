@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 interface TooltipContextValue {
@@ -17,9 +17,22 @@ export function TooltipProvider({ delayDuration = 700, children }: TooltipProvid
   return <TooltipContext.Provider value={{ delayDuration }}>{children}</TooltipContext.Provider>;
 }
 
+/**
+ * The handlers Tooltip layers onto its child. Spelled out because React 19 types
+ * `ReactElement` props as `unknown` unless a shape is given, and cloneElement below
+ * has to read the child's own handler off `children.props` to chain it.
+ */
+type TooltipTriggerProps = {
+  onMouseEnter?: React.MouseEventHandler;
+  onMouseMove?: React.MouseEventHandler;
+  onMouseLeave?: React.MouseEventHandler;
+  onFocus?: React.FocusEventHandler;
+  onBlur?: React.FocusEventHandler;
+};
+
 export interface TooltipProps {
   content: React.ReactNode;
-  children: React.ReactElement;
+  children: React.ReactElement<TooltipTriggerProps>;
   side?: 'top' | 'right' | 'bottom' | 'left';
   align?: 'start' | 'center' | 'end';
   className?: string;
@@ -41,42 +54,65 @@ export function Tooltip({ content, children, className }: TooltipProps) {
   const parent = useContext(TooltipNestingContext);
   const [childActive, setChildActive] = useState(false);
   const [visible, setVisible] = useState(false);
-  const [anchor, setAnchor] = useState<{ x: number; y: number } | null>(null);
-  const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
+  // Cursor position lives in a ref, not state: mousemove fires on every pixel of
+  // movement, and routing that through setState re-rendered this component (and
+  // reconciled its cloned child) once per pixel, for every one of the ~90 Tooltip
+  // instances in the app — including instances that never end up shown, since the
+  // old code updated state during the pending delay too. Position updates now go
+  // straight onto the mounted node's style; only show/hide (`visible`) still needs
+  // a render, since that's what mounts/unmounts the portal.
+  const posRef = useRef({ x: 0, y: 0 });
   const contentRef = useRef<HTMLDivElement>(null);
-  const timeoutRef = useRef<ReturnType<typeof setTimeout>>();
+  const timeoutRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const pendingRef = useRef(false);
-  const nesting = useMemo(() => ({ setChildActive }), []);
-
-  useEffect(() => () => clearTimeout(timeoutRef.current), []);
-
   // A nested trigger took over: drop whatever this tooltip was about to show.
-  useEffect(() => {
-    if (!childActive) return;
+  // Done here rather than in an effect on `childActive`, because this call is
+  // the only thing that ever turns the flag on — handling it at the source
+  // keeps the timer and ref writes out of render and off the effect path.
+  const handleChildActive = useCallback((active: boolean) => {
+    setChildActive(active);
+    if (!active) return;
     clearTimeout(timeoutRef.current);
     pendingRef.current = false;
     setVisible(false);
-    setPos(null);
-  }, [childActive]);
+  }, []);
+  const nesting = useMemo(() => ({ setChildActive: handleChildActive }), [handleChildActive]);
 
+  useEffect(() => () => clearTimeout(timeoutRef.current), []);
+
+  // Computes the viewport-clamped position for the given cursor point and writes
+  // it directly onto the mounted tooltip node — no setState, so no re-render.
+  // Before the node is mounted (pending phase) this only updates `posRef`.
+  const applyPos = useCallback((x: number, y: number) => {
+    posRef.current = { x, y };
+    const el = contentRef.current;
+    if (!el) return;
+    const { width, height } = el.getBoundingClientRect();
+    let px = x + CURSOR_OFFSET_X;
+    let py = y + CURSOR_OFFSET_Y;
+    if (px + width + VIEWPORT_MARGIN > window.innerWidth) px = x - width - CURSOR_OFFSET_X;
+    if (py + height + VIEWPORT_MARGIN > window.innerHeight) py = y - height - CURSOR_OFFSET_Y;
+    px = Math.max(VIEWPORT_MARGIN, Math.min(px, window.innerWidth - width - VIEWPORT_MARGIN));
+    py = Math.max(VIEWPORT_MARGIN, Math.min(py, window.innerHeight - height - VIEWPORT_MARGIN));
+    el.style.left = `${px}px`;
+    el.style.top = `${py}px`;
+    el.style.visibility = 'visible';
+  }, []);
+
+  // The portal just mounted (visible flipped true): paint the clamped position
+  // before the browser's next paint so there's no flash at the unclamped
+  // fallback spot the initial inline style uses.
   useLayoutEffect(() => {
-    if (!visible || !anchor || !contentRef.current) return;
-    const { width, height } = contentRef.current.getBoundingClientRect();
-    let x = anchor.x + CURSOR_OFFSET_X;
-    let y = anchor.y + CURSOR_OFFSET_Y;
-    if (x + width + VIEWPORT_MARGIN > window.innerWidth) x = anchor.x - width - CURSOR_OFFSET_X;
-    if (y + height + VIEWPORT_MARGIN > window.innerHeight) y = anchor.y - height - CURSOR_OFFSET_Y;
-    x = Math.max(VIEWPORT_MARGIN, Math.min(x, window.innerWidth - width - VIEWPORT_MARGIN));
-    y = Math.max(VIEWPORT_MARGIN, Math.min(y, window.innerHeight - height - VIEWPORT_MARGIN));
-    setPos({ x, y });
-  }, [visible, anchor]);
+    if (!visible) return;
+    applyPos(posRef.current.x, posRef.current.y);
+  }, [visible, applyPos]);
 
   if (content === undefined || content === null || content === '') {
     return children;
   }
 
   function scheduleShow(x: number, y: number) {
-    setAnchor({ x, y });
+    applyPos(x, y);
     clearTimeout(timeoutRef.current);
     if (childActive) return;
     // The pointer sits on this trigger, so any tooltip further out must stand down.
@@ -90,7 +126,6 @@ export function Tooltip({ content, children, className }: TooltipProps) {
     pendingRef.current = false;
     parent?.setChildActive(false);
     setVisible(false);
-    setPos(null);
   }
 
   const child = React.cloneElement(children, {
@@ -102,8 +137,8 @@ export function Tooltip({ content, children, className }: TooltipProps) {
       children.props.onMouseMove?.(e);
       // Nothing scheduled and nothing shown means a nested trigger had suppressed this
       // tooltip and the pointer has since moved back out of it — start over.
-      if (!visible && !pendingRef.current) scheduleShow(e.clientX, e.clientY);
-      else setAnchor({ x: e.clientX, y: e.clientY });
+      if (!visible && !pendingRef.current) { scheduleShow(e.clientX, e.clientY); return; }
+      applyPos(e.clientX, e.clientY);
     },
     onMouseLeave: (e: React.MouseEvent) => {
       children.props.onMouseLeave?.(e);
@@ -124,20 +159,24 @@ export function Tooltip({ content, children, className }: TooltipProps) {
     <TooltipNestingContext.Provider value={nesting}>
       {child}
       {visible &&
-        anchor &&
         createPortal(
           <div
             ref={contentRef}
             data-testid="tooltip-content"
             style={{
+              // Placeholder coords only — visibility starts 'hidden' and the
+              // useLayoutEffect above overwrites both via direct DOM style
+              // writes before paint, so reading posRef.current here (which
+              // `react-hooks/refs` flags as a render-time ref read) would add
+              // nothing.
               position: 'fixed',
-              top: pos?.y ?? anchor.y,
-              left: pos?.x ?? anchor.x,
-              visibility: pos ? 'visible' : 'hidden',
+              top: 0,
+              left: 0,
+              visibility: 'hidden',
             }}
             className={
               className ??
-              'z-[9999] px-2.5 py-1.5 rounded shadow-lg border text-xs font-mono bg-gray-900 border-gray-600 text-gray-100 dark:bg-gray-950 dark:border-gray-700 pointer-events-none'
+              'z-9999 px-2.5 py-1.5 rounded shadow-lg border text-xs font-mono bg-gray-900 border-gray-600 text-gray-100 dark:bg-gray-950 dark:border-gray-700 pointer-events-none'
             }
           >
             {content}

@@ -295,7 +295,7 @@ function TrashRow({ meta, isEn, busy, taken, onRestore, onExport, onDelete }: {
 }) {
   return (
     <tr className="border-t border-gray-100 dark:border-gray-800">
-      <td className="py-1.5 pr-3 font-mono max-w-[28rem]"><SubjectCell meta={meta} /></td>
+      <td className="py-1.5 pr-3 font-mono max-w-md"><SubjectCell meta={meta} /></td>
       <td className="py-1.5 pr-3 whitespace-nowrap text-gray-500 dark:text-gray-400">{formatWhen(meta.deletedAt, isEn)}</td>
       <td className="py-1.5 pr-3">
         {meta.kind === 'objects'

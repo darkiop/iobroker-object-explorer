@@ -1,6 +1,6 @@
-import React, { useState, useMemo, useRef, useEffect, useImperativeHandle } from 'react';
+import React, { useState, useMemo, useRef, useCallback, useEffect, useImperativeHandle } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { X, History, Mic2, Trash2, Plus, Minus, Lock, Link2, ChevronDown, ChevronRight, Wrench, FolderOpen, Folder, Cpu, Layers, FileCode2, Copy, Pencil, Download, Upload, Tag, BarChart2, Wand2, FolderX, Database, ArchiveRestore, RotateCcw, AlignLeft, EyeOff, Maximize2 } from 'lucide-react';
+import { X, History, Mic2, Trash2, Plus, Minus, Lock, Link2, ChevronDown, ChevronRight, Wrench, FolderOpen, Folder, Cpu, Layers, FileCode2, Copy, Pencil, Download, Upload, Tag, BarChart2, Wand2, FolderX, Database, ArchiveRestore, RotateCcw, CaptionsOff, Rows3, EyeOff, Maximize2, PanelRight, Search } from 'lucide-react';
 import { useExtendObject, useAllRoles, useAllUnits, useDeleteObject, useDeleteObjectsMany, useRoomEnums, useDirectRoomMembers, useDirectFunctionMembers, useUpdateRoomMembership, useUpdateRoomMembershipBatch, useFunctionEnums, useUpdateFunctionMembership, useUpdateFunctionMembershipBatch, useAllScriptSources } from '../../hooks/useStates';
 import { hasHistory, hasSmartName, isGlobPattern } from '../../api/iobroker';
 import { useStateListModals } from '../../hooks/useStateListModals';
@@ -21,6 +21,7 @@ import { useToast } from '../../context/ToastContext';
 import { usePanelContext } from '../../context/PanelContext';
 import { useCommands, type Command } from '../../context/CommandContext';
 import { useRegisterCommands } from '../../hooks/useRegisterCommands';
+import { registerTableContainer, noteTableFocus } from '../../hooks/tableFocus';
 import { useFilterContext } from '../../context/FilterContext';
 import { useSelectionContext } from '../../context/SelectionContext';
 import { useAppSettingsContext } from '../../context/UIContext';
@@ -35,11 +36,18 @@ import EditableRoleCell from '../cells/EditableRoleCell';
 import EditableRoomCell from '../cells/EditableRoomCell';
 import EditableFunctionCell from '../cells/EditableFunctionCell';
 import EditableNameCell from '../cells/EditableNameCell';
-import { getObjectName } from './StateListUtils';
-import { DEL_COL_WIDTH, VIRTUAL_OVERSCAN } from './StateListConstants';
-import { ROW_HEIGHT_PX } from '../../context/UIContext';
+import { getObjectName, nextArrowSelection, ancestorPrefixesToExpand, getSepRowHighlight, buildDisplayItems, navigationOrder, virtualSpacers, type DisplayItem } from './StateListUtils';
+import { DEL_COL_WIDTH, VIRTUAL_OVERSCAN, REFIT_MIN_DELTA_PX, REFIT_DEBOUNCE_MS } from './StateListConstants';
+import { ROW_HEIGHT_PX, FONT_ROW_BONUS_PX, ROW_PADDING_Y } from '../../context/UIContext';
 import { useColumnResize, LS_WIDTHS_KEY } from '../../hooks/useColumnResize';
 import { useBatchEdit } from '../../hooks/useBatchEdit';
+
+// Stable stand-ins for the maps a memo does not need for its current sort or
+// filter. A fresh `{}` literal would change identity on every render and defeat
+// the very gating these exist for.
+const EMPTY_STATES: Record<string, IoBrokerState> = {};
+const EMPTY_OBJECTS: Record<string, IoBrokerObject> = {};
+const EMPTY_STR_MAP: Record<string, string> = {};
 
 export interface StateListHandle {
   fitToContainer: () => void;
@@ -55,7 +63,7 @@ interface StateListProps {
   allObjectIds: Set<string>;
   exportIds: string[];
   onNavigateTo: (ids: string[]) => void;
-  onOpenInOtherPanel?: (id: string) => void;
+  onOpenInOtherPanel?: (pattern: string) => void;
   forceHideToolbarLabels?: boolean;
   visibleColsOverride?: SortKey[];
   onVisibleColsChange?: (cols: SortKey[]) => void;
@@ -65,7 +73,15 @@ interface StateListProps {
   smartIds?: Set<string>;
   onVisibleIdsChange?: (ids: string[]) => void;
   dragEnabled?: boolean;
-  onDropAlias?: (sourceId: string, targetPath: string) => void;
+  onRowDrop?: (sourceId: string, targetPath: string, invertMode?: boolean) => void;
+  /**
+   * Bumped by the owner to expand every path group in this list. Used when a
+   * Source/Target link in the other pane navigates here: the target lands
+   * inside a collapsed group, so without this the pane shows nothing but the
+   * outermost separator row. Only a *change* of the number acts — the value
+   * the list mounts with is ignored, so groups still start collapsed.
+   */
+  expandGroupsSignal?: number;
 }
 
 
@@ -77,29 +93,48 @@ import { DEFAULT_COLS, BUILTIN_DEFAULT_WIDTHS, BUILTIN_MIN_WIDTHS, BUILTIN_MAX_W
 
 
 
-function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allObjectIds, exportIds, onNavigateTo, onOpenInOtherPanel, forceHideToolbarLabels, visibleColsOverride, onVisibleColsChange, groupByPathOverride, onToggleGroupByPathOverride, historyIds, smartIds, onVisibleIdsChange, dragEnabled = false, onDropAlias }: StateListProps, ref: React.ForwardedRef<StateListHandle>) {
-  const { panelId, colFilters, handleColFilterChange: onColFilterChange, pattern, treeFilter, handleClearTreeFilter: onClearTreeFilter, sidebarToggleSeq, fulltextEnabled, handleTreeScope, resetAllFilters } = usePanelContext();
+function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allObjectIds, exportIds, onNavigateTo, onOpenInOtherPanel, forceHideToolbarLabels, visibleColsOverride, onVisibleColsChange, groupByPathOverride, onToggleGroupByPathOverride, historyIds, smartIds, onVisibleIdsChange, dragEnabled = false, onRowDrop, expandGroupsSignal }: StateListProps, ref: React.ForwardedRef<StateListHandle>) {
+  const { panelId, colFilters, handleColFilterChange: onColFilterChange, pattern, treeFilter, handleClearTreeFilter: onClearTreeFilter, fulltextEnabled, handleTreeScope, resetAllFilters, handleSearch } = usePanelContext();
   const { setFocusedPanel } = useCommands();
-  const markFocused = React.useCallback(() => setFocusedPanel(panelId), [setFocusedPanel, panelId]);
+  // Also feeds the table-focus registry, so the drawer knows which list to
+  // hand focus back to in dual-pane mode — see tableFocus.ts (B-25).
+  const markFocused = React.useCallback(() => {
+    setFocusedPanel(panelId);
+    noteTableFocus(containerRef.current);
+  }, [setFocusedPanel, panelId]);
   const { treeSearch } = useFilterContext();
-  const { selectedId, setSelectedId: onSelect, setHistoryModalId: _setHistoryModalId, setEnumManagerOpen, setAliasReplaceInitialStr, setEditInitialTab, setAutoAliasDeviceId, setAutoAliasSourceIds } = useSelectionContext();
+  const { selectedId, setSelectedId: onSelect, setHistoryModalId: _setHistoryModalId, setEnumManagerOpen, setAliasReplaceInitialStr, setEditInitialTab, setAutoAliasDeviceId, setAutoAliasSourceIds, editorOpen, editorSurface, setEditorOpen } = useSelectionContext();
+  // The drawer is the editing surface once it's open — a stray click on a row's
+  // inline cell editors (role, unit, ...) while paging with arrow keys would pop
+  // a portal dropdown that has nothing to do with the drawer. The dialog surface
+  // is a portal overlay that already makes the table unreachable, so this only
+  // applies to the drawer. Plain boolean so StateRow's memo comparator still works.
+  const editLocked = editorOpen && editorSurface === 'drawer';
   const { appSettings, expertMode, scriptUsedIds, scriptsFetching, scriptLastUpdated, setScriptUsedIds, setConfirmScriptRefresh, handleToggleGroupByPath: _handleToggleGroupByPath, persistSettings } = useAppSettingsContext();
   const onToggleGroupByPath = onToggleGroupByPathOverride ?? _handleToggleGroupByPath;
 
-  const { language = 'en', dateFormat = 'de', visibleCols: settingsVisibleCols, toolbarLabels = true, tableFontSize = 'normal', showDesc = true, groupByPath: settingsGroupByPath = false, shortenGroupPaths = true, showObjectIcons = false, showObjectTypeIcons = true, customDefaultWidths, customMinWidths, customMaxWidths, animateGroupExpand = false, hideAliasSubRows = false, showUnitInValue = false } = appSettings;
+  const { language = 'en', dateFormat = 'de', visibleCols: settingsVisibleCols, toolbarLabels = true, tableFontSize = 'normal', showDesc = true, groupByPath: settingsGroupByPath = false, shortenGroupPaths = true, showObjectIcons = false, showObjectTypeIcons = true, customDefaultWidths, customMinWidths, customMaxWidths, animateGroupExpand = false, hideAliasSubRows = false, showUnitInValue = false, showAckInValue = true, showTypeInValue = true } = appSettings;
   const groupByPath = groupByPathOverride !== undefined ? groupByPathOverride : settingsGroupByPath;
   const onOpenEnumManager = React.useCallback(() => setEnumManagerOpen(true), [setEnumManagerOpen]);
   const onOpenAliasReplace = React.useCallback((initialStr?: string) => setAliasReplaceInitialStr(initialStr ?? null), [setAliasReplaceInitialStr]);
-  const onEditClick = React.useCallback((id: string) => { onSelect(id); setEditInitialTab('details'); }, [onSelect, setEditInitialTab]);
-  const onScriptsClick = React.useCallback((id: string) => { onSelect(id); setEditInitialTab('scripts'); }, [onSelect, setEditInitialTab]);
-  const onCustomClick = React.useCallback((id: string) => { onSelect(id); setEditInitialTab('custom'); }, [onSelect, setEditInitialTab]);
-  const onAliasClick = React.useCallback((id: string) => { onSelect(id); setEditInitialTab('alias'); }, [onSelect, setEditInitialTab]);
-  const onSmartNameClick = React.useCallback((id: string) => { onSelect(id); setEditInitialTab('smartname'); }, [onSelect, setEditInitialTab]);
+  const onEditClick = React.useCallback((id: string) => { onSelect(id); setEditInitialTab('details'); setEditorOpen(true); }, [onSelect, setEditInitialTab, setEditorOpen]);
+  const onScriptsClick = React.useCallback((id: string) => { onSelect(id); setEditInitialTab('usage'); setEditorOpen(true); }, [onSelect, setEditInitialTab, setEditorOpen]);
+  const onCustomClick = React.useCallback((id: string) => { onSelect(id); setEditInitialTab('custom'); setEditorOpen(true); }, [onSelect, setEditInitialTab, setEditorOpen]);
+  const onAliasClick = React.useCallback((id: string) => { onSelect(id); setEditInitialTab('alias'); setEditorOpen(true); }, [onSelect, setEditInitialTab, setEditorOpen]);
+  const onSmartNameClick = React.useCallback((id: string) => { onSelect(id); setEditInitialTab('smartname'); setEditorOpen(true); }, [onSelect, setEditInitialTab, setEditorOpen]);
+  const handleRowSelect = React.useCallback((id: string) => {
+    onSelect(id);
+    setEditorOpen(true);
+  }, [onSelect, setEditorOpen]);
 
   const effectiveDefaults: Record<SortKey, number> = { ...BUILTIN_DEFAULT_WIDTHS, ...(customDefaultWidths ?? {}) };
   const effectiveMin: Partial<Record<SortKey, number>> = { ...BUILTIN_MIN_WIDTHS, ...(customMinWidths ?? {}) };
   const effectiveMax: Partial<Record<SortKey, number>> = { ...BUILTIN_MAX_WIDTHS, ...(customMaxWidths ?? {}) };
   const isEn = language === 'en';
+  // Dual-pane mode has one shared sidebar search box that only shows the
+  // active pane's pattern — this chip surfaces each pane's own pattern
+  // regardless of which one is active.
+  const showPatternChip = appSettings.panel2Open && !!pattern && pattern !== '*';
   const {
     sortKey, setSortKey,
     sortDir, setSortDir,
@@ -115,7 +150,7 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
   } = useStateListView(visibleColsOverride ?? settingsVisibleCols ?? DEFAULT_COLS);
   const { data: scriptSources } = useAllScriptSources();
   const { data: allObjectsData } = useAllObjects();
-  const allObjects = allObjectsData ?? {} as Record<string, IoBrokerObject>;
+  const allObjects = allObjectsData ?? EMPTY_OBJECTS;
   const allHistoryIds = useMemo(() => {
     if (historyIds) return historyIds;
     const s = new Set<string>(); for (const [id, obj] of Object.entries(allObjects)) { if (hasHistory(obj)) s.add(id); } return s;
@@ -156,8 +191,6 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
     copySourceId, setCopySourceId,
     renameId, setRenameId,
     moveId, setMoveId,
-    editObjId, setEditObjId,
-    editObjInitialTab, setEditObjInitialTab,
     exportMenuOpen, setExportMenuOpen,
     exportMenuRef,
     overflowMenuOpen, setOverflowMenuOpen,
@@ -235,7 +268,15 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
     handleColChange(visibleCols.filter((k) => k !== key));
   }
 
-  useImperativeHandle(ref, () => ({ fitToContainer }), []);
+  useImperativeHandle(ref, () => ({ fitToContainer }), [fitToContainer]);
+
+  // Expand every group when the owner bumps the signal (see the prop's doc).
+  const prevExpandGroupsSeqRef = useRef(expandGroupsSignal);
+  useEffect(() => {
+    if (expandGroupsSignal === undefined || expandGroupsSignal === prevExpandGroupsSeqRef.current) return;
+    prevExpandGroupsSeqRef.current = expandGroupsSignal;
+    setCollapsedPrefixes(new Set());
+  }, [expandGroupsSignal, setCollapsedPrefixes]);
 
   useEffect(() => {
     if (!autoFitRef.current || ids.length === 0) return;
@@ -273,17 +314,65 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
     };
   }, []);
 
+  // The drawer sits in a sibling subtree and has no ref to this container, but
+  // has to give focus back to it when the user leaves one of its text fields
+  // (B-25). Registering here keeps that a lookup instead of a prop chain.
   useEffect(() => {
-    if (!sidebarToggleSeq) return;
-    fitToContainer();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sidebarToggleSeq]);
+    const container = containerRef.current;
+    if (!container) return;
+    return registerTableContainer(container);
+  }, []);
+
+  // Refit the columns whenever this container actually changes width — the
+  // sidebar collapsing, the drawer opening or closing, either divider being
+  // dragged, the second pane appearing, the window resizing. Before B-21 the
+  // refit hung off a sidebar-toggle counter plus two effects in App keyed on
+  // `p1Width`/`drawerWidth`, which between them missed the plain case of
+  // closing the drawer with the sidebar already collapsed: nothing toggled,
+  // nothing refitted, and the freed space stayed empty.
+  //
+  // Three things this has to avoid:
+  // - **Fitting twice on mount.** The observer fires once on observe(), and
+  //   the initial auto-fit (`autoFitRef`, above) already runs one fit as soon
+  //   as ids arrive. Seeding the ref with the current width makes that first
+  //   callback a no-op, leaving mount behaviour exactly as it was.
+  // - **Feedback loops.** `fitToContainer()` writes column widths, which can
+  //   add or remove the horizontal scrollbar and so change `clientWidth` by a
+  //   few pixels. The threshold swallows that; a real layout change is tens of
+  //   pixels at least.
+  // - **Thrashing during a drag.** Both dividers resize this container per
+  //   frame, and each fit writes localStorage. The trailing debounce collapses
+  //   a drag into one fit when it comes to rest.
+  const lastFitWidthRef = useRef(0);
+  const fitRef = useRef(fitToContainer);
+  fitRef.current = fitToContainer;
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container || typeof ResizeObserver === 'undefined') return;
+    lastFitWidthRef.current = container.clientWidth;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const ro = new ResizeObserver(() => {
+      const width = container.clientWidth;
+      if (width === 0 || Math.abs(width - lastFitWidthRef.current) < REFIT_MIN_DELTA_PX) return;
+      if (timer !== null) clearTimeout(timer);
+      timer = setTimeout(() => {
+        timer = null;
+        lastFitWidthRef.current = container.clientWidth;
+        fitRef.current();
+      }, REFIT_DEBOUNCE_MS);
+    });
+    ro.observe(container);
+    return () => {
+      if (timer !== null) clearTimeout(timer);
+      ro.disconnect();
+    };
+  }, []);
 
   useEffect(() => {
     if (visibleColsOverride) { setVisibleCols(visibleColsOverride); return; }
     if (!settingsVisibleCols || settingsVisibleCols.length === 0) return;
     setVisibleCols(settingsVisibleCols);
-  }, [settingsVisibleCols, visibleColsOverride]);
+  }, [settingsVisibleCols, visibleColsOverride, setVisibleCols]);
 
   // Sync external colFilters → draft (e.g. context menu, clear from App.tsx)
   useEffect(() => {
@@ -291,6 +380,10 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
     setColFiltersDraft(colFilters);
   }, [colFilters]);
 
+  // `fulltextEnabled` is one of the two inputs this decision reads, so toggling
+  // it now re-runs the choice; previously only a pattern change did, and
+  // switching full text on left the list sorted by id with a relevance ranking
+  // sitting unused underneath.
   useEffect(() => {
     if (fulltextEnabled && pattern && !isGlobPattern(pattern) && pattern !== '*') {
       setSortKey('relevanz');
@@ -299,7 +392,7 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
       setSortKey('id');
       setSortDir('asc');
     }
-  }, [pattern]);
+  }, [pattern, fulltextEnabled, setSortKey, setSortDir]);
 
   function setDraftAndDebounce(draft: Partial<Record<SortKey, string>>) {
     setColFiltersDraft(draft);
@@ -337,13 +430,24 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
   const sortNeedsRoomMap = sortKey === 'room';
   const sortNeedsFunctionMap = sortKey === 'function';
 
+  // Only the map the current sort key actually reads is allowed to invalidate
+  // the sort — on a large install a state push every few seconds would
+  // otherwise re-sort the whole list for a sort that does not look at values.
+  // Substituting the empty map is safe because the branches that read it are
+  // unreachable when the matching flag is false; the memo reads through these
+  // rather than the raw props so the dependency array stays plain identifiers.
+  const sortStates = sortNeedsState ? states : EMPTY_STATES;
+  const sortObjects = sortNeedsObject ? objects : EMPTY_OBJECTS;
+  const sortRoomMap = sortNeedsRoomMap ? roomMap : EMPTY_STR_MAP;
+  const sortFunctionMap = sortNeedsFunctionMap ? functionMap : EMPTY_STR_MAP;
+
   const sortedIds = useMemo(() => {
     const mul = sortDir === 'asc' ? 1 : -1;
     return [...ids].sort((a, b) => {
-      const stateA = states[a];
-      const stateB = states[b];
-      const objA = objects[a];
-      const objB = objects[b];
+      const stateA = sortStates[a];
+      const stateB = sortStates[b];
+      const objA = sortObjects[a];
+      const objB = sortObjects[b];
 
       switch (sortKey) {
         case 'id':
@@ -360,9 +464,9 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
           return mul * String(vA).localeCompare(String(vB));
         }
         case 'room':
-          return mul * (roomMap[a] || '').localeCompare(roomMap[b] || '');
+          return mul * (sortRoomMap[a] || '').localeCompare(sortRoomMap[b] || '');
         case 'function':
-          return mul * (functionMap[a] || '').localeCompare(functionMap[b] || '');
+          return mul * (sortFunctionMap[a] || '').localeCompare(sortFunctionMap[b] || '');
         case 'type':
           return mul * (objA?.common?.type || objA?.type || '').localeCompare(objB?.common?.type || objB?.type || '');
         case 'role':
@@ -382,15 +486,7 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
           return 0;
       }
     });
-  }, [
-    ids,
-    sortKey,
-    sortDir,
-    sortNeedsState ? states : null,
-    sortNeedsObject ? objects : null,
-    sortNeedsRoomMap ? roomMap : null,
-    sortNeedsFunctionMap ? functionMap : null,
-  ]);
+  }, [ids, sortKey, sortDir, sortStates, sortObjects, sortRoomMap, sortFunctionMap]);
 
   // metadata + icon filters applied in App.tsx before pagination
   // value/timestamp/scripts are filtered here (page-local)
@@ -400,33 +496,34 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
   const tsFilterParsed = useMemo(() => parseTsFilter(colFilters.ts || ''), [colFilters.ts]);
   const scriptsFilterActive = colFilters.scripts === '1';
   const ackFilter = colFilters.ack || '';
+  // Same gating as the sort above: no value/ts/ack filter means a state push
+  // must not re-run the filter over every row.
+  const filterNeedsStates = Boolean(valueFilter) || valueFilterEmpty || tsFilterParsed.mode !== 'none' || Boolean(ackFilter);
+  const filterStates = filterNeedsStates ? states : EMPTY_STATES;
   const filteredIds = useMemo(() => {
     if (!valueFilter && !valueFilterEmpty && tsFilterParsed.mode === 'none' && !scriptsFilterActive && !ackFilter) return sortedIds;
     return sortedIds.filter((id) => {
       if (scriptsFilterActive && !scriptSources?.includes(id)) return false;
-      if (ackFilter === 'yes' && !states[id]?.ack) return false;
-      if (ackFilter === 'no' && states[id]?.ack !== false) return false;
+      if (ackFilter === 'yes' && !filterStates[id]?.ack) return false;
+      if (ackFilter === 'no' && filterStates[id]?.ack !== false) return false;
       let valueOk: boolean;
       if (valueFilterEmpty) {
-        valueOk = states[id]?.val == null;
+        valueOk = filterStates[id]?.val == null;
       } else {
-        valueOk = !valueFilter || formatValue(states[id]?.val).toLowerCase().includes(valueFilter);
+        valueOk = !valueFilter || formatValue(filterStates[id]?.val).toLowerCase().includes(valueFilter);
       }
       let tsOk = true;
       if (tsFilterParsed.mode === 'text') {
-        tsOk = formatTimestamp(states[id]?.ts ?? NaN, dateFormat).toLowerCase().includes(tsFilterParsed.text || '');
+        tsOk = formatTimestamp(filterStates[id]?.ts ?? NaN, dateFormat).toLowerCase().includes(tsFilterParsed.text || '');
       } else if (tsFilterParsed.mode === 'range') {
-        const ts = states[id]?.ts;
+        const ts = filterStates[id]?.ts;
         tsOk = Number.isFinite(ts);
         if (tsOk && tsFilterParsed.from !== undefined) tsOk = (ts as number) >= tsFilterParsed.from;
         if (tsOk && tsFilterParsed.to !== undefined) tsOk = (ts as number) <= tsFilterParsed.to;
       }
       return valueOk && tsOk;
     });
-  }, [sortedIds, valueFilter, valueFilterEmpty, tsFilterParsed, dateFormat, scriptsFilterActive, ackFilter, scriptSources,
-    (valueFilter || valueFilterEmpty || tsFilterParsed.mode !== 'none' || ackFilter) ? states : null]);
-
-  type DisplayItem = { kind: 'row'; id: string; depth: number; parentPrefix?: string } | { kind: 'sep'; prefix: string; isState: boolean; depth: number; parentPrefix?: string };
+  }, [sortedIds, valueFilter, valueFilterEmpty, tsFilterParsed, dateFormat, scriptsFilterActive, ackFilter, scriptSources, filterStates]);
 
   // All ancestor prefixes at every level, used for collapse/expand logic
   const allSepPrefixes = useMemo((): Set<string> => {
@@ -472,67 +569,21 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
       if (depth >= 2) toCollapse.add(prefix);
     }
     setCollapsedPrefixes(toCollapse);
-  }, [groupByPath, isFilterActive, hasFilteredIds]);
+  }, [groupByPath, isFilterActive, hasFilteredIds, pattern, treeFilter, treeSearch, setCollapsedPrefixes]);
 
-  const displayItems = useMemo((): DisplayItem[] => {
-    if (!groupByPath) return filteredIds.map((id) => ({ kind: 'row' as const, id, depth: 0 }));
+  const displayItems = useMemo(
+    () => buildDisplayItems({ filteredIds, groupByPath, allSepPrefixes, collapsedPrefixes, collapsingPrefixes }),
+    [filteredIds, groupByPath, collapsedPrefixes, collapsingPrefixes, allSepPrefixes],
+  );
 
-    const filteredIdSet = new Set(filteredIds);
-
-    // Build parent→childPrefixes and parent→directLeaves maps from allSepPrefixes
-    const childPrefixesMap = new Map<string, Set<string>>();
-    const rootPrefixes = new Set<string>();
-    for (const prefix of allSepPrefixes) {
-      const parts = prefix.split('.');
-      if (parts.length === 1) {
-        rootPrefixes.add(prefix);
-      } else {
-        const parent = parts.slice(0, -1).join('.');
-        if (allSepPrefixes.has(parent)) {
-          if (!childPrefixesMap.has(parent)) childPrefixesMap.set(parent, new Set());
-          childPrefixesMap.get(parent)!.add(prefix);
-        } else {
-          rootPrefixes.add(prefix);
-        }
-      }
-    }
-
-    const directLeavesMap = new Map<string, string[]>();
-    for (const id of filteredIds) {
-      if (allSepPrefixes.has(id)) continue; // appears as sep row, not a leaf
-      const parts = id.split('.');
-      const parent = parts.length > 1 ? parts.slice(0, -1).join('.') : '';
-      if (!directLeavesMap.has(parent)) directLeavesMap.set(parent, []);
-      directLeavesMap.get(parent)!.push(id);
-    }
-
-    const items: DisplayItem[] = [];
-    function visit(prefix: string, depth: number, parentPrefix?: string) {
-      items.push({ kind: 'sep', prefix, depth, isState: filteredIdSet.has(prefix), parentPrefix });
-      const isCollapsed = (collapsedPrefixes === null || collapsedPrefixes.has(prefix)) && !collapsingPrefixes.has(prefix);
-      if (!isCollapsed) {
-        const children = [...(childPrefixesMap.get(prefix) ?? [])].sort((a, b) =>
-          a.localeCompare(b, undefined, { sensitivity: 'base' })
-        );
-        for (const child of children) visit(child, depth + 1, prefix);
-        for (const id of (directLeavesMap.get(prefix) ?? [])) {
-          items.push({ kind: 'row', id, depth: depth + 1, parentPrefix: prefix });
-        }
-      }
-    }
-
-    const sortedRoots = [...rootPrefixes].sort((a, b) =>
-      a.localeCompare(b, undefined, { sensitivity: 'base' })
-    );
-    for (const root of sortedRoots) visit(root, 0);
-
-    // Leaves with no ancestor prefix (edge case: single-part IDs)
-    for (const id of (directLeavesMap.get('') ?? [])) {
-      items.push({ kind: 'row', id, depth: 0 });
-    }
-
-    return items;
-  }, [filteredIds, groupByPath, collapsedPrefixes, collapsingPrefixes, allSepPrefixes]);
+  // What ↑/↓ walk: the same order the rows are drawn in, but blind to the
+  // collapsed state, so arrowing into a collapsed group still finds its rows
+  // and opens it (B-15). Recomputed only when the set or the grouping changes,
+  // not on every collapse/expand.
+  const navigationIds = useMemo(
+    () => navigationOrder(filteredIds, groupByPath, allSepPrefixes),
+    [filteredIds, groupByPath, allSepPrefixes],
+  );
 
   const activeDisplayItems: DisplayItem[] = displayItems;
 
@@ -553,7 +604,7 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
   function handleDeleteOne(id: string, permanent = false) {
     deleteObject.mutate({ id, permanent }, {
       onSuccess: () => showToast(isEn ? `Deleted: ${id}` : `Gelöscht: ${id}`, 'success'),
-      onError: (err) => showToast((isEn ? 'Delete failed: ' : 'Löschen fehlgeschlagen: ') + String(err)),
+      onError: (err) => showToast((isEn ? 'Delete failed: ' : 'Löschen fehlgeschlagen: ') + String(err), 'error'),
     });
     setCheckedIds((prev) => { const next = new Set(prev); next.delete(id); return next; });
   }
@@ -564,7 +615,7 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
         setCheckedIds((prev) => { const next = new Set(prev); ids.forEach((id) => next.delete(id)); return next; });
         showToast(isEn ? `${ids.length} datapoints deleted` : `${ids.length} Datenpunkte gelöscht`, 'success');
       },
-      onError: (err) => showToast((isEn ? 'Delete failed: ' : 'Löschen fehlgeschlagen: ') + String(err)),
+      onError: (err) => showToast((isEn ? 'Delete failed: ' : 'Löschen fehlgeschlagen: ') + String(err), 'error'),
     });
   }
 
@@ -600,22 +651,23 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
 
   const handleRowContextMenu = React.useCallback((x: number, y: number, id: string) => {
     setCtxMenu({ x, y, id });
-  }, []);
+  }, [setCtxMenu]);
 
   const handleRowHistoryClick = React.useCallback((id: string) => {
     setHistoryModalId(id);
-  }, []);
+  }, [setHistoryModalId]);
 
   const handleRowDeleteClick = React.useCallback((id: string) => {
     setDeletingId(id);
-  }, []);
+  }, [setDeletingId]);
   const handleRowEditJsonClick = React.useCallback((id: string) => {
-    setEditObjInitialTab('json');
-    setEditObjId(id);
-  }, []);
+    setEditInitialTab('json');
+    onSelect(id);
+    setEditorOpen(true);
+  }, [setEditInitialTab, onSelect, setEditorOpen]);
   const handleOpenValueModal = React.useCallback((id: string) => {
     setValueEditId(id);
-  }, []);
+  }, [setValueEditId]);
 
   const handleSelectRoom = React.useCallback((objectId: string, oldRoomEnumId: string | null, newRoomEnumId: string | null) => {
     updateRoomMutateRef.current({ objectId, oldRoomEnumId, newRoomEnumId });
@@ -694,20 +746,62 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
     [objects]
   );
 
+  // Rows are not all ROW_HEIGHT_PX tall: a sep row uses tighter padding, a row with
+  // common.desc grows a second line of text. Feeding the virtualizer the estimate
+  // alone made virtualItem.start drift from the real DOM position by a few px per
+  // row, so scrollToIndex missed its target the further it had to travel (B-19).
+  // estimateSize stays as the starting guess, measureElement (wired on every <tr>
+  // below via data-index) corrects it once the row is on screen.
+  // Measured sizes are cached under this key, not under the index — without it a
+  // filter or collapse change would hand a row the height of whatever previously
+  // occupied its slot. Mirrors the React keys used in the render below. Memoised
+  // because the virtualizer treats a new getItemKey identity as "everything moved"
+  // and rebuilds the measurements for the whole list, which on a large install is
+  // tens of thousands of entries per render.
+  const getItemKey = useCallback((index: number) => {
+    const item = activeDisplayItems[index];
+    if (!item) return index;
+    return item.kind === 'sep' ? `sep_${item.prefix}` : item.id;
+  }, [activeDisplayItems]);
+
   const rowVirtualizer = useVirtualizer({
     count: activeDisplayItems.length,
     getScrollElement: () => containerRef.current,
-    estimateSize: () => ROW_HEIGHT_PX[appSettings.rowHeight],
+    estimateSize: () => ROW_HEIGHT_PX[appSettings.rowHeight] + FONT_ROW_BONUS_PX[appSettings.tableFontSize],
     overscan: VIRTUAL_OVERSCAN,
+    // The <thead> is sticky but still takes its space at the top of the scroll
+    // container, so row 0 does not start at scroll offset 0. Without scrollMargin
+    // every start/end is one header height short of the real position: `align:
+    // 'auto'` then compares a relative end against an absolute scrollOffset and
+    // flips to 'end' too late, and the 'end' branch aims one header height too
+    // high — the row ends up just below the bottom edge. scrollPaddingStart only
+    // ever fixed the 'start' branch, which is why scrolling up looked better than
+    // scrolling down.
+    scrollMargin: headerHeight,
     scrollPaddingStart: headerHeight,
+    getItemKey,
   });
+
+  // Row-height OR font-size changed: every cached measurement describes the old
+  // padding/font, so drop them all and let the rows re-measure. Skipped on the
+  // first pass, where there is nothing cached yet.
+  const lastRowSizingRef = useRef(`${appSettings.rowHeight}|${appSettings.tableFontSize}`);
+  useEffect(() => {
+    const key = `${appSettings.rowHeight}|${appSettings.tableFontSize}`;
+    if (lastRowSizingRef.current === key) return;
+    lastRowSizingRef.current = key;
+    rowVirtualizer.measure();
+  }, [appSettings.rowHeight, appSettings.tableFontSize, rowVirtualizer]);
 
   const virtualItems = rowVirtualizer.getVirtualItems();
   const totalVirtualSize = rowVirtualizer.getTotalSize();
-  const topSpacer = virtualItems.length > 0 ? virtualItems[0].start : 0;
-  const bottomSpacer = virtualItems.length > 0
-    ? totalVirtualSize - virtualItems[virtualItems.length - 1].end
-    : totalVirtualSize;
+  const { top: topSpacer, bottom: bottomSpacer } = virtualSpacers({
+    firstStart: virtualItems.length > 0 ? virtualItems[0].start : 0,
+    lastEnd: virtualItems.length > 0 ? virtualItems[virtualItems.length - 1].end : 0,
+    totalSize: totalVirtualSize,
+    scrollMargin: headerHeight,
+    empty: virtualItems.length === 0,
+  });
   const visibleItems = virtualItems.map((v) => activeDisplayItems[v.index]);
   const rowColSpan = visibleCols.length + 1;
 
@@ -765,26 +859,69 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
     rowVirtualizer.scrollToIndex(index, { align: 'auto' });
   }
 
+  // Arrow-key navigation walks filteredIds (every id matching the current
+  // filter), not activeDisplayItems (only rows inside expanded groups render
+  // there). Landing on an id inside a collapsed group must expand it so the
+  // row exists — otherwise the selection silently moves somewhere invisible.
+  // The expansion is an async state update, so the scroll has to wait for the
+  // re-render that grows activeDisplayItems: this ref holds the id to scroll
+  // to, and the effect below (keyed on focusedId + activeDisplayItems, so it
+  // reruns whether or not an expansion was needed) resolves it to a row index
+  // once that row actually exists.
+  const pendingScrollIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    const id = pendingScrollIdRef.current;
+    if (id === null) return;
+    const idx = activeDisplayItems.findIndex((item) =>
+      (item.kind === 'row' && item.id === id) || (item.kind === 'sep' && item.prefix === id)
+    );
+    if (idx !== -1) {
+      scrollRowIntoView(idx);
+      pendingScrollIdRef.current = null;
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusedId, activeDisplayItems]);
+
   function handleContainerKeyDown(e: React.KeyboardEvent<HTMLDivElement>) {
     const tag = (e.target as HTMLElement).tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA') return;
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
-      const currentIndex = focusedId !== null ? filteredIds.indexOf(focusedId) : -1;
-      const nextIndex = e.key === 'ArrowDown'
-        ? Math.min(filteredIds.length - 1, currentIndex + 1)
-        : Math.max(0, currentIndex > 0 ? currentIndex - 1 : 0);
-      const nextId = filteredIds[nextIndex];
-      if (nextId !== undefined) {
+      const { nextId, select } = nextArrowSelection({
+        key: e.key,
+        focusedId,
+        selectedId,
+        orderedIds: navigationIds,
+        editorOpen,
+        editorAsModal: editorSurface === 'modal',
+      });
+      if (nextId !== null) {
         setFocusedId(nextId);
-        scrollRowIntoView(nextIndex);
+        const toExpand = ancestorPrefixesToExpand(nextId, collapsedPrefixes, allSepPrefixes);
+        if (toExpand.length > 0) {
+          const base = collapsedPrefixes === null ? new Set(allSepPrefixesRef.current) : new Set(collapsedPrefixes);
+          for (const prefix of toExpand) base.delete(prefix);
+          setCollapsedPrefixes(base);
+        }
+        pendingScrollIdRef.current = nextId;
+        if (select) onSelect(nextId);
       }
     } else if (e.key === 'Enter') {
-      if (focusedId !== null && filteredIds.includes(focusedId)) {
+      if (focusedId !== null && navigationIds.includes(focusedId)) {
         e.preventDefault();
+        // Same pair as handleRowSelect: editorOpen is its own state, not
+        // derived from selectedId, so selecting alone opens nothing.
         onSelect(focusedId);
+        setEditorOpen(true);
       }
     } else if (e.key === 'Escape') {
+      // Table-wide Escape (not focused in a filter input — those have their
+      // own per-field Escape-clear, see the id/name filter inputs below)
+      // also clears every column filter set in this pane, on top of the
+      // focus ring it already cleared.
+      if (Object.values(colFiltersDraft).some((v) => v?.trim())) {
+        setDraftAndPropagate({});
+      }
       setFocusedId(null);
     }
   }
@@ -808,6 +945,19 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
     'trash': () => setTrashOpen(true),
     'script-index': () => setConfirmScriptRefresh(true),
     'toggle-group': () => onToggleGroupByPath?.(),
+    'toggle-drawer': () => {
+      // With nothing selected, `shownId` inside useEditorSelection has
+      // nothing to show either — flipping `editorOpen` to true just leaves
+      // it stuck on, with both frames rendering nothing. Fall back to the
+      // keyboard-focused row (the same one Enter would select, see the
+      // container's Escape/Enter handling above) so the palette command
+      // does something visible instead of silently arming a no-op flag.
+      if (selectedId !== null) { setEditorOpen((v) => !v); return; }
+      if (focusedId !== null && filteredIds.includes(focusedId)) {
+        onSelect(focusedId);
+        setEditorOpen(true);
+      }
+    },
     'toggle-desc': () => persistSettings({ ...appSettings, showDesc: !showDesc }),
     'toggle-alias-rows': () => persistSettings({ ...appSettings, hideAliasSubRows: !hideAliasSubRows }),
     'fit-columns': () => fitToContainer(),
@@ -829,8 +979,9 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
     { id: 'db-overview', titleEn: 'Database overview', titleDe: 'Datenbank-Übersicht', group: 'analyze', icon: Database, panelId, run: runCmd('db-overview') },
     { id: 'trash', titleEn: 'Trash', titleDe: 'Papierkorb', group: 'analyze', icon: ArchiveRestore, keywords: ['restore', 'undelete', 'wiederherstellen', 'gelöscht'], panelId, run: runCmd('trash') },
     { id: 'script-index', titleEn: 'Refresh script index', titleDe: 'Skript-Index aktualisieren', group: 'analyze', icon: RotateCcw, panelId, run: runCmd('script-index') },
-    { id: 'toggle-group', titleEn: 'Toggle grouped view', titleDe: 'Gruppierte Ansicht umschalten', group: 'view', icon: FolderOpen, panelId, run: runCmd('toggle-group') },
-    { id: 'toggle-desc', titleEn: 'Toggle description column', titleDe: 'Beschreibungsspalte umschalten', group: 'view', icon: AlignLeft, panelId, run: runCmd('toggle-desc') },
+    { id: 'toggle-group', titleEn: 'Toggle grouped view', titleDe: 'Gruppierte Ansicht umschalten', group: 'view', icon: Rows3, panelId, run: runCmd('toggle-group') },
+    { id: 'toggle-drawer', titleEn: 'Toggle object editor', titleDe: 'Objekt-Editor ein/aus', group: 'view', icon: PanelRight, keywords: ['drawer', 'editor', 'details'], panelId, run: runCmd('toggle-drawer') },
+    { id: 'toggle-desc', titleEn: 'Toggle description column', titleDe: 'Beschreibungsspalte umschalten', group: 'view', icon: CaptionsOff, panelId, run: runCmd('toggle-desc') },
     { id: 'toggle-alias-rows', titleEn: 'Toggle alias sub-rows', titleDe: 'Alias-Unterzeilen umschalten', group: 'view', icon: EyeOff, panelId, run: runCmd('toggle-alias-rows') },
     { id: 'fit-columns', titleEn: 'Stretch columns to fit', titleDe: 'Spalten auf 100% strecken', group: 'view', icon: Maximize2, panelId, run: runCmd('fit-columns') },
     { id: 'reset-filters', titleEn: 'Reset all filters', titleDe: 'Alle Filter zurücksetzen', group: 'view', icon: X, panelId, run: runCmd('reset-filters') },
@@ -853,6 +1004,8 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
         treeFilter={treeFilter}
         pattern={pattern}
         fulltextEnabled={fulltextEnabled}
+        showPatternChip={showPatternChip}
+        onClearPattern={() => handleSearch('*')}
         checkedIds={checkedIds}
         visibleCols={visibleCols}
         scriptsFetching={scriptsFetching}
@@ -892,6 +1045,7 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
         onToggleShortenGroupPaths={() => persistSettings({ ...appSettings, shortenGroupPaths: !shortenGroupPaths })}
         onFitToContainer={fitToContainer}
         onColChange={handleColChange}
+        indentStart={appSettings.panelsSwapped ? panelId === 1 : panelId === 2}
       />
       <StateListBatchBar
         isEn={isEn}
@@ -920,9 +1074,9 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
         batchCanApply={batchCanApply}
         onApply={handleBatchApply}
       />
-      <div ref={containerRef} onKeyDown={handleContainerKeyDown} tabIndex={0} className="overflow-x-auto overflow-y-auto [scrollbar-gutter:stable] flex-1 outline-none bg-white dark:bg-gray-900" data-table-fontsize={tableFontSize}>
-        <table role="grid" aria-label={isEn ? 'ioBroker objects' : 'ioBroker-Objekte'} className="text-xs text-left table-fixed" style={{ width: totalWidth }}>
-          <thead ref={theadRef} className="text-xs text-gray-500 dark:text-gray-400 uppercase bg-white dark:bg-gray-800 sticky top-0 z-10">
+      <div ref={containerRef} onKeyDown={handleContainerKeyDown} tabIndex={0} className="oe-fs-scope overflow-x-auto overflow-y-auto scrollbar-gutter-stable flex-1 outline-none bg-white dark:bg-gray-900" data-table-fontsize={tableFontSize}>
+        <table role="grid" aria-label={isEn ? 'ioBroker objects' : 'ioBroker-Objekte'} className="text-(length:--oe-fs) text-left table-fixed" style={{ width: totalWidth }}>
+          <thead ref={theadRef} className="text-(length:--oe-fs) text-gray-500 dark:text-gray-400 uppercase bg-white dark:bg-gray-800 sticky top-0 z-10">
             <tr>
               {show('checkbox') && (
                 <th style={{ width: w('checkbox'), minWidth: w('checkbox') }} className="text-center align-middle">
@@ -943,19 +1097,19 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
               )}
               {show('id')      && <SortHeader label="ID" sortKey="id" activeKey={sortKey} dir={sortDir} onSort={handleSort} width={w('id')} onResizeStart={handleResizeStart} onAutoFit={handleAutoFit} onHide={handleHideCol} />}
               {show('name')    && <SortHeader label="Name" sortKey="name" activeKey={sortKey} dir={sortDir} onSort={handleSort} width={w('name')} onResizeStart={handleResizeStart} onAutoFit={handleAutoFit} onHide={handleHideCol} />}
-              {show('write')   && <th style={{ width: colWidths['write'],   minWidth: colWidths['write']   }} className="text-center align-middle group/hdr relative"><Tooltip content={isEn ? 'Read only' : 'Schreibschutz'}><Lock size={12} className="mx-auto text-gray-400 dark:text-gray-500" /></Tooltip><button className="absolute inset-y-0 right-0 opacity-0 group-hover/hdr:opacity-100 px-0.5 text-gray-400 hover:text-red-400 transition-opacity" onClick={() => handleHideCol('write')} tabIndex={-1}><Minus size={10} /></button></th>}
-              {show('history') && <th style={{ width: colWidths['history'], minWidth: colWidths['history'] }} className="text-center align-middle group/hdr relative"><Tooltip content="History"><History size={12} className="mx-auto text-gray-400 dark:text-gray-500" /></Tooltip><button className="absolute inset-y-0 right-0 opacity-0 group-hover/hdr:opacity-100 px-0.5 text-gray-400 hover:text-red-400 transition-opacity" onClick={() => handleHideCol('history')} tabIndex={-1}><Minus size={10} /></button></th>}
-              {show('custom')  && <th style={{ width: colWidths['custom'],  minWidth: colWidths['custom']  }} className="text-center align-middle group/hdr relative"><Tooltip content="Custom"><Wrench size={12} className="mx-auto text-gray-400 dark:text-gray-500" /></Tooltip><button className="absolute inset-y-0 right-0 opacity-0 group-hover/hdr:opacity-100 px-0.5 text-gray-400 hover:text-red-400 transition-opacity" onClick={() => handleHideCol('custom')} tabIndex={-1}><Minus size={10} /></button></th>}
-              {show('smart')   && <th style={{ width: colWidths['smart'],   minWidth: colWidths['smart']   }} className="text-center align-middle group/hdr relative"><Tooltip content="SmartName"><Mic2 size={12} className="mx-auto text-gray-400 dark:text-gray-500" /></Tooltip><button className="absolute inset-y-0 right-0 opacity-0 group-hover/hdr:opacity-100 px-0.5 text-gray-400 hover:text-red-400 transition-opacity" onClick={() => handleHideCol('smart')} tabIndex={-1}><Minus size={10} /></button></th>}
-              {show('alias')   && <th style={{ width: colWidths['alias'],           minWidth: colWidths['alias']           }} className="text-center align-middle group/hdr relative"><Tooltip content="Alias"><Link2 size={12} className="mx-auto text-gray-400 dark:text-gray-500" /></Tooltip><button className="absolute inset-y-0 right-0 opacity-0 group-hover/hdr:opacity-100 px-0.5 text-gray-400 hover:text-red-400 transition-opacity" onClick={() => handleHideCol('alias')} tabIndex={-1}><Minus size={10} /></button></th>}
-              {show('scripts') && <th style={{ width: colWidths['scripts'], minWidth: colWidths['scripts'] }} className="text-center align-middle group/hdr relative"><Tooltip content={isEn ? 'Scripts' : 'Skripte'}><FileCode2 size={12} className="mx-auto text-gray-400 dark:text-gray-500" /></Tooltip><button className="absolute inset-y-0 right-0 opacity-0 group-hover/hdr:opacity-100 px-0.5 text-gray-400 hover:text-red-400 transition-opacity" onClick={() => handleHideCol('scripts')} tabIndex={-1}><Minus size={10} /></button></th>}
+              {show('write')   && <th style={{ width: colWidths['write'],   minWidth: colWidths['write']   }} className="text-center align-middle group/hdr relative"><Tooltip content={isEn ? 'Read only' : 'Schreibschutz'}><Lock size={12} className="mx-auto text-gray-400 dark:text-gray-500" /></Tooltip><button className="absolute inset-y-0 right-0 opacity-0 group-hover/hdr:opacity-100 px-0.5 text-gray-400 hover:text-red-400 transition-opacity" onClick={() => handleHideCol('write')} tabIndex={-1}><Minus size={10} className="oe-i-sm" /></button></th>}
+              {show('history') && <th style={{ width: colWidths['history'], minWidth: colWidths['history'] }} className="text-center align-middle group/hdr relative"><Tooltip content="History"><History size={12} className="mx-auto text-gray-400 dark:text-gray-500" /></Tooltip><button className="absolute inset-y-0 right-0 opacity-0 group-hover/hdr:opacity-100 px-0.5 text-gray-400 hover:text-red-400 transition-opacity" onClick={() => handleHideCol('history')} tabIndex={-1}><Minus size={10} className="oe-i-sm" /></button></th>}
+              {show('custom')  && <th style={{ width: colWidths['custom'],  minWidth: colWidths['custom']  }} className="text-center align-middle group/hdr relative"><Tooltip content="Custom"><Wrench size={12} className="mx-auto text-gray-400 dark:text-gray-500" /></Tooltip><button className="absolute inset-y-0 right-0 opacity-0 group-hover/hdr:opacity-100 px-0.5 text-gray-400 hover:text-red-400 transition-opacity" onClick={() => handleHideCol('custom')} tabIndex={-1}><Minus size={10} className="oe-i-sm" /></button></th>}
+              {show('smart')   && <th style={{ width: colWidths['smart'],   minWidth: colWidths['smart']   }} className="text-center align-middle group/hdr relative"><Tooltip content="SmartName"><Mic2 size={12} className="mx-auto text-gray-400 dark:text-gray-500" /></Tooltip><button className="absolute inset-y-0 right-0 opacity-0 group-hover/hdr:opacity-100 px-0.5 text-gray-400 hover:text-red-400 transition-opacity" onClick={() => handleHideCol('smart')} tabIndex={-1}><Minus size={10} className="oe-i-sm" /></button></th>}
+              {show('alias')   && <th style={{ width: colWidths['alias'],           minWidth: colWidths['alias']           }} className="text-center align-middle group/hdr relative"><Tooltip content="Alias"><Link2 size={12} className="mx-auto text-gray-400 dark:text-gray-500" /></Tooltip><button className="absolute inset-y-0 right-0 opacity-0 group-hover/hdr:opacity-100 px-0.5 text-gray-400 hover:text-red-400 transition-opacity" onClick={() => handleHideCol('alias')} tabIndex={-1}><Minus size={10} className="oe-i-sm" /></button></th>}
+              {show('scripts') && <th style={{ width: colWidths['scripts'], minWidth: colWidths['scripts'] }} className="text-center align-middle group/hdr relative"><Tooltip content={isEn ? 'Scripts' : 'Skripte'}><FileCode2 size={12} className="mx-auto text-gray-400 dark:text-gray-500" /></Tooltip><button className="absolute inset-y-0 right-0 opacity-0 group-hover/hdr:opacity-100 px-0.5 text-gray-400 hover:text-red-400 transition-opacity" onClick={() => handleHideCol('scripts')} tabIndex={-1}><Minus size={10} className="oe-i-sm" /></button></th>}
               {show('room')     && <SortHeader label={isEn ? 'Room' : 'Raum'} sortKey="room" activeKey={sortKey} dir={sortDir} onSort={handleSort} width={w('room')} onResizeStart={handleResizeStart} onAutoFit={handleAutoFit} onHide={handleHideCol} />}
               {show('function') && <SortHeader label={isEn ? 'Function' : 'Funktion'} sortKey="function" activeKey={sortKey} dir={sortDir} onSort={handleSort} width={w('function')} onResizeStart={handleResizeStart} onAutoFit={handleAutoFit} onHide={handleHideCol} />}
-              {show('type')    && <SortHeader label={isEn ? 'Type' : 'Typ'} sortKey="type" activeKey={sortKey} dir={sortDir} onSort={handleSort} width={w('type')} onResizeStart={handleResizeStart} onAutoFit={handleAutoFit} onHide={handleHideCol} />}
               {show('role')     && <SortHeader label={isEn ? 'Role' : 'Rolle'} sortKey="role" activeKey={sortKey} dir={sortDir} onSort={handleSort} width={w('role')} onResizeStart={handleResizeStart} onAutoFit={handleAutoFit} onHide={handleHideCol} />}
               {show('value')    && <SortHeader label={isEn ? 'Value' : 'Wert'} sortKey="value" activeKey={sortKey} dir={sortDir} onSort={handleSort} width={w('value')} onResizeStart={handleResizeStart} onAutoFit={handleAutoFit} onHide={handleHideCol} className="text-left" />}
               {show('unit')    && <SortHeader label={isEn ? 'Unit' : 'Einheit'} sortKey="unit" activeKey={sortKey} dir={sortDir} onSort={handleSort} width={w('unit')} onResizeStart={handleResizeStart} onAutoFit={handleAutoFit} onHide={handleHideCol} />}
               {show('ack')     && <SortHeader label="ACK" sortKey="ack" activeKey={sortKey} dir={sortDir} onSort={handleSort} width={w('ack')} onResizeStart={handleResizeStart} onAutoFit={handleAutoFit} onHide={handleHideCol} />}
+              {show('type')    && <SortHeader label={isEn ? 'Type' : 'Typ'} sortKey="type" activeKey={sortKey} dir={sortDir} onSort={handleSort} width={w('type')} onResizeStart={handleResizeStart} onAutoFit={handleAutoFit} onHide={handleHideCol} />}
               {show('ts')      && <SortHeader label={isEn ? 'Last Update' : 'Letztes Update'} sortKey="ts" activeKey={sortKey} dir={sortDir} onSort={handleSort} width={w('ts')} onResizeStart={handleResizeStart} onAutoFit={handleAutoFit} onHide={handleHideCol} />}
               <th style={{ width: DEL_COL_WIDTH, minWidth: DEL_COL_WIDTH }} />
             </tr>
@@ -973,23 +1127,23 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
                   </Tooltip>
                 </th>
               )}
-              {(['id','name','write','history','custom','smart','alias','scripts','room','function','type','role','value','unit','ack','ts'] as SortKey[]).filter(show).map((key) => {
+              {(['id','name','write','history','custom','smart','alias','scripts','room','function','role','value','unit','ack','type','ts'] as SortKey[]).filter(show).map((key) => {
                 const filterable = ['id','name','room','function','type','role','value','unit','ack','ts'].includes(key);
                 const isIconToggle = ['write','history','custom','smart','alias','scripts'].includes(key);
                 const isActive = colFiltersDraft[key] === '1';
 
                 if (isIconToggle) {
                   const icon = key === 'write'
-                    ? <Lock size={11} />
+                    ? <Lock size={11} className="oe-i-sm" />
                     : key === 'history'
-                    ? <History size={11} />
+                    ? <History size={11} className="oe-i-sm" />
                     : key === 'custom'
-                    ? <Wrench size={11} />
+                    ? <Wrench size={11} className="oe-i-sm" />
                     : key === 'alias'
-                    ? <Link2 size={11} />
+                    ? <Link2 size={11} className="oe-i-sm" />
                     : key === 'scripts'
-                    ? <FileCode2 size={11} />
-                    : <Mic2 size={11} />;
+                    ? <FileCode2 size={11} className="oe-i-sm" />
+                    : <Mic2 size={11} className="oe-i-sm" />;
                   const activeClass = key === 'write'
                     ? 'text-gray-500 dark:text-gray-300 bg-gray-300/60 dark:bg-gray-500/40'
                     : key === 'history'
@@ -1076,18 +1230,18 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
                               onChange={(e) => setDraftAndDebounce({ ...colFiltersDraft, [key]: e.target.value })}
                               onKeyDown={(e) => { if (e.key === 'Escape' && colFiltersDraft[key]?.trim()) { e.stopPropagation(); setDraftAndPropagate({ ...colFiltersDraft, [key]: '' }); } }}
                               placeholder="Filter..."
-                              className={`w-full h-7 py-0 text-xs rounded border bg-gray-50/70 dark:bg-gray-800/70 text-gray-700 dark:text-gray-200 placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none focus:ring-1 focus:ring-blue-400 dark:focus:ring-blue-500 ${
+                              className={`w-full h-7 py-0 text-(length:--oe-fs) rounded border bg-gray-50/70 dark:bg-gray-800/70 text-gray-700 dark:text-gray-200 placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none focus:ring-1 focus:ring-blue-400 dark:focus:ring-blue-500 ${
                                 colFiltersDraft[key]?.trim()
-                                  ? 'pl-1.5 pr-5 border-blue-400 dark:border-blue-500'
+                                  ? 'pl-1.5 pr-6 border-blue-400 dark:border-blue-500'
                                   : 'px-1.5 border-gray-300 dark:border-gray-600'
                               }`}
                             />
                             {colFiltersDraft[key]?.trim() && (
                               <button
                                 onMouseDown={(e) => { e.preventDefault(); setDraftAndPropagate({ ...colFiltersDraft, [key]: '' }); }}
-                                className="absolute right-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
+                                className="absolute right-1 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
                               >
-                                <X size={12} />
+                                <X size={14} strokeWidth={2.5} className="oe-i-lg" />
                               </button>
                             )}
                           </>
@@ -1134,15 +1288,35 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
                 <td colSpan={rowColSpan} style={{ height: topSpacer, padding: 0, border: 0 }} />
               </tr>
             )}
-            {visibleItems.map((item) => {
+            {visibleItems.map((item, i) => {
+              // visibleItems is virtualItems mapped 1:1, so the positions line up.
+              // The virtualizer's own index (not `i`) is what data-index must carry.
+              const rowIndex = virtualItems[i].index;
               if (item.kind === 'sep') {
                 const isCollapsed = collapsedPrefixes !== null && collapsedPrefixes.has(item.prefix);
                 const hasCheckedInside = isCollapsed && [...checkedIds].some((id) => id.startsWith(item.prefix + '.') || id === item.prefix);
                 const hasFocusedInside = isCollapsed && focusedId !== null && (focusedId.startsWith(item.prefix + '.') || focusedId === item.prefix);
                 const hasHiddenSelection = hasCheckedInside || hasFocusedInside;
-                const isSepDropTarget = dragEnabled && !!onDropAlias && !!item.prefix && item.prefix.startsWith('alias.');
+                // The folder/channel/device itself being selected or focused (not a
+                // descendant hidden inside a collapsed group — that's hasHiddenSelection
+                // above, a separate concern). Only isState rows can ever match, since
+                // a pure grouping prefix is never in filteredIds / selectedId.
+                const sepHighlight = getSepRowHighlight(item.isState, item.prefix, selectedId, focusedId);
+                // Selected/focused fill the whole row via the tr's own bg (mirroring
+                // StateRow) rather than an outline. But every <td> below paints its own
+                // opaque bg-white/dark:bg-gray-800/60 (+ hover variant) so it looks right
+                // when nothing is highlighted, and that would sit on top of the tr's
+                // background and hide it. So every cell shares this one toggle instead:
+                // painted white/grey/hover as before when unhighlighted, transparent when
+                // selected or focused, letting the tr's fill show through underneath.
+                const sepCellBg = sepHighlight
+                  ? ''
+                  : 'bg-white dark:bg-gray-900';
+                const isSepDropTarget = dragEnabled && !!onRowDrop && !!item.prefix;
                 return (
                   <tr key={`sep_${item.prefix}`}
+                    data-index={rowIndex}
+                    style={{ '--row-py': ROW_PADDING_Y[appSettings.rowHeight] } as React.CSSProperties}
                     onDragOver={isSepDropTarget ? (e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; if (dropHoverPrefix !== item.prefix) setDropHoverPrefix(item.prefix); } : undefined}
                     onDragEnter={isSepDropTarget ? (e) => { e.preventDefault(); setDropHoverPrefix(item.prefix); } : undefined}
                     onDragLeave={isSepDropTarget ? (e) => { if (!(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node)) setDropHoverPrefix((p) => p === item.prefix ? null : p); } : undefined}
@@ -1150,11 +1324,15 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
                       e.preventDefault();
                       setDropHoverPrefix(null);
                       const sourceId = e.dataTransfer.getData('application/iobroker-id');
-                      if (sourceId && !sourceId.startsWith('alias.') && sourceId !== item.prefix) {
-                        onDropAlias!(sourceId, item.prefix);
+                      if (sourceId && sourceId !== item.prefix) {
+                        onRowDrop!(sourceId, item.prefix, !!(e.ctrlKey || e.metaKey));
                       }
                     } : undefined}
                     ref={(el) => {
+                      // Sep rows are the ones furthest off the estimate (tighter
+                      // padding), so they matter most for B-19 — measure them first,
+                      // before the early return the animation code relies on.
+                      rowVirtualizer.measureElement(el);
                       if (!el) return;
                       if (animateGroupExpand && item.parentPrefix) {
                         if (animatingPrefixes.has(item.parentPrefix) && !animatedSepEls.current.has(el)) {
@@ -1168,7 +1346,29 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
                           el.classList.remove('group-row-exit');
                         }
                       }
-                    }} className={`group/sep cursor-pointer select-none ${dropHoverPrefix === item.prefix ? 'outline outline-2 -outline-offset-2 outline-emerald-500' : ''}`} onContextMenu={(e) => { e.preventDefault(); setSepCtxMenu({ x: e.clientX, y: e.clientY, prefix: item.prefix }); }} onClick={() => {
+                    }} className={`group/sep cursor-pointer select-none ${
+                      // Fill channel: mirrors StateRow's selected/focused bg+text exactly,
+                      // now that the <td>s above go transparent (sepCellBg) for these two
+                      // states instead of fighting the tr for the same paint.
+                      sepHighlight === 'selected'
+                        ? 'bg-blue-600/20 text-blue-700 dark:text-blue-200'
+                        : sepHighlight === 'focused'
+                          ? 'bg-blue-100/60 text-blue-800 dark:bg-blue-900/40 dark:text-blue-100'
+                          : ''
+                    } ${
+                      // Outline channel: kept separate from the fill above on purpose —
+                      // background and outline are different CSS properties, so a row that
+                      // is both selected and a drop target shows the blue fill plus the
+                      // emerald drop outline together with no utility fighting over the
+                      // same property. Focused still keeps its own thin outline (as
+                      // StateRow does) and takes priority over the drop outline, same order
+                      // as before.
+                      sepHighlight === 'focused'
+                        ? 'outline outline-1 -outline-offset-1 outline-blue-400 dark:outline-blue-500'
+                        : dropHoverPrefix === item.prefix
+                          ? 'outline outline-2 -outline-offset-2 outline-emerald-500'
+                          : ''
+                    }`} onContextMenu={(e) => { e.preventDefault(); setSepCtxMenu({ x: e.clientX, y: e.clientY, prefix: item.prefix }); }} onClick={() => {
                       const prefix = item.prefix;
                       const base = collapsedPrefixes === null ? new Set(allSepPrefixesRef.current) : new Set(collapsedPrefixes);
                       const wasCollapsed = base.has(prefix);
@@ -1206,7 +1406,7 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
                         }
                       }
                     }}>
-                    <td className="py-1.5 bg-white dark:bg-gray-800/60 border-y border-gray-200/80 dark:border-gray-700/60 group-hover/sep:bg-gray-200/70 dark:group-hover/sep:bg-gray-700/60 transition-colors text-center" style={{ width: DEL_COL_WIDTH, minWidth: DEL_COL_WIDTH }}>
+                    <td className={`py-(--row-py) ${sepCellBg} border-y border-gray-200/80 dark:border-gray-700/60 transition-colors text-center`} style={{ width: DEL_COL_WIDTH, minWidth: DEL_COL_WIDTH }}>
                       {item.prefix && (() => {
                         const prefix = item.prefix;
                         const subtreeIds = ids.filter((id) => id === prefix || id.startsWith(prefix + '.'));
@@ -1233,51 +1433,54 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
                         );
                       })()}
                     </td>
-                    <td colSpan={Math.max(1, (_sepNameBeforeType ? (_sepMainSpanWithName || 1) : (_sepMainSpan || rowColSpan + 1)) - 1)} className="py-1.5 bg-white dark:bg-gray-800/60 border-y border-gray-200/80 dark:border-gray-700/60 group-hover/sep:bg-gray-200/70 dark:group-hover/sep:bg-gray-700/60 transition-colors" style={{ paddingLeft: 12 + item.depth * 10, paddingRight: 12 }}>
+                    <td colSpan={Math.max(1, (_sepNameBeforeType ? (_sepMainSpanWithName || 1) : (_sepMainSpan || rowColSpan + 1)) - 1)} className={`py-(--row-py) ${sepCellBg} border-y border-gray-200/80 dark:border-gray-700/60 transition-colors`} style={{ paddingLeft: 12 + item.depth * 10, paddingRight: 12 }}>
                       <div className="flex items-center gap-2">
                         {(collapsedPrefixes === null || collapsedPrefixes.has(item.prefix) || collapsingPrefixes.has(item.prefix))
-                          ? <ChevronRight size={14} className="text-gray-400 dark:text-gray-500 shrink-0" />
-                          : <ChevronDown size={14} className="text-gray-400 dark:text-gray-500 shrink-0" />
+                          ? <ChevronRight size={14} className="oe-i-lg text-gray-400 dark:text-gray-500 shrink-0" />
+                          : <ChevronDown size={14} className="oe-i-lg text-gray-400 dark:text-gray-500 shrink-0" />
                         }
-                        {objects[item.prefix]?.type === 'device'
-                          ? <Cpu size={14} className="text-sky-500/80 shrink-0" />
-                          : objects[item.prefix]?.type === 'channel'
-                            ? <Layers size={14} className="text-indigo-500/80 shrink-0" />
-                            : <FolderOpen size={14} className={`shrink-0 ${objects[item.prefix] || item.prefix.split('.').length <= 2 ? 'text-yellow-500/80' : 'text-yellow-500/40'}`} />
+                        {allObjects[item.prefix]?.type === 'device'
+                          ? <Cpu size={14} className="oe-i-lg text-sky-500/80 shrink-0" />
+                          : allObjects[item.prefix]?.type === 'channel'
+                            ? <Layers size={14} className="oe-i-lg text-indigo-500/80 shrink-0" />
+                            : <FolderOpen size={14} className={`oe-i-lg shrink-0 ${allObjects[item.prefix] || item.prefix.split('.').length <= 2 ? 'text-yellow-500/80' : 'text-yellow-500/40'}`} />
                         }
                         {item.prefix
-                          ? <Tooltip content={!objects[item.prefix] && item.prefix.split('.').length > 2 ? (language === 'en' ? 'Virtual folder (no ioBroker object)' : 'Virtueller Ordner (kein ioBroker-Objekt)') : undefined}><span><ColoredId id={shortenGroupPaths && item.parentPrefix ? item.prefix.slice(item.parentPrefix.length + 1) : item.prefix} className={`text-sm font-mono font-bold ${!objects[item.prefix] && item.prefix.split('.').length > 2 ? 'opacity-50 italic' : ''}`} /></span></Tooltip>
-                          : <span className="text-sm text-gray-400 dark:text-gray-500 font-mono font-bold italic">root</span>
+                          ? <Tooltip content={!allObjects[item.prefix] && item.prefix.split('.').length > 2 ? (language === 'en' ? 'Virtual folder (no ioBroker object)' : 'Virtueller Ordner (kein ioBroker-Objekt)') : undefined}><span><ColoredId id={shortenGroupPaths && item.parentPrefix ? item.prefix.slice(item.parentPrefix.length + 1) : item.prefix} className={`text-(length:--oe-fs-lg) font-mono font-bold ${!allObjects[item.prefix] && item.prefix.split('.').length > 2 ? 'opacity-50 italic' : ''}`} /></span></Tooltip>
+                          : <span className="text-(length:--oe-fs-lg) text-gray-400 dark:text-gray-500 font-mono font-bold italic">root</span>
                         }
                         {!_sepNameBeforeType && item.prefix && allObjects[item.prefix]?.common?.name && (() => {
                           const n = allObjects[item.prefix].common.name;
                           const label = typeof n === 'string' ? n : (isEn ? (n.en || n.de || '') : (n.de || n.en || ''));
-                          return label ? <Tooltip content={label}><span className="text-xs text-gray-500 dark:text-gray-400 truncate">{label}</span></Tooltip> : null;
+                          return label ? <Tooltip content={label}><span className="text-(length:--oe-fs) text-gray-500 dark:text-gray-400 truncate">{label}</span></Tooltip> : null;
                         })()}
                         {sepCountMap.get(item.prefix) != null && (
-                          <span className="text-xs text-gray-400 dark:text-gray-500 font-mono shrink-0">({sepCountMap.get(item.prefix)})</span>
+                          <span className="text-(length:--oe-fs) text-gray-400 dark:text-gray-500 font-mono shrink-0">({sepCountMap.get(item.prefix)})</span>
                         )}
                         {hasHiddenSelection && (
                           <span className="flex items-center gap-1 shrink-0">
                             {hasCheckedInside && (
-                              <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-blue-500/15 text-blue-600 dark:bg-blue-500/20 dark:text-blue-400">
+                              <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-(length:--oe-fs-xs) font-medium bg-blue-500/15 text-blue-600 dark:bg-blue-500/20 dark:text-blue-400">
                                 {[...checkedIds].filter((id) => id.startsWith(item.prefix + '.') || id === item.prefix).length} ✓
                               </span>
                             )}
                             {hasFocusedInside && !hasCheckedInside && (
-                              <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-amber-500/15 text-amber-600 dark:bg-amber-500/20 dark:text-amber-400">
+                              <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-(length:--oe-fs-xs) font-medium bg-amber-500/15 text-amber-600 dark:bg-amber-500/20 dark:text-amber-400">
                                 ↵
                               </span>
                             )}
                           </span>
                         )}
-                        {item.prefix && objects[item.prefix] && (
+                        {/* Not gated on an existing object: for a virtual folder the
+                            editor synthesises a folder skeleton and saving materialises
+                            it — the same path the tree already offers (B-29). */}
+                        {item.prefix && (
                           <Tooltip content={isEn ? 'Edit object' : 'Objekt bearbeiten'}>
                             <button
-                              onClick={(e) => { e.stopPropagation(); setEditObjId(item.prefix); }}
+                              onClick={(e) => { e.stopPropagation(); onSelect(item.prefix); setEditorOpen(true); }}
                               className="ml-1 opacity-0 group-hover/sep:opacity-100 transition-opacity text-gray-400 hover:text-gray-900 dark:text-gray-500 dark:hover:text-white"
                             >
-                              <Pencil size={12} />
+                              <Pencil size={14} className="oe-i-lg" />
                             </button>
                           </Tooltip>
                         )}
@@ -1286,25 +1489,34 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
                             onClick={(e) => { e.stopPropagation(); setNewDatapointPrefix(item.prefix || null); setNewDatapointOpen(true); }}
                             className="opacity-0 group-hover/sep:opacity-100 transition-opacity text-gray-400 hover:text-gray-900 dark:text-gray-500 dark:hover:text-white"
                           >
-                            <Plus size={13} />
+                            <Plus size={14} className="oe-i-lg" />
                           </button>
                         </Tooltip>
                         {item.prefix && (
                           <Tooltip content={item.prefix}>
                             <button
-                              onClick={(e) => { e.stopPropagation(); copyToClipboard(item.prefix).then(() => showToast(item.prefix, 'success')).catch(() => showToast(isEn ? 'Copy failed' : 'Kopieren fehlgeschlagen')); }}
+                              onClick={(e) => { e.stopPropagation(); copyToClipboard(item.prefix).then(() => showToast(item.prefix, 'success')).catch(() => showToast(isEn ? 'Copy failed' : 'Kopieren fehlgeschlagen', 'error')); }}
                               className="opacity-0 group-hover/sep:opacity-100 transition-opacity text-gray-400 hover:text-gray-900 dark:text-gray-500 dark:hover:text-white"
                             >
-                              <Copy size={12} />
+                              <Copy size={14} className="oe-i-lg" />
                             </button>
                           </Tooltip>
                         )}
+                        <Tooltip content={isEn ? 'Set as filter' : 'Als Filter setzen'}>
+                          <button
+                            onClick={(e) => { e.stopPropagation(); setDraftAndPropagate({ ...colFiltersDraft, id: item.prefix }); }}
+                            aria-label={isEn ? 'Set as filter' : 'Als Filter setzen'}
+                            className="opacity-0 group-hover/sep:opacity-100 transition-opacity text-gray-400 hover:text-gray-900 dark:text-gray-500 dark:hover:text-white"
+                          >
+                            <Search size={14} className="oe-i-lg" />
+                          </button>
+                        </Tooltip>
                         <Tooltip content={isEn ? 'Delete all datapoints in this group' : 'Alle Datenpunkte dieser Gruppe löschen'}>
                           <button
                             onClick={(e) => { e.stopPropagation(); setDeletingGroupPrefix(item.prefix); }}
-                            className={`${_sepDetailCols.length === 0 ? 'ml-auto' : ''} opacity-0 group-hover/sep:opacity-100 transition-opacity text-gray-400 hover:text-gray-900 dark:text-gray-500 dark:hover:text-white`}
+                            className={`${_sepDetailCols.length === 0 ? 'ml-auto' : ''} opacity-0 group-hover/sep:opacity-100 transition-opacity text-gray-400 hover:text-red-600 dark:text-gray-500 dark:hover:text-red-400`}
                           >
-                            <Trash2 size={13} />
+                            <Trash2 size={14} className="oe-i-lg" />
                           </button>
                         </Tooltip>
                       </div>
@@ -1327,8 +1539,8 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
                         : undefined;
                       return <>
                         {sepObj
-                          ? <EditableNameCell key="name" id={item.prefix} name={label} showDesc={false} textClassName="text-xs text-gray-600 dark:text-gray-300" tdClassName="bg-white dark:bg-gray-800/60 border-y border-gray-200/80 dark:border-gray-700/60 group-hover/sep:bg-gray-200/70 dark:group-hover/sep:bg-gray-700/60 transition-colors" language={language} />
-                          : <td key="name" style={{ width: nw, minWidth: nw }} className="px-3 py-1.5 bg-white dark:bg-gray-800/60 border-y border-gray-200/80 dark:border-gray-700/60 group-hover/sep:bg-gray-200/70 dark:group-hover/sep:bg-gray-700/60 transition-colors text-xs align-middle text-gray-600 dark:text-gray-300">
+                          ? <EditableNameCell key="name" id={item.prefix} name={label} showDesc={false} textClassName="text-(length:--oe-fs) text-gray-600 dark:text-gray-300" tdClassName={`${sepCellBg} border-y border-gray-200/80 dark:border-gray-700/60 transition-colors`} language={language} />
+                          : <td key="name" style={{ width: nw, minWidth: nw }} className={`px-3 py-(--row-py) ${sepCellBg} border-y border-gray-200/80 dark:border-gray-700/60 transition-colors text-(length:--oe-fs) align-middle text-gray-600 dark:text-gray-300`}>
                               <Tooltip content={label || undefined}>
                                 <div className="flex items-center gap-1.5 truncate">
                                   {iconUrl && <img src={iconUrl} alt="" className="w-4 h-4 shrink-0 object-contain" onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }} />}
@@ -1337,14 +1549,14 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
                               </Tooltip>
                             </td>
                         }
-                        {_sepFillerSpan > 0 && <td colSpan={_sepFillerSpan} className="bg-white dark:bg-gray-800/60 border-y border-gray-200/80 dark:border-gray-700/60 group-hover/sep:bg-gray-200/70 dark:group-hover/sep:bg-gray-700/60 transition-colors" />}
+                        {_sepFillerSpan > 0 && <td colSpan={_sepFillerSpan} className={`${sepCellBg} border-y border-gray-200/80 dark:border-gray-700/60 transition-colors`} />}
                       </>;
                     })()}
                     {_sepDetailCols.length > 0 && (() => {
                       // allObjects only fills in after phase 2; fall back to the filtered map
                       // so type/role are not blank while the full map is still loading.
                       const sepObj = allObjects[item.prefix] ?? objects[item.prefix];
-                      const sepCellClass = "px-3 py-1.5 bg-white dark:bg-gray-800/60 border-y border-gray-200/80 dark:border-gray-700/60 group-hover/sep:bg-gray-200/70 dark:group-hover/sep:bg-gray-700/60 transition-colors";
+                      const sepCellClass = `px-3 py-(--row-py) ${sepCellBg} border-y border-gray-200/80 dark:border-gray-700/60 transition-colors`;
                       return _sepDetailCols.map((k) => {
                         const w = colWidths[k];
                         if (k === 'room') {
@@ -1361,11 +1573,11 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
                                 onSelectRoom={handleSelectRoom}
                                 language={language}
                                 cellStyle={{ width: w, minWidth: w }}
-                                cellClassName={`${sepCellClass} text-xs overflow-hidden align-middle group/room`}
+                                cellClassName={`${sepCellClass} text-(length:--oe-fs) overflow-hidden align-middle group/room`}
                               />
                             );
                           }
-                          return <td key="room" style={{ width: w, minWidth: w }} className={`${sepCellClass} text-xs align-middle`} />;
+                          return <td key="room" style={{ width: w, minWidth: w }} className={`${sepCellClass} text-(length:--oe-fs) align-middle`} />;
                         }
                         if (k === 'function') {
                           const fnEnumId = Object.keys(sepObj?.enums ?? {}).find((e) => e.startsWith('enum.functions.')) ?? null;
@@ -1381,15 +1593,15 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
                                 onSelectFunction={handleSelectFunction}
                                 language={language}
                                 cellStyle={{ width: w, minWidth: w }}
-                                cellClassName={`${sepCellClass} text-xs overflow-hidden align-middle group/fn`}
+                                cellClassName={`${sepCellClass} text-(length:--oe-fs) overflow-hidden align-middle group/fn`}
                               />
                             );
                           }
-                          return <td key="function" style={{ width: w, minWidth: w }} className={`${sepCellClass} text-xs align-middle`} />;
+                          return <td key="function" style={{ width: w, minWidth: w }} className={`${sepCellClass} text-(length:--oe-fs) align-middle`} />;
                         }
                         if (k === 'type') {
                           const t = item.prefix.split('.').length > 2 ? (sepObj?.type ?? 'folder') : sepObj?.type;
-                          return <td key="type" style={{ width: w, minWidth: w }} className="px-3 py-1.5 bg-white dark:bg-gray-800/60 border-y border-gray-200/80 dark:border-gray-700/60 group-hover/sep:bg-gray-200/70 dark:group-hover/sep:bg-gray-700/60 transition-colors text-xs font-mono align-middle">{t && <span className={`font-semibold ${getTypeColor(t)}`}>{t}</span>}</td>;
+                          return <td key="type" style={{ width: w, minWidth: w }} className={`${sepCellClass} text-(length:--oe-fs) font-mono align-middle`}>{t && <span className={`font-semibold ${getTypeColor(t)}`}>{t}</span>}</td>;
                         }
                         if (k === 'role') {
                           const r = sepObj?.common?.role;
@@ -1406,18 +1618,18 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
                                 suggestions={roles}
                                 language={language}
                                 cellStyle={{ width: w, minWidth: w }}
-                                cellClassName="px-3 py-1.5 bg-white dark:bg-gray-800/60 border-y border-gray-200/80 dark:border-gray-700/60 group-hover/sep:bg-gray-200/70 dark:group-hover/sep:bg-gray-700/60 transition-colors text-xs font-mono overflow-hidden align-middle group/role"
+                                cellClassName={`${sepCellClass} text-(length:--oe-fs) font-mono overflow-hidden align-middle group/role`}
                               />
                             );
                           }
-                          return <td key="role" style={{ width: w, minWidth: w }} className="px-3 py-1.5 bg-white dark:bg-gray-800/60 border-y border-gray-200/80 dark:border-gray-700/60 group-hover/sep:bg-gray-200/70 dark:group-hover/sep:bg-gray-700/60 transition-colors text-xs font-mono align-middle" />;
+                          return <td key="role" style={{ width: w, minWidth: w }} className={`${sepCellClass} text-(length:--oe-fs) font-mono align-middle`} />;
                         }
                         // Column between two content columns — no content, but the cell has to be there.
-                        return <td key={k} style={{ width: w, minWidth: w }} className={`${sepCellClass} text-xs align-middle`} />;
+                        return <td key={k} style={{ width: w, minWidth: w }} className={`${sepCellClass} text-(length:--oe-fs) align-middle`} />;
                       });
                     })()}
                     {_sepDetailCols.length > 0 && (
-                      <td colSpan={_sepTrailingSpan} className="bg-white dark:bg-gray-800/60 border-y border-gray-200/80 dark:border-gray-700/60 group-hover/sep:bg-gray-200/70 dark:group-hover/sep:bg-gray-700/60 transition-colors" />
+                      <td colSpan={_sepTrailingSpan} className={`${sepCellBg} border-y border-gray-200/80 dark:border-gray-700/60 transition-colors`} />
                     )}
                   </tr>
                 );
@@ -1428,6 +1640,8 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
                 <StateRow
                   key={id}
                   id={id}
+                  rowIndex={rowIndex}
+                  measureRef={rowVirtualizer.measureElement}
                   rowHeight={appSettings.rowHeight}
                   displayId={displayId}
                   state={states[id]}
@@ -1446,8 +1660,11 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
                   units={units}
                   roomEnums={roomEnums}
                   fnEnums={fnEnums}
-                  onSelect={onSelect}
+                  onSelect={handleRowSelect}
                   onEditClick={onEditClick}
+                  onRenameClick={(rowId) => setRenameId(rowId)}
+                  onMoveClick={(rowId) => setMoveId(rowId)}
+                  onSetFilterClick={(rowId) => setDraftAndPropagate({ ...colFiltersDraft, id: rowId })}
                   onCheck={handleCheckRow}
                   onContextMenu={handleRowContextMenu}
                   onHistoryClick={handleRowHistoryClick}
@@ -1470,11 +1687,14 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
                   language={language}
                   expertMode={expertMode}
                   isFocused={focusedId === id && selectedId !== id}
+                  editLocked={editLocked}
                   showDesc={showDesc} showObjectTypeIcons={showObjectTypeIcons}
                   hideAliasSubRows={hideAliasSubRows}
                   showUnitInValue={showUnitInValue}
+                  showAckInValue={showAckInValue}
+                  showTypeInValue={showTypeInValue}
                   dragEnabled={dragEnabled}
-                  onDropAlias={onDropAlias}
+                  onRowDrop={onRowDrop}
                   depth={item.depth}
                   animateEnter={animateGroupExpand && !!item.parentPrefix && animatingPrefixes.has(item.parentPrefix)}
                   animateExit={animateGroupExpand && !!item.parentPrefix && collapsingPrefixes.has(item.parentPrefix)}
@@ -1528,18 +1748,26 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
       copySourceId={copySourceId}
       renameId={renameId}
       moveId={moveId}
-      editObjId={editObjId}
-      editObjInitialTab={editObjInitialTab}
       ctxMenu={ctxMenu}
       sepCtxMenu={sepCtxMenu}
       showStats={showStats}
       onCloseNewDatapoint={() => { setNewDatapointOpen(false); setNewDatapointPrefix(null); }}
-      onNewAliasCreated={(newId) => onNavigateTo?.([newId])}
+      // Deliberately not onNavigateTo?.([newId]) — jumping the search pattern to the
+      // new id after create/rename/move was surprising: the user's own filter/search
+      // gets silently replaced by an action they didn't ask to search for.
+      onNewAliasCreated={() => {}}
       onCloseNewAlias={() => setNewAliasOpen(false)}
       onCloseImport={() => setImportOpen(false)}
       onCloseOptimize={() => { setOptimizeOpen(false); setOptimizePath(undefined); }}
-      onOpenEditFromOptimize={(id) => { setOptimizeOpen(false); setOptimizePath(undefined); onSelect(id); }}
+      onOpenEditFromOptimize={(id) => { setOptimizeOpen(false); setOptimizePath(undefined); onSelect(id); setEditorOpen(true); }}
       onCloseHistory={() => { setHistoryModalId(null); setHistoryInitialExtra([]); }}
+      onOpenCustomFromHistory={(id) => {
+        setHistoryModalId(null);
+        setHistoryInitialExtra([]);
+        onSelect(id);
+        setEditInitialTab('custom');
+        setEditorOpen(true);
+      }}
       onCloseValueEdit={() => setValueEditId(null)}
       onConfirmDeleteId={(permanent) => { deleteObject.mutate({ id: deletingId!, permanent }); setDeletingId(null); }}
       onCancelDeleteId={() => { setDeletingId(null); setDeletingGroupPrefix(null); }}
@@ -1555,22 +1783,24 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
       onDeleteOne={handleDeleteOne}
       onDeleteAll={handleDeleteAll}
       onCloseAliasSource={() => setAliasSourceId(null)}
-      onAliasSourceCreated={(newId) => onNavigateTo?.([newId])}
+      onAliasSourceCreated={() => {}}
       onCloseCopySource={() => setCopySourceId(null)}
       onCloseRename={() => setRenameId(null)}
-      onRenamed={(newId) => onNavigateTo?.([newId])}
+      onRenamed={() => {}}
       onCloseMove={() => setMoveId(null)}
-      onMoved={(newId) => onNavigateTo?.([newId])}
-      onCloseEditObj={() => { setEditObjId(null); setEditObjInitialTab('details'); }}
-      onOpenHistoryFromEdit={() => setHistoryModalId(editObjId)}
+      onMoved={() => {}}
       onCloseStats={() => setShowStats(false)}
       onCloseCtxMenu={() => setCtxMenu(null)}
       onCloseSepCtxMenu={() => setSepCtxMenu(null)}
       onCtxSetFilter={(id) => setDraftAndPropagate({ ...colFiltersDraft, id })}
       onCtxOptimize={(id) => { setOptimizeOpen(true); setOptimizePath(id); setCtxMenu(null); }}
-      onCtxEditRoom={(id) => setRoomEditId(id)}
-      onCtxEditFunction={(id) => setFnEditId(id)}
-      onCtxEditObject={(id) => setEditObjId(id)}
+      editLocked={editLocked}
+      // Refuse the request rather than park it: while the drawer is open the
+      // cell cannot act on it, and a parked one used to spring open as soon as
+      // the drawer closed (B-30). The menu entries render disabled to match.
+      onCtxEditRoom={(id) => { if (!editLocked) setRoomEditId(id); }}
+      onCtxEditFunction={(id) => { if (!editLocked) setFnEditId(id); }}
+      onCtxEditObject={(id) => { onSelect(id); setEditInitialTab('details'); setEditorOpen(true); }}
       onCtxCopySource={(id) => setCopySourceId(id)}
       onCtxRename={(id) => setRenameId(id)}
       onCtxMove={(id) => setMoveId(id)}
@@ -1602,6 +1832,7 @@ function StateList({ ids, states, objects, roomMap, functionMap, aliasMap, allOb
         if (allChecked) groupIds.forEach((id) => next.delete(id)); else groupIds.forEach((id) => next.add(id));
         return next;
       })}
+      onSepCopySource={(prefix) => setCopySourceId(prefix)}
       onSepAutoAlias={(prefix) => { setAutoAliasSourceIds(null); setAutoAliasDeviceId(prefix); }}
       onSepOptimize={(prefix) => { setOptimizePath(prefix + '.*'); setOptimizeOpen(true); setSepCtxMenu(null); }}
       onSepDelete={(prefix) => setDeletingGroupPrefix(prefix)}

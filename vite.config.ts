@@ -1,6 +1,7 @@
 import { defineConfig, loadEnv } from 'vite'
 import type { Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
+import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
 import { visualizer } from 'rollup-plugin-visualizer'
 import { execSync } from 'node:child_process'
@@ -11,6 +12,27 @@ function getGitBranch(): string {
     return execSync('git rev-parse --abbrev-ref HEAD').toString().trim()
   } catch {
     return ''
+  }
+}
+
+/**
+ * Serves the *current* branch per request instead of baking it in (B-05).
+ * `define` values are substituted at config load, and neither HMR nor a page
+ * reload re-runs that — so after `git checkout` the header kept showing the
+ * branch the dev server had started on, which is exactly when the display is
+ * supposed to help. Dev only; the production build has no branch marker.
+ */
+function devBranchPlugin(): Plugin {
+  return {
+    name: 'dev-git-branch',
+    apply: 'serve',
+    configureServer(server) {
+      server.middlewares.use('/__branch', (_req, res) => {
+        res.setHeader('Content-Type', 'text/plain')
+        res.setHeader('Cache-Control', 'no-store')
+        res.end(getGitBranch())
+      })
+    },
   }
 }
 
@@ -44,10 +66,10 @@ export default defineConfig(({ mode }) => {
   return {
     define: {
       __APP_VERSION__: JSON.stringify(pkg.version),
-      __GIT_BRANCH__: JSON.stringify(getGitBranch()),
     },
     plugins: [
       react(),
+      tailwindcss(),
       VitePWA({
         manifest: false,
         strategies: 'generateSW',
@@ -80,6 +102,7 @@ export default defineConfig(({ mode }) => {
         },
         devOptions: { enabled: false },
       }),
+      devBranchPlugin(),
       ...(IOBROKER_TARGET ? [devConfigPlugin(IOBROKER_TARGET)] : []),
       ...((mode === 'production' || env.ANALYZE)
         ? [visualizer({ filename: 'dist/stats.html', gzipSize: true, brotliSize: true }) as Plugin]

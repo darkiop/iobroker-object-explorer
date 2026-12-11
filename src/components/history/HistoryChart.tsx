@@ -29,7 +29,7 @@ import type { HistoryOptions } from '../../types/iobroker';
 import {
   ExtraSeries, SERIES_COLORS, ChartType, ViewMode, CompareOffset, ConfirmAction,
   CHART_TYPES, PRESETS, AGGREGATES, COMPARE_OFFSETS,
-  toLocalDatetime, formatTime, formatTooltipTime, makeAxes,
+  toLocalDatetime, formatTime, formatTooltipTime, formatTableValue, makeAxes,
 } from './HistoryChartUtils';
 
 export type { ExtraSeries };
@@ -83,7 +83,16 @@ export default function HistoryChart({ stateId, unit, fillHeight = false, extraS
   const { dark } = useTheme();
   const axes = makeAxes(dark, isEn, dateFormat);
   const chartContainerRef = useRef<HTMLDivElement>(null);
-  const [rangeMs, setRangeMs] = useState<number | null>(24 * 60 * 60 * 1000);
+  // A relative range needs a "now" to hang off. Stamped where the range is
+  // actually chosen and carried alongside it, so the two can never drift:
+  // deriving it in render would be an impure `Date.now()` call, and it would
+  // also re-anchor the window on any unrelated re-render, silently re-keying
+  // the history query. Kept in one state object so a preset click updates both.
+  const [range, setRange] = useState<{ ms: number | null; anchor: number }>(
+    () => ({ ms: 24 * 60 * 60 * 1000, anchor: Date.now() })
+  );
+  const rangeMs = range.ms;
+  const setRangeMs = useCallback((ms: number | null) => setRange({ ms, anchor: Date.now() }), []);
   const [customStart, setCustomStart] = useState(() => toLocalDatetime(Date.now() - 24 * 60 * 60 * 1000));
   const [customEnd, setCustomEnd] = useState(() => toLocalDatetime(Date.now()));
   const [aggregate, setAggregate] = useState<HistoryOptions['aggregate']>('none');
@@ -103,11 +112,10 @@ export default function HistoryChart({ stateId, unit, fillHeight = false, extraS
   const isPending = deleteEntry.isPending || deleteRange.isPending || deleteAll.isPending;
 
   const options = useMemo<HistoryOptions>(() => {
-    if (rangeMs !== null) {
-      const now = Date.now();
+    if (range.ms !== null) {
       // Request enough points to cover the full range at up to 1 sample/5s, capped at 5000
-      const count = Math.min(Math.ceil(rangeMs / 5000), 5000);
-      return { start: now - rangeMs, end: now, count, aggregate };
+      const count = Math.min(Math.ceil(range.ms / 5000), 5000);
+      return { start: range.anchor - range.ms, end: range.anchor, count, aggregate };
     }
     return {
       start: new Date(customStart).getTime(),
@@ -115,7 +123,7 @@ export default function HistoryChart({ stateId, unit, fillHeight = false, extraS
       count: 500,
       aggregate,
     };
-  }, [rangeMs, customStart, customEnd, aggregate]);
+  }, [range, customStart, customEnd, aggregate]);
 
   const compareOptions = useMemo<HistoryOptions | null>(() => {
     if (!compareOffset) return null;
@@ -179,7 +187,10 @@ export default function HistoryChart({ stateId, unit, fillHeight = false, extraS
   const multiChartData = useMemo(() => {
     if (!hasMultiSeries) return null;
     const extraDataArrays = [ed0, ed1, ed2, ed3].slice(0, es.length)
-      .map(d => (d ?? []).map(e => ({ ts: e.ts, val: typeof e.val === 'number' ? e.val : undefined as number | undefined })));
+      // A null val stays null (written with no value); anything else unusable
+      // becomes undefined, same as a timestamp this series has no row for.
+      // formatTableValue() renders the two differently.
+      .map(d => (d ?? []).map(e => ({ ts: e.ts, val: typeof e.val === 'number' ? e.val : (e.val === null ? null : undefined) as number | null | undefined })));
     const allSeries = [chartData, ...extraDataArrays];
     const maps = allSeries.map(s => new Map(s.map(p => [p.ts, p.val])));
     const allTs = new Set(allSeries.flatMap(s => s.map(p => p.ts)));
@@ -198,15 +209,18 @@ export default function HistoryChart({ stateId, unit, fillHeight = false, extraS
 
   const maxIndex = activeChartData.length - 1;
 
-  useEffect(() => { setTablePage(0); }, [data, multiChartData]);
+  // New data means the table's paging and the zoom window both start over.
+  const [seenData, setSeenData] = useState({ data, multiChartData });
+  if (seenData.data !== data || seenData.multiChartData !== multiChartData) {
+    setSeenData({ data, multiChartData });
+    setTablePage(0);
+  }
 
-  useEffect(() => {
-    if (activeChartData.length <= 1) {
-      setViewWindow(null);
-      return;
-    }
-    setViewWindow({ start: 0, end: maxIndex });
-  }, [options, activeChartData.length, maxIndex]);
+  const [seenWindowInputs, setSeenWindowInputs] = useState({ options, maxIndex });
+  if (seenWindowInputs.options !== options || seenWindowInputs.maxIndex !== maxIndex) {
+    setSeenWindowInputs({ options, maxIndex });
+    setViewWindow(activeChartData.length <= 1 ? null : { start: 0, end: maxIndex });
+  }
 
   // ResponsiveContainer measures its parent on first paint. Inside a modal the
   // panel has no size yet then, so the first measurement is -1 and Recharts logs
@@ -282,11 +296,15 @@ export default function HistoryChart({ stateId, unit, fillHeight = false, extraS
     if (panDrag) setPanDrag(null);
   }
 
-  const handleChartClick = useCallback((state: ChartMouseState) => {
+  // Plain function like its siblings above: the only consumers are three
+  // Recharts `onClick` props in this component's own JSX, none of them gated on
+  // reference identity, and the manual deps here were the one thing stopping
+  // the compiler from memoizing the component as a whole.
+  function handleChartClick(state: ChartMouseState) {
     if (!deleteMode || !state) return;
     // Recharts v3: activePayload oder activeTooltipIndex nutzen
     const payload = state.activePayload?.[0]?.payload as { ts?: number; val?: number } | undefined;
-    if (payload?.ts !== undefined && payload?.val !== undefined) {
+    if (payload && payload.ts !== undefined && payload.val !== undefined) {
       setConfirmAction({ type: 'entry', ts: payload.ts, val: payload.val });
       return;
     }
@@ -296,7 +314,7 @@ export default function HistoryChart({ stateId, unit, fillHeight = false, extraS
       const point = chartData[idx];
       setConfirmAction({ type: 'entry', ts: point.ts, val: point.val });
     }
-  }, [deleteMode, chartData]);
+  }
 
   function handleConfirm() {
     if (!confirmAction) return;
@@ -672,7 +690,7 @@ export default function HistoryChart({ stateId, unit, fillHeight = false, extraS
                     </td>
                     {seriesMeta.map(s => (
                       <td key={s.key} className="text-right px-3 py-1.5 text-gray-700 dark:text-gray-300">
-                        {row[s.key] != null ? String(row[s.key]) : '—'}
+                        {formatTableValue(row[s.key])}
                       </td>
                     ))}
                   </tr>
@@ -714,7 +732,7 @@ export default function HistoryChart({ stateId, unit, fillHeight = false, extraS
                     {formatTooltipTime(entry.ts, dateFormat)}
                   </td>
                   <td className={`text-right px-3 py-1.5 ${deleteMode ? 'text-red-500 dark:text-red-400' : 'text-gray-700 dark:text-gray-300'}`}>
-                    {entry.val != null ? `${entry.val}${unit ? ' ' + unit : ''}` : '—'}
+                    {formatTableValue(entry.val, unit)}
                   </td>
                   <td className="px-2 py-1.5 text-right">
                     <button

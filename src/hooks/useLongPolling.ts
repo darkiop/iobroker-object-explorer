@@ -46,12 +46,18 @@ export function useLongPolling(visibleIds: string[]): LongPollingStatus {
   // by a race between cleanup and MIN_POLL_INTERVAL_MS sleep to detect they're obsolete.
   const generationRef = useRef(0);
 
+  // Nothing visible means disconnected, and coming back from nothing means the
+  // previous session's status is meaningless — cleared on both edges, during
+  // render. The effect below fills in the real values once polling starts.
+  const hasPatterns = patterns.length > 0;
+  const [seenHasPatterns, setSeenHasPatterns] = useState(hasPatterns);
+  if (hasPatterns !== seenHasPatterns) {
+    setSeenHasPatterns(hasPatterns);
+    setStatus({ supported: null, connected: false });
+  }
+
   useEffect(() => {
-    if (patterns.length === 0) {
-      // Nothing visible — stay disconnected, don't subscribe
-      setStatus({ supported: null, connected: false });
-      return;
-    }
+    if (patterns.length === 0) return;
 
     terminateRef.current = false;
 

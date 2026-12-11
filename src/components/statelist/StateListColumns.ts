@@ -13,11 +13,11 @@ export const ALL_COLUMNS: { key: SortKey; label: string }[] = [
   { key: 'scripts', label: 'Skripte' },
   { key: 'room',      label: 'Raum' },
   { key: 'function',  label: 'Funktion' },
-  { key: 'type',    label: 'Typ' },
   { key: 'role',    label: 'Rolle' },
   { key: 'value',   label: 'Wert' },
   { key: 'unit',    label: 'Einheit' },
   { key: 'ack',     label: 'Ack' },
+  { key: 'type',    label: 'Typ' },
   { key: 'ts',      label: 'Letztes Update' },
 ];
 

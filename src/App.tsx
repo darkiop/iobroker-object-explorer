@@ -3,14 +3,15 @@ import { createPortal } from 'react-dom';
 import { ErrorBoundary } from 'react-error-boundary';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from './context/ThemeContext';
-import { ToastProvider } from './context/ToastContext';
+import { ToastProvider, useToast } from './context/ToastContext';
 import ToastContainer from './components/ui/ToastContainer';
 import PwaManager from './components/PwaManager';
 import Layout from './components/Layout';
 import SearchBar, { type SearchBarHandle } from './components/SearchBar';
 import StateTree from './components/StateTree';
 import StateList from './components/statelist/StateList';
-const ObjectEditModal = lazy(() => import('./components/modals/ObjectEditModal'));
+const ObjectDrawer = lazy(() => import('./components/editor/ObjectDrawer'));
+const ObjectEditModal = lazy(() => import('./components/editor/ObjectEditModal'));
 const HistoryModal = lazy(() => import('./components/modals/HistoryModal'));
 const NewDatapointModal = lazy(() => import('./components/modals/NewDatapointModal'));
 const HelpModal = lazy(() => import('./components/modals/HelpModal'));
@@ -19,6 +20,8 @@ const AliasReplaceModal = lazy(() => import('./components/modals/AliasReplaceMod
 const AutoCreateAliasModal = lazy(() => import('./components/modals/AutoCreateAliasModal'));
 // NOTE: also statically imported in StateListModals.tsx — not a real split chunk yet
 const CreateAliasModal = lazy(() => import('./components/modals/CreateAliasModal'));
+const MoveDatapointModal = lazy(() => import('./components/modals/MoveDatapointModal'));
+const CopyDatapointModal = lazy(() => import('./components/modals/CopyDatapointModal'));
 const SettingsModal = lazy(() => import('./components/modals/SettingsModal'));
 const CommandPalette = lazy(() => import('./components/ui/CommandPalette'));
 import { useAllObjects, useFilteredObjects, useStateValues, useRoomMap, useFunctionMap, useRoomEnums, useFunctionEnums, useAliasMap } from './hooks/useStates';
@@ -33,8 +36,9 @@ import { hasHistory, hasSmartName, hasCustomEnabled, setIncludeNamespaces } from
 import { useQueryClient } from '@tanstack/react-query';
 import type { StateListHandle } from './components/statelist/StateList';
 import { filterObjectIds, NO_ROOM_SENTINEL } from './utils/filterObjectIds';
+import { panelSlotClasses, panelOrderStyles, dividerDragWidth } from './utils/panelSlots';
 import type { IoBrokerObject, IoBrokerState } from './types/iobroker';
-import { Database, Mic2, ChevronDown, ChevronRight, Home, Zap, RefreshCw, Layers, X, Check, Bookmark, AlertTriangle, Tag, Wrench } from 'lucide-react';
+import { Database, Mic2, ChevronDown, ChevronRight, Home, Zap, RefreshCw, Layers, X, Check, Bookmark, AlertTriangle, Tag, Wrench, ArrowLeftRight } from 'lucide-react';
 import { getTypeColor } from './utils/typeColor';
 import { FilterContextProvider, useFilterContext } from './context/FilterContext';
 import { PanelContextProvider } from './context/PanelContext';
@@ -48,6 +52,9 @@ import { TooltipProvider } from './components/ui/Tooltip';
 import Modal from './components/ui/Modal';
 import { hasOpenModal } from './hooks/useModalStack';
 import { useTrash } from './hooks/useTrash';
+import { resolveDropAction } from './utils/dropAction';
+import { resolveNavigateTarget } from './utils/navigateTarget';
+import { getLocalizedName } from './utils/i18n';
 
 const PANEL2_DEFAULT_COLS: SortKey[] = DEFAULT_COLS.filter(
   (k) => !(['write', 'history', 'custom', 'smart', 'alias', 'scripts', 'name', 'ack', 'ts'] as SortKey[]).includes(k)
@@ -77,6 +84,7 @@ interface Panel2FilterState {
   pattern: string;
   colFilters: Partial<Record<SortKey, string>>;
   treeFilter: string | null;
+  treeSearch: string;
   fulltextEnabled: boolean;
   visibleCols: SortKey[];
   groupByPath: boolean;
@@ -84,7 +92,7 @@ interface Panel2FilterState {
 }
 
 function loadPanel2State(): Panel2FilterState {
-  const defaults: Panel2FilterState = { _v: PANEL2_STATE_VERSION, pattern: '*', colFilters: {}, treeFilter: null, fulltextEnabled: false, visibleCols: PANEL2_DEFAULT_COLS, groupByPath: true, p1Width: 50 };
+  const defaults: Panel2FilterState = { _v: PANEL2_STATE_VERSION, pattern: '*', colFilters: {}, treeFilter: null, treeSearch: '', fulltextEnabled: false, visibleCols: PANEL2_DEFAULT_COLS, groupByPath: true, p1Width: 50 };
   try {
     const raw = localStorage.getItem(LS_PANEL2_STATE);
     if (!raw) return defaults;
@@ -135,8 +143,8 @@ function AppContent() {
   const {
     pattern, historyOnly, setHistoryOnly, smartOnly, setSmartOnly,
     danglingAliasFilter, setDanglingAliasFilter,
-    colFilters, roomFilters, functionFilters, quickPatterns,
-    treeFilter, treeSearch,
+    colFilters, setColFilters, roomFilters, functionFilters, quickPatterns,
+    treeFilter, treeSearch, setTreeSearch,
     fulltextEnabled, exactEnabled, idSuggestEnabled, setIdSuggestEnabled,
     idFilter, nameFilter, descFilter,
     savedFiltersList, savedFiltersOpen, setSavedFiltersOpen,
@@ -144,7 +152,7 @@ function AppContent() {
     quickOpen, setQuickOpen, roomsOpen, setRoomsOpen, functionsOpen, setFunctionsOpen,
     typesOpen, setTypesOpen,
     basePattern, roomFilter, functionFilter, typeFilter, hasAnyFilter,
-    handleSearch, sidebarToggleSeq,
+    handleSearch,
     resetAllFilters, handleRoomToggle, handleFunctionToggle, handleTypeToggle,
     handleTreeScope, handleLoadSavedFilter, handleDeleteSavedFilter,
     handleSaveCurrentFilter, handleNavigateTo,
@@ -153,7 +161,7 @@ function AppContent() {
 
   // ── Selection Context ────────────────────────────────────────────────────
   const {
-    selectedId, setSelectedId, editInitialTab, setEditInitialTab,
+    setSelectedId, editorOpen, editorSurface, setEditorOpen, setEditInitialTab,
     historyModalId, setHistoryModalId, newDatapointInitialId, setNewDatapointInitialId,
     enumManagerOpen, setEnumManagerOpen, aliasReplaceInitialStr, setAliasReplaceInitialStr,
     autoAliasDeviceId, setAutoAliasDeviceId,
@@ -163,9 +171,10 @@ function AppContent() {
   // ── UI Context ───────────────────────────────────────────────────────────
   const {
     appSettings, settingsOpen, shortcutsOpen, setShortcutsOpen,
-    paletteOpen, setPaletteOpen,
+    paletteOpen, setPaletteOpen, persistSettings,
     handleScriptRefreshConfirmed, expertMode, handleToggleExpertMode,
   } = useUIContext();
+  const showToast = useToast();
   const queryClient = useQueryClient();
 
   // Sync namespace inclusion filter to API layer; invalidate object caches on change.
@@ -180,6 +189,7 @@ function AppContent() {
   const [p2Pattern, setP2PatternRaw] = useState(() => loadPanel2State().pattern);
   const [p2ColFilters, setP2ColFilters] = useState<Partial<Record<SortKey, string>>>(() => loadPanel2State().colFilters);
   const [p2TreeFilter, setP2TreeFilter] = useState<string | null>(() => loadPanel2State().treeFilter);
+  const [p2TreeSearch, setP2TreeSearch] = useState<string>(() => loadPanel2State().treeSearch);
   const [p2FulltextEnabled, setP2FulltextEnabled] = useState(() => loadPanel2State().fulltextEnabled);
   const [p2VisibleCols, setP2VisibleCols] = useState<SortKey[]>(() => loadPanel2State().visibleCols);
   const [p1DualCols, setP1DualColsRaw] = useState<SortKey[]>(() => loadPanel1DualCols());
@@ -189,14 +199,17 @@ function AppContent() {
   const panelContainerRef = useRef<HTMLDivElement>(null);
   const isDraggingRef = useRef(false);
 
-  // When showUnitInValue is enabled, auto-hide the 'unit' column in all pane views
-  useEffect(() => {
-    if (!appSettings.showUnitInValue) return;
-    setP1DualCols(p1DualCols.filter((k) => k !== 'unit'));
-    setP2VisibleCols((prev) => prev.filter((k) => k !== 'unit'));
-  // intentionally only re-run when the flag changes
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [appSettings.showUnitInValue]);
+  // When showUnitInValue is enabled, auto-hide the 'unit' column in all pane
+  // views. The tracker starts at `null` so the very first render counts as a
+  // change, matching the mount run of the effect this replaces.
+  const [seenShowUnit, setSeenShowUnit] = useState<boolean | null>(null);
+  if (appSettings.showUnitInValue !== seenShowUnit) {
+    setSeenShowUnit(appSettings.showUnitInValue);
+    if (appSettings.showUnitInValue) {
+      setP1DualCols(p1DualCols.filter((k) => k !== 'unit'));
+      setP2VisibleCols((prev) => prev.filter((k) => k !== 'unit'));
+    }
+  }
 
   const setP2Pattern = useCallback((p: string) => {
     setP2PatternRaw(p);
@@ -209,16 +222,16 @@ function AppContent() {
   }, []);
 
   useEffect(() => {
-    savePanel2State({ _v: PANEL2_STATE_VERSION, pattern: p2Pattern, colFilters: p2ColFilters, treeFilter: p2TreeFilter, fulltextEnabled: p2FulltextEnabled, visibleCols: p2VisibleCols, groupByPath: p2GroupByPath, p1Width });
-  }, [p2Pattern, p2ColFilters, p2TreeFilter, p2FulltextEnabled, p2VisibleCols, p2GroupByPath, p1Width]);
+    savePanel2State({ _v: PANEL2_STATE_VERSION, pattern: p2Pattern, colFilters: p2ColFilters, treeFilter: p2TreeFilter, treeSearch: p2TreeSearch, fulltextEnabled: p2FulltextEnabled, visibleCols: p2VisibleCols, groupByPath: p2GroupByPath, p1Width });
+  }, [p2Pattern, p2ColFilters, p2TreeFilter, p2TreeSearch, p2FulltextEnabled, p2VisibleCols, p2GroupByPath, p1Width]);
 
-  // Close panel 2 → reset active panel + refit columns
-  useEffect(() => {
-    if (!appSettings.panel2Open) {
-      setActivePanelIdx(0);
-      requestAnimationFrame(() => requestAnimationFrame(() => stateListRef.current?.fitToContainer()));
-    }
-  }, [appSettings.panel2Open]);
+  // Close panel 2 → reset active panel. The columns refit themselves: each
+  // StateList watches its own container width (B-21).
+  const [seenPanel2Open, setSeenPanel2Open] = useState(appSettings.panel2Open);
+  if (appSettings.panel2Open !== seenPanel2Open) {
+    setSeenPanel2Open(appSettings.panel2Open);
+    if (!appSettings.panel2Open) setActivePanelIdx(0);
+  }
 
   // ── Panel divider drag resize ────────────────────────────────────────────
   const handleDividerMouseDown = useCallback((e: React.MouseEvent) => {
@@ -228,7 +241,7 @@ function AppContent() {
       if (!isDraggingRef.current || !panelContainerRef.current) return;
       const rect = panelContainerRef.current.getBoundingClientRect();
       const pct = ((ev.clientX - rect.left) / rect.width) * 100;
-      setP1Width(Math.min(80, Math.max(20, pct)));
+      setP1Width(dividerDragWidth(pct, appSettings.panelsSwapped));
     };
     const onMouseUp = () => {
       isDraggingRef.current = false;
@@ -237,16 +250,13 @@ function AppContent() {
     };
     document.addEventListener('mousemove', onMouseMove);
     document.addEventListener('mouseup', onMouseUp);
-  }, []);
+  }, [appSettings.panelsSwapped]);
 
-  // Refit both panel columns whenever panel width changes (drag, double-click, any future trigger)
-  useEffect(() => {
-    if (!appSettings.panel2Open) return;
-    requestAnimationFrame(() => {
-      stateListRef.current?.fitToContainer();
-      p2StateListRef.current?.fitToContainer();
-    });
-  }, [p1Width, appSettings.panel2Open]);
+  // No width-driven refit here any more. This effect fired on p1Width /
+  // drawerWidth / editorOpen but bailed out when neither the second pane nor
+  // the editor was open — which is exactly the state right after closing the
+  // drawer, so the columns kept their old widths and the freed space stayed
+  // empty (B-21). Each StateList now refits off its own container width.
 
   // ── Connectivity ─────────────────────────────────────────────────────────
   const lpConnectedRef = useRef(false);
@@ -345,8 +355,13 @@ function AppContent() {
     return [...prefixes].sort();
   }, [allObjects]);
 
-  const [dropAliasSource, setDropAliasSource] = useState<{ sourceId: string; targetPath: string } | null>(null);
-  const handleDropAlias = useCallback((sourceId: string, targetPath: string) => setDropAliasSource({ sourceId, targetPath }), []);
+  const [dropAction, setDropAction] = useState<{ type: 'alias' | 'move' | 'copy'; sourceId: string; targetPath: string } | null>(null);
+  const handleRowDrop = useCallback((sourceId: string, targetPath: string, invertMode?: boolean) => {
+    // Ctrl/Cmd held on drop flips the configured move/copy mode for this one drop.
+    const mode = invertMode ? (appSettings.dragDropMode === 'copy' ? 'move' : 'copy') : appSettings.dragDropMode;
+    const action = resolveDropAction(sourceId, targetPath, mode);
+    if (action) setDropAction(action);
+  }, [appSettings.dragDropMode]);
 
   const { data: aliasMapData } = useAliasMap();
   const aliasMap = aliasMapData ?? EMPTY_ALIAS_MAP;
@@ -394,9 +409,9 @@ function AppContent() {
   // that's known or after a filter change invalidates the previous selection.
   // Off by default — see `loadOnlyVisibleStateValues` in AppSettings.
   const [visibleIds, setVisibleIds] = useState<string[]>([]);
-  useEffect(() => {
-    setVisibleIds([]);
-  }, [pageIds]);
+  // A new row set invalidates the virtualizer's reported range.
+  const [seenPageIds, setSeenPageIds] = useState(pageIds);
+  if (pageIds !== seenPageIds) { setSeenPageIds(pageIds); setVisibleIds([]); }
   const valueIds = useMemo(() => {
     // loadOnlyVisible OFF: fetch values for *all* rendered rows. Capping here would
     // leave every row past the cap permanently showing "—" (the virtualizer's visible
@@ -425,14 +440,23 @@ function AppContent() {
   const lpEnabled = pausedLongPollEnabled(paused, useSocketTransport, sioFailed);
   const lpStatusRaw = useLongPolling(lpEnabled ? pageIds : []);
   const lpStatus = socketEnabled && !sioFailed ? sioStatus : lpStatusRaw;
-  lpConnectedRef.current = lpStatus.connected;
+  // Read through the getter handed to `useApiConnectivity` above, which only
+  // calls it from its own polling — never during this render, so an effect
+  // write is early enough and keeps render pure.
+  useEffect(() => {
+    lpConnectedRef.current = lpStatus.connected;
+  }, [lpStatus.connected]);
 
   const { data: stateValues, refetch: refetchStateValues, dataUpdatedAt: statesUpdatedAt } = useStateValues(
     valueIds,
     pausedStatesRefetch(paused, lpStatus.connected),
   );
-  const lastValidUpdatedAt = useRef<number>(0);
-  if (statesUpdatedAt > 0) lastValidUpdatedAt.current = statesUpdatedAt;
+  // Sticky "last time states actually arrived" — `statesUpdatedAt` drops back to
+  // 0 whenever the query is disabled or re-keyed, and the header must keep
+  // showing the last real timestamp. State rather than a ref because the value
+  // is read during render (below, for `lastUpdated`).
+  const [lastValidUpdatedAt, setLastValidUpdatedAt] = useState(0);
+  if (statesUpdatedAt > 0 && statesUpdatedAt !== lastValidUpdatedAt) setLastValidUpdatedAt(statesUpdatedAt);
 
   // ── Panel 2 data pipeline ────────────────────────────────────────────────
   const { data: p2StateObjectsData } = useFilteredObjects(p2Pattern, p2FulltextEnabled, false, undefined);
@@ -451,10 +475,15 @@ function AppContent() {
     });
   }, [p2StateObjects, roomMap, functionMap, aliasMap, p2ColFilters, existingIds]);
 
-  const p2TableIds = useMemo(
-    () => p2TreeFilter ? p2ObjectIds.filter((id) => id.startsWith(p2TreeFilter!)) : p2ObjectIds,
-    [p2ObjectIds, p2TreeFilter]
-  );
+  const p2TableIds = useMemo(() => {
+    let ids = p2TreeFilter ? p2ObjectIds.filter((id) => id.startsWith(p2TreeFilter!)) : p2ObjectIds;
+    if (p2TreeSearch) {
+      const lower = p2TreeSearch.toLowerCase();
+      const mode = appSettings.treeViewMode ?? 'adapter';
+      ids = ids.filter((id) => matchesTreeSearchStandalone(id, lower, mode));
+    }
+    return ids;
+  }, [p2ObjectIds, p2TreeFilter, p2TreeSearch, appSettings.treeViewMode]);
 
   const p2PageIds = p2TableIds;
 
@@ -471,7 +500,33 @@ function AppContent() {
     setP2Pattern('*');
     setP2ColFilters({});
     setP2TreeFilter(null);
+    setP2TreeSearch('');
   }, [setP2Pattern]);
+
+  // A Source/Target link handing a single id to the *other* pane narrows that
+  // pane to one row — which sits inside a collapsed path group, so the pane
+  // would show nothing but the outermost separator. Bumping the signal expands
+  // the receiving list's groups so the target row is visible right away.
+  const [p1ExpandGroupsSeq, setP1ExpandGroupsSeq] = useState(0);
+  const [p2ExpandGroupsSeq, setP2ExpandGroupsSeq] = useState(0);
+
+  const panel1OnNavigateTo = useCallback((ids: string[]) => {
+    const { pane, targetId } = resolveNavigateTarget(ids, appSettings.panel2Open);
+    if (pane === 'other') {
+      setActivePanelIdx(1);
+      setP2ColFilters((prev) => ({ ...prev, id: targetId }));
+      setP2ExpandGroupsSeq((s) => s + 1);
+    } else {
+      handleNavigateTo(ids);
+    }
+  }, [appSettings.panel2Open, handleNavigateTo]);
+
+  const panel2OnNavigateTo = useCallback((ids: string[]) => {
+    const { targetId } = resolveNavigateTarget(ids, true);
+    setActivePanelIdx(0);
+    setColFilters((prev) => ({ ...prev, id: targetId }));
+    setP1ExpandGroupsSeq((s) => s + 1);
+  }, [setColFilters]);
 
   const panel2PanelCtx: PanelContextValue = {
     panelId: 2,
@@ -481,7 +536,6 @@ function AppContent() {
     handleSearch: setP2Pattern,
     treeFilter: p2TreeFilter,
     handleClearTreeFilter: p2HandleClearTreeFilter,
-    sidebarToggleSeq,  // shared — sidebar width change affects both panels
     fulltextEnabled: p2FulltextEnabled,
     handleTreeScope: p2HandleTreeScope,
     resetAllFilters: p2ResetAllFilters,
@@ -522,10 +576,15 @@ function AppContent() {
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
       if (e.key === 'Escape') {
-        // A dialog owns Escape while it is open — clearing the selection here
-        // would unmount ObjectEditModal straight through its unsaved-changes
-        // confirm. The Modal shell closes the topmost dialog itself.
-        if (hasOpenModal()) return;
+        // A dialog owns Escape while it is open — the Modal shell closes the
+        // topmost dialog itself. The drawer is not a dialog (not on that
+        // stack) but owns Escape too while open — via its own document-level
+        // listener (ObjectDrawer.tsx), since focus is usually still on the
+        // table when it opens. Without this check, StateList's container
+        // Escape handler (which clears local focus without stopping
+        // propagation) would reach here and deselect the row out from under
+        // an editor that's still open and showing it.
+        if (hasOpenModal() || (editorOpen && editorSurface === 'drawer')) return;
         setSelectedId(null);
         return;
       }
@@ -539,9 +598,23 @@ function AppContent() {
     }
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [appSettings.panel2Open, setSelectedId, setActivePanelIdx]);
+  }, [appSettings.panel2Open, setSelectedId, setActivePanelIdx, editorOpen, editorSurface]);
 
   // ── Render ───────────────────────────────────────────────────────────────
+  const slots = panelSlotClasses({
+    editorOpen,
+    panel2Open: appSettings.panel2Open,
+    activePanelIdx,
+    editorAsModal: editorSurface === 'modal',
+  });
+  const panelOrder = panelOrderStyles(appSettings.panelsSwapped);
+  // The drawer is the only surface that shares the layout row with the panes
+  // — it needs the active pane to yield width and the pane divider to step
+  // aside. The dialog is a portal overlay and must leave both untouched.
+  // Reads editorSurface (frozen for the editor's session), not
+  // appSettings.editorAsModal directly — see SelectionContext's doc comment.
+  const drawerOpen = editorOpen && editorSurface === 'drawer';
+
   return (
     <>
     <Layout
@@ -550,7 +623,7 @@ function AppContent() {
       realtimeStatus={lpStatus}
       realtimeFallback={sioFailed}
       browserOffline={!browserOnline}
-      lastUpdated={lastValidUpdatedAt.current > 0 ? lastValidUpdatedAt.current : undefined}
+      lastUpdated={lastValidUpdatedAt > 0 ? lastValidUpdatedAt : undefined}
       onManualRefresh={handleManualRefresh}
       paused={paused}
       onTogglePause={togglePause}
@@ -579,7 +652,7 @@ function AppContent() {
               key={`searchbar-p${activePanelIdx}-r${resetSeq}`}
               onSearch={activePanelIdx === 0 ? handleSearch : setP2Pattern}
               initialPattern={activePanelIdx === 0 ? pattern : p2Pattern}
-              onReset={activePanelIdx === 0 ? resetAllFilters : () => { setP2Pattern('*'); setP2ColFilters({}); setP2TreeFilter(null); }}
+              onReset={activePanelIdx === 0 ? resetAllFilters : p2ResetAllFilters}
               fulltextEnabled={activePanelIdx === 0 ? fulltextEnabled : p2FulltextEnabled}
               onFulltextChange={activePanelIdx === 0 ? setFulltextEnabled : setP2FulltextEnabled}
               exactEnabled={exactEnabled}
@@ -640,7 +713,7 @@ function AppContent() {
             >
               <span className="flex items-center gap-1.5 font-medium">
                 <Layers size={12} />
-                {isEn ? 'Quick filters' : 'Schnellfilter'}
+                {isEn ? 'Quick search' : 'Schnellsuche'}
                 {quickPatterns.size > 0 && (
                   <span className="px-1.5 py-0.5 rounded-full bg-blue-500/15 text-blue-600 dark:text-blue-400 text-[10px] truncate max-w-[80px]">{quickPatterns.size === 1 ? [...quickPatterns][0] : quickPatterns.size}</span>
                 )}
@@ -807,9 +880,13 @@ function AppContent() {
               historyIds={treeHistoryIds}
               smartIds={treeSmartIds}
               onCreateAtPath={handleCreateDatapointAtPath}
-              onSearch={activePanelIdx === 0 ? handleSearch : setP2Pattern}
+              onSetIdFilter={activePanelIdx === 0
+                ? (id: string) => setColFilters((prev) => ({ ...prev, id }))
+                : (id: string) => setP2ColFilters((prev) => ({ ...prev, id }))}
               onTreeScope={activePanelIdx === 0 ? handleTreeScope : p2HandleTreeScope}
-              onDropAlias={handleDropAlias}
+              onRowDrop={handleRowDrop}
+              treeSearch={activePanelIdx === 0 ? treeSearch : p2TreeSearch}
+              setTreeSearch={activePanelIdx === 0 ? setTreeSearch : setP2TreeSearch}
             />
           </div>
         </div>
@@ -823,19 +900,6 @@ function AppContent() {
         )}
 
         <ErrorBoundary FallbackComponent={ModalErrorFallback} onError={(e) => console.error('Modal error:', e)}>
-        {selectedId && allObjects[selectedId] && (
-          <Suspense fallback={null}>
-            <ObjectEditModal
-              id={selectedId}
-              obj={allObjects[selectedId]}
-              language={appSettings.language}
-              dateFormat={appSettings.dateFormat}
-              onClose={() => { setSelectedId(null); setEditInitialTab(undefined); }}
-              onOpenHistory={hasHistory(allObjects[selectedId]) ? () => setHistoryModalId(selectedId) : undefined}
-              initialTab={editInitialTab}
-            />
-          </Suspense>
-        )}
         {historyModalId && (
           <Suspense fallback={null}>
             <HistoryModal
@@ -845,6 +909,12 @@ function AppContent() {
               language={appSettings.language}
               dateFormat={appSettings.dateFormat}
               onClose={() => setHistoryModalId(null)}
+              onOpenCustom={(id) => {
+                setHistoryModalId(null);
+                setSelectedId(id);
+                setEditInitialTab('custom');
+                setEditorOpen(true);
+              }}
             />
           </Suspense>
         )}
@@ -880,16 +950,77 @@ function AppContent() {
             />
           </Suspense>
         )}
-        {dropAliasSource && (
+        {dropAction?.type === 'alias' && (
           <Suspense fallback={null}>
             <CreateAliasModal
-              sourceId={dropAliasSource.sourceId}
-              sourceObj={allObjects[dropAliasSource.sourceId]}
-              initialAliasId={dropAliasSource.targetPath + '.' + dropAliasSource.sourceId.split('.').pop()}
+              key={dropAction.sourceId + '|' + dropAction.targetPath}
+              sourceId={dropAction.sourceId}
+              sourceObj={allObjects[dropAction.sourceId]}
+              initialAliasId={dropAction.targetPath + '.' + dropAction.sourceId.split('.').pop()}
               existingIds={existingIds}
               language={appSettings.language}
-              onClose={() => setDropAliasSource(null)}
-              onCreated={() => setDropAliasSource(null)}
+              autoConfirm={appSettings.dragDropAutoConfirmAlias}
+              onClose={() => setDropAction(null)}
+              onCreated={(newId) => {
+                setDropAction(null);
+                if (appSettings.dragDropAutoConfirmAlias) {
+                  showToast(
+                    isEn ? `Alias created: ${newId}` : `Alias erstellt: ${newId}`,
+                    'success',
+                    { label: isEn ? 'Edit' : 'Bearbeiten', onClick: () => { setSelectedId(newId); setEditorOpen(true); } }
+                  );
+                }
+              }}
+            />
+          </Suspense>
+        )}
+        {dropAction?.type === 'move' && (
+          <Suspense fallback={null}>
+            <MoveDatapointModal
+              key={dropAction.sourceId + '|' + dropAction.targetPath}
+              sourceId={dropAction.sourceId}
+              sourceObj={allObjects[dropAction.sourceId]}
+              sourceState={stateValues?.[dropAction.sourceId] ?? p2StateValues?.[dropAction.sourceId]}
+              initialPath={dropAction.targetPath}
+              existingIds={existingIds}
+              language={appSettings.language}
+              autoConfirm={appSettings.dragDropAutoConfirmMove}
+              onClose={() => setDropAction(null)}
+              onMoved={(newId) => {
+                setDropAction(null);
+                if (appSettings.dragDropAutoConfirmMove) {
+                  showToast(
+                    isEn ? `Moved to: ${newId}` : `Verschoben nach: ${newId}`,
+                    'success',
+                    { label: isEn ? 'Edit' : 'Bearbeiten', onClick: () => { setSelectedId(newId); setEditorOpen(true); } }
+                  );
+                }
+              }}
+            />
+          </Suspense>
+        )}
+        {dropAction?.type === 'copy' && (
+          <Suspense fallback={null}>
+            <CopyDatapointModal
+              key={dropAction.sourceId + '|' + dropAction.targetPath}
+              sourceId={dropAction.sourceId}
+              sourceObj={allObjects[dropAction.sourceId]}
+              initialNewId={dropAction.targetPath + '.' + dropAction.sourceId.split('.').pop()}
+              initialName={getLocalizedName(allObjects[dropAction.sourceId]?.common?.name, appSettings.language)}
+              existingIds={existingIds}
+              language={appSettings.language}
+              autoConfirm={appSettings.dragDropAutoConfirmMove}
+              onClose={() => setDropAction(null)}
+              onCreated={(newId) => {
+                setDropAction(null);
+                if (appSettings.dragDropAutoConfirmMove) {
+                  showToast(
+                    isEn ? `Copied to: ${newId}` : `Kopiert nach: ${newId}`,
+                    'success',
+                    { label: isEn ? 'Edit' : 'Bearbeiten', onClick: () => { setSelectedId(newId); setEditorOpen(true); } }
+                  );
+                }
+              }}
             />
           </Suspense>
         )}
@@ -898,6 +1029,16 @@ function AppContent() {
             <HelpModal
               language={appSettings.language}
               onClose={() => setShortcutsOpen(false)}
+            />
+          </Suspense>
+        )}
+        {editorSurface === 'modal' && (
+          <Suspense fallback={null}>
+            <ObjectEditModal
+              objects={allObjects}
+              language={appSettings.language}
+              dateFormat={appSettings.dateFormat}
+              onOpenHistory={(id) => setHistoryModalId(id)}
             />
           </Suspense>
         )}
@@ -935,8 +1076,12 @@ function AppContent() {
         <div ref={panelContainerRef} className="flex-1 min-h-0 flex flex-row overflow-hidden">
           {/* ── Panel 1 ── */}
           <div
-            className={`flex flex-col min-w-0 overflow-hidden ${activePanelIdx === 0 && appSettings.panel2Open ? 'border-t-2 border-blue-500' : 'border-t-2 border-transparent'}`}
-            style={appSettings.panel2Open ? { flex: 'none', width: `${p1Width}%` } : { flex: '1' }}
+            className={`flex flex-col min-w-0 overflow-hidden ${activePanelIdx === 0 && appSettings.panel2Open ? 'border-t-2 border-blue-500' : 'border-t-2 border-transparent'} ${slots.panel1}`}
+            style={drawerOpen
+              ? { flex: '1', order: panelOrder.panel1 }
+              : appSettings.panel2Open
+                ? { flex: 'none', width: `${p1Width}%`, order: panelOrder.panel1 }
+                : { flex: '1', order: panelOrder.panel1 }}
             onClick={() => setActivePanelIdx(0)}
           >
             <StateList
@@ -950,18 +1095,22 @@ function AppContent() {
               aliasMap={aliasMap}
               allObjectIds={existingIds}
               exportIds={tableIds}
-              onNavigateTo={handleNavigateTo}
-              onOpenInOtherPanel={appSettings.panel2Open ? (id: string) => {
+              onNavigateTo={panel1OnNavigateTo}
+              expandGroupsSignal={p1ExpandGroupsSeq}
+              onOpenInOtherPanel={(pattern: string) => {
+                if (!appSettings.panel2Open) {
+                  persistSettings({ ...appSettings, panel2Open: true });
+                }
                 setActivePanelIdx(1);
-                setP2Pattern(id.split('.').slice(0, -1).join('.') + '.*');
-              } : undefined}
+                setP2Pattern(pattern);
+              }}
               forceHideToolbarLabels={appSettings.panel2Open}
               visibleColsOverride={appSettings.panel2Open ? p1DualCols : undefined}
               onVisibleColsChange={appSettings.panel2Open ? setP1DualCols : undefined}
               historyIds={treeHistoryIds}
               smartIds={treeSmartIds}
-              dragEnabled={appSettings.panel2Open && appSettings.dragDropEnabled}
-              onDropAlias={handleDropAlias}
+              dragEnabled={appSettings.dragDropEnabled}
+              onRowDrop={handleRowDrop}
             />
             {!appSettings.groupByPath && (
               <div className="py-2 px-1 border-t border-gray-200 dark:border-gray-700 shrink-0">
@@ -976,19 +1125,32 @@ function AppContent() {
           </div>
 
           {/* ── Divider ── */}
-          {appSettings.panel2Open && (
+          {appSettings.panel2Open && !drawerOpen && (
             <div
-              className="w-1 shrink-0 bg-gray-200 dark:bg-gray-700 hover:bg-blue-400 dark:hover:bg-blue-600 active:bg-blue-500 cursor-col-resize transition-colors select-none"
+              className="relative w-1 shrink-0 bg-gray-200 dark:bg-gray-700 hover:bg-blue-400 dark:hover:bg-blue-600 active:bg-blue-500 cursor-col-resize transition-colors select-none"
+              style={{ order: panelOrder.divider }}
               onMouseDown={handleDividerMouseDown}
               onDoubleClick={() => setP1Width(50)}
-            />
+            >
+              <button
+                type="button"
+                onMouseDown={(e) => e.stopPropagation()}
+                onClick={() => persistSettings({ ...appSettings, panelsSwapped: !appSettings.panelsSwapped })}
+                className="absolute top-2 left-1/2 z-10 flex items-center justify-center w-7 h-7 -translate-x-1/2 rounded-full bg-gray-200 dark:bg-gray-700 hover:bg-blue-400 dark:hover:bg-blue-600 text-gray-500 dark:text-gray-400 hover:text-white shadow-sm cursor-pointer transition-colors"
+                title={isEn ? 'Swap panels' : 'Panels vertauschen'}
+                aria-label={isEn ? 'Swap panels' : 'Panels vertauschen'}
+              >
+                <ArrowLeftRight size={16} />
+              </button>
+            </div>
           )}
 
           {/* ── Panel 2 ── */}
           {appSettings.panel2Open && (
             <PanelContextProvider value={panel2PanelCtx}>
               <div
-                className={`flex flex-col flex-1 min-w-0 overflow-hidden ${activePanelIdx === 1 ? 'border-t-2 border-blue-500' : 'border-t-2 border-transparent'}`}
+                className={`flex flex-col flex-1 min-w-0 overflow-hidden ${activePanelIdx === 1 ? 'border-t-2 border-blue-500' : 'border-t-2 border-transparent'} ${slots.panel2}`}
+                style={{ order: panelOrder.panel2 }}
                 onClick={() => setActivePanelIdx(1)}
               >
                 <StateList
@@ -1001,13 +1163,11 @@ function AppContent() {
                   aliasMap={aliasMap}
                   allObjectIds={existingIds}
                   exportIds={p2TableIds}
-                  onNavigateTo={(ids) => {
-                    const pat = ids.length === 1 ? ids[0] : ids[0] ? ids[0].split('.').slice(0, -1).join('.') + '.*' : '*';
-                    setP2Pattern(pat);
-                  }}
-                  onOpenInOtherPanel={(id: string) => {
+                  onNavigateTo={panel2OnNavigateTo}
+                  expandGroupsSignal={p2ExpandGroupsSeq}
+                  onOpenInOtherPanel={(pattern: string) => {
                     setActivePanelIdx(0);
-                    handleSearch(id.split('.').slice(0, -1).join('.') + '.*');
+                    handleSearch(pattern);
                   }}
                   forceHideToolbarLabels
                   visibleColsOverride={p2VisibleCols}
@@ -1016,8 +1176,8 @@ function AppContent() {
                   onToggleGroupByPathOverride={() => setP2GroupByPath((v) => !v)}
                   historyIds={treeHistoryIds}
                   smartIds={treeSmartIds}
-                  dragEnabled={appSettings.panel2Open && appSettings.dragDropEnabled}
-                  onDropAlias={handleDropAlias}
+                  dragEnabled={appSettings.dragDropEnabled}
+                  onRowDrop={handleRowDrop}
                 />
                 {!p2GroupByPath && (
                   <div className="py-2 px-1 border-t border-gray-200 dark:border-gray-700 shrink-0">
@@ -1031,11 +1191,23 @@ function AppContent() {
               </div>
             </PanelContextProvider>
           )}
+
+          {editorSurface === 'drawer' && (
+            <Suspense fallback={null}>
+              <ObjectDrawer
+                objects={allObjects}
+                language={appSettings.language}
+                dateFormat={appSettings.dateFormat}
+                onOpenHistory={(id) => setHistoryModalId(id)}
+                containerRef={panelContainerRef}
+              />
+            </Suspense>
+          )}
         </div>
       </div>
     </Layout>
     {isRefreshing && createPortal(
-      <div className="fixed inset-0 z-[9997] flex items-center justify-center bg-black/40 backdrop-blur-sm">
+      <div className="fixed inset-0 z-9997 flex items-center justify-center bg-black/40 backdrop-blur-sm">
         <div className="bg-white dark:bg-gray-900 rounded-xl shadow-2xl border border-gray-200 dark:border-gray-700 px-8 py-6 flex flex-col items-center gap-3">
           <RefreshCw size={28} className="text-blue-500 animate-spin" style={{ animationDuration: '1s' }} />
           <p className="text-sm font-semibold text-gray-800 dark:text-gray-100">
@@ -1054,7 +1226,7 @@ function ModalErrorFallback({ error, resetErrorBoundary }: { error: unknown; res
   return (
     <Modal
       onClose={resetErrorBoundary}
-      panelClassName="w-full max-w-md p-6 flex flex-col gap-4 !border-red-300 dark:!border-red-700"
+      panelClassName="w-full max-w-md p-6 flex flex-col gap-4 border-red-300! dark:border-red-700!"
       titleId="modal-error-title"
     >
         <div className="flex items-center gap-2 text-red-600 dark:text-red-400">
@@ -1101,22 +1273,20 @@ function recordCommit(_id: string, _phase: unknown, actualDuration: number) {
 }
 
 export default function App() {
-  const queryClientRef = useRef<QueryClient | null>(null);
-  if (!queryClientRef.current) {
-    queryClientRef.current = new QueryClient({
-      defaultOptions: { queries: { retry: 1, staleTime: 10_000 } },
-    });
-    // Diagnostics handle for the console probe (scripts/freeze-probe.js).
-    // Read-only references and counters, no behaviour attached.
-    window.__OE_DEBUG__ = {
-      queryClient: queryClientRef.current,
-      realtimeStats,
-      commitStats,
-    };
-  }
+  const [queryClient] = useState(() => new QueryClient({
+    defaultOptions: { queries: { retry: 1, staleTime: 10_000 } },
+  }));
+
+  // Diagnostics handle for the console probe (scripts/freeze-probe.js).
+  // Read-only references and counters, no behaviour attached. In an effect
+  // because writing to `window` is a side effect and render must stay pure.
+  useEffect(() => {
+    window.__OE_DEBUG__ = { queryClient, realtimeStats, commitStats };
+  }, [queryClient]);
+
   return (
     <ErrorBoundary FallbackComponent={AppErrorFallback} onReset={() => window.location.reload()}>
-      <QueryClientProvider client={queryClientRef.current}>
+      <QueryClientProvider client={queryClient}>
         <ThemeProvider>
           <TooltipProvider delayDuration={300}>
             <ToastProvider>

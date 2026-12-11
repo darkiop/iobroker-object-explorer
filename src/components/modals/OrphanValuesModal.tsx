@@ -43,26 +43,38 @@ export default function OrphanValuesModal({ onClose, language }: Props) {
   const [exportCap, setExportCap] = useState<{ group: OrphanValueGroup; total: number; cap: number } | null>(null);
   const [exportingKey, setExportingKey] = useState<string | null>(null);
 
-  async function scan() {
+  // Promise callbacks rather than `await`, so none of these writes is a
+  // synchronous state update inside the mount effect below. `alive` is what the
+  // previous version was missing: a scan that outlives the modal used to write
+  // into an unmounted component.
+  function runScan(alive: () => boolean) {
+    return getOrphanValueRows((done, total) => { if (alive()) setProgress({ done, total }); })
+      .then((r) => { if (alive()) setRows(r); })
+      .catch((err) => {
+        if (!alive()) return;
+        const msg = err instanceof Error ? err.message : String(err);
+        setScanError(msg);
+        setRows(null);
+        showToast(msg, 'error');
+      })
+      .finally(() => { if (alive()) setScanning(false); });
+  }
+
+  // The re-run button's prologue. On mount it is not needed — the initial state
+  // already reads "scanning, no error, no progress".
+  function scan() {
     setScanning(true);
     setScanError(null);
     setProgress(null);
-    try {
-      setRows(await getOrphanValueRows((done, total) => setProgress({ done, total })));
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      setScanError(msg);
-      setRows(null);
-      showToast(msg, 'error');
-    } finally {
-      setScanning(false);
-    }
+    void runScan(() => true);
   }
 
   // The gap-probing scan is fast enough to run unprompted; the button in the
   // header is only there to re-run it.
   useEffect(() => {
-    void scan();
+    let mounted = true;
+    void runScan(() => mounted);
+    return () => { mounted = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

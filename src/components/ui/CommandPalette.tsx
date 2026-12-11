@@ -37,7 +37,9 @@ export default function CommandPalette({
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => { inputRef.current?.focus(); }, []);
-  useEffect(() => { setActive(0); }, [query]);
+  // Typing re-ranks the list, so the highlight goes back to the top row.
+  const [seenQuery, setSeenQuery] = useState(query);
+  if (query !== seenQuery) { setSeenQuery(query); setActive(0); }
 
   const rows = useMemo<Row[]>(() => {
     const trimmed = query.trim();

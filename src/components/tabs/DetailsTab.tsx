@@ -1,9 +1,10 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { Lock, ChevronDown, Check, Zap } from 'lucide-react';
 import { formatTimestamp, formatValue } from '../../utils/format';
 import type { IoBrokerObject, IoBrokerState } from '../../types/iobroker';
 import { getRoleColor } from '../../utils/roleColor';
+import { roleMatches } from '../../utils/roleMatch';
 import { validateNumberRange } from '../../utils/validation';
 
 const SELECT_CLS = 'w-full bg-gray-50/70 text-gray-700 text-sm rounded-md px-2.5 py-1.5 border border-gray-200 focus:border-gray-300 focus:outline-none focus:ring-1 focus:ring-gray-300/70 disabled:opacity-50 dark:bg-gray-800/70 dark:text-gray-200 dark:border-gray-700 dark:focus:border-gray-600 dark:focus:ring-gray-600/60 transition-colors';
@@ -17,8 +18,12 @@ function getObjectName(common: { name: string | Record<string, string> } | undef
 }
 
 function InlineInputRow({ label, value, onSave, isPending }: { label: string; value: string; onSave: (v: string) => void; isPending: boolean }) {
+  // Reset the draft when the saved value changes underneath us. Adjusted during
+  // render rather than in an effect: an effect would commit the stale draft
+  // first and repaint, and setState in an effect cascades renders.
   const [draft, setDraft] = useState(value);
-  useEffect(() => { setDraft(value); }, [value]);
+  const [seenValue, setSeenValue] = useState(value);
+  if (value !== seenValue) { setSeenValue(value); setDraft(value); }
   return (
     <div className="flex gap-3 py-0.5 border-b border-gray-200 dark:border-gray-800 items-center">
       <span className="text-gray-400 dark:text-gray-500 text-xs w-32 shrink-0 uppercase tracking-wide">{label}</span>
@@ -36,7 +41,8 @@ function InlineInputRow({ label, value, onSave, isPending }: { label: string; va
 
 function InlineNumberRow({ label, value, onSave, onClear, isPending }: { label: string; value: number | undefined; onSave: (v: number) => void; onClear: () => void; isPending: boolean }) {
   const [draft, setDraft] = useState(value !== undefined ? String(value) : '');
-  useEffect(() => { setDraft(value !== undefined ? String(value) : ''); }, [value]);
+  const [seenValue, setSeenValue] = useState(value);
+  if (value !== seenValue) { setSeenValue(value); setDraft(value !== undefined ? String(value) : ''); }
   function commit() {
     if (draft === '') { onClear(); return; }
     const n = parseFloat(draft);
@@ -112,7 +118,8 @@ function ButtonControl({ onSet, isPending, disabled, language = 'en' }: { onSet:
 function NumberControl({ val, onSet, isPending, unit, min, max, language = 'en' }: { val: unknown; onSet: (v: unknown) => void; isPending: boolean; unit?: string; min?: number; max?: number; language?: 'en' | 'de' }) {
   const [draft, setDraft] = useState(String(val ?? ''));
   const [error, setError] = useState<string | null>(null);
-  useEffect(() => { setDraft(String(val ?? '')); setError(null); }, [val]);
+  const [seenVal, setSeenVal] = useState(val);
+  if (val !== seenVal) { setSeenVal(val); setDraft(String(val ?? '')); setError(null); }
   function commit() {
     const n = Number(draft);
     if (isNaN(n)) return;
@@ -135,7 +142,8 @@ function NumberControl({ val, onSet, isPending, unit, min, max, language = 'en' 
 function StringControl({ val, onSet, isPending, unit, language = 'en' }: { val: unknown; onSet: (v: unknown) => void; isPending: boolean; unit?: string; language?: 'en' | 'de' }) {
   const isEn = language === 'en';
   const [draft, setDraft] = useState(String(val ?? ''));
-  useEffect(() => { setDraft(String(val ?? '')); }, [val]);
+  const [seenVal, setSeenVal] = useState(val);
+  if (val !== seenVal) { setSeenVal(val); setDraft(String(val ?? '')); }
   return (
     <div className="flex items-center gap-1.5 flex-1 min-w-0">
       <input type="text" value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') onSet(draft); }} disabled={isPending} className="flex-1 min-w-0 bg-white text-gray-800 text-sm rounded px-2 py-0.5 border border-gray-300 focus:border-blue-500 focus:outline-none disabled:opacity-50 dark:bg-gray-700 dark:text-gray-200 dark:border-gray-600" />
@@ -149,7 +157,8 @@ function ExpertControl({ val, onSet, isPending, unit, type, min, max, language =
   const isEn = language === 'en';
   const [draft, setDraft] = useState(String(val ?? ''));
   const [error, setError] = useState<string | null>(null);
-  useEffect(() => { setDraft(String(val ?? '')); setError(null); }, [val]);
+  const [seenVal, setSeenVal] = useState(val);
+  if (val !== seenVal) { setSeenVal(val); setDraft(String(val ?? '')); setError(null); }
   function commit(raw: string) {
     if (type === 'boolean') onSet(raw === 'true');
     else if (type === 'number') {
@@ -219,18 +228,20 @@ export default function DetailsTab({
   const role = obj.common?.role ?? '';
   const type = obj.common?.type ?? '';
   const isWritable = obj.common?.write === true;
-  const isButton = role === 'button' || role.startsWith('button.');
+  const isButton = roleMatches(role, 'button');
 
   const [editValue, setEditValue] = useState(false);
   const [frozenVal, setFrozenVal] = useState<unknown>(undefined);
 
-  useEffect(() => { setEditValue(false); setFrozenVal(undefined); }, [id]);
+  // Selecting a different object drops any half-finished value edit.
+  const [seenId, setSeenId] = useState(id);
+  if (id !== seenId) { setSeenId(id); setEditValue(false); setFrozenVal(undefined); }
 
   function saveField(field: string, value: string) {
     onExtend({ [field]: value });
   }
 
-  const selectDropdownCls = 'w-full appearance-none [color-scheme:light] dark:[color-scheme:dark] [&>option]:bg-white [&>option]:text-gray-900 dark:[&>option]:bg-gray-800 dark:[&>option]:text-gray-200 bg-gray-50/70 text-gray-700 text-sm rounded-md pl-2.5 pr-8 py-1.5 border border-gray-200 focus:border-gray-300 focus:outline-none focus:ring-1 focus:ring-gray-300/70 disabled:opacity-50 dark:bg-gray-800/70 dark:text-gray-200 dark:border-gray-700 dark:focus:border-gray-600 dark:focus:ring-gray-600/60 transition-colors';
+  const selectDropdownCls = 'w-full appearance-none scheme-light dark:scheme-dark [&>option]:bg-white [&>option]:text-gray-900 dark:[&>option]:bg-gray-800 dark:[&>option]:text-gray-200 bg-gray-50/70 text-gray-700 text-sm rounded-md pl-2.5 pr-8 py-1.5 border border-gray-200 focus:border-gray-300 focus:outline-none focus:ring-1 focus:ring-gray-300/70 disabled:opacity-50 dark:bg-gray-800/70 dark:text-gray-200 dark:border-gray-700 dark:focus:border-gray-600 dark:focus:ring-gray-600/60 transition-colors';
   const labelCls = 'text-gray-400 dark:text-gray-500 text-xs w-32 shrink-0 uppercase tracking-wide';
   const rowCls = 'flex gap-3 py-0.5 border-b border-gray-200 dark:border-gray-800 items-center';
 
@@ -267,7 +278,7 @@ export default function DetailsTab({
                 </>
               ) : (
                 <>
-                  {role === 'url' && typeof state.val === 'string' && state.val.startsWith('http') ? (
+                  {roleMatches(role, 'url') && typeof state.val === 'string' && state.val.startsWith('http') ? (
                     <a href={state.val} target="_blank" rel="noopener noreferrer" className="font-mono font-bold text-blue-500 hover:text-blue-600 dark:text-blue-400 dark:hover:text-blue-300 underline break-all text-base">
                       {formatValue(state.val, true)}
                     </a>

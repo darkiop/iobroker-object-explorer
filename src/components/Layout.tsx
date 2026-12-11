@@ -1,13 +1,15 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { Sun, Moon, Eclipse, Flower2, PanelLeftClose, PanelLeftOpen, Settings, CircleHelp, Maximize, Minimize, RefreshCw, ExternalLink, Info, WifiOff, FilterX, Columns2, ArrowLeft, ArrowRight, Server, ChevronDown, Check, Download, Play, Pause } from 'lucide-react';
+import { Sun, Moon, Eclipse, Flower2, Waves, PanelLeftClose, PanelLeftOpen, Settings, CircleHelp, Maximize, Minimize, RefreshCw, ExternalLink, Info, WifiOff, FilterX, Columns2, ArrowLeft, ArrowRight, Server, ChevronDown, Check, Download, Play, Pause } from 'lucide-react';
 import { getConnections, getActiveConnectionId, switchToConnection } from '../api/iobroker';
 import type { SavedConnection } from '../api/iobroker';
 import { useTheme } from '../context/ThemeContext';
 import HostConnectedButton from './HostConnectedButton';
 import { useUIContext } from '../context/UIContext';
 import { useFilterContext } from '../context/FilterContext';
+import { useSelectionContext } from '../context/SelectionContext';
 import { useInstallPrompt } from '../hooks/useInstallPrompt';
+import { useGitBranch } from '../hooks/useGitBranch';
 import { formatTooltipTime } from './history/HistoryChartUtils';
 import Modal from './ui/Modal';
 
@@ -43,14 +45,17 @@ export default function Layout({ sidebar, children, apiConnected = true, realtim
     setConfirmScriptRefresh, openSettings, setShortcutsOpen, setPaletteOpen,
     persistSettings,
   } = useUIContext();
-  const { handleSidebarToggle, hasAnyFilter, resetAllFilters, canGoBack, goBack, canGoForward, goForward } = useFilterContext();
+  const { hasAnyFilter, resetAllFilters, canGoBack, goBack, canGoForward, goForward } = useFilterContext();
   const { canInstall, install } = useInstallPrompt();
+  const gitBranch = useGitBranch();
   const language = appSettings.language;
   const adminPort = appSettings.adminPort;
-  const onSidebarToggle = handleSidebarToggle;
   const onOpenSettings = openSettings;
-  const onShowShortcuts = () => setShortcutsOpen(true);
-  const onCancelScriptRefresh = () => setConfirmScriptRefresh(false);
+  // Memoised because the global keydown listener below lists it as a dependency:
+  // a fresh closure each render tore down and re-registered that listener on
+  // every single render of the shell.
+  const onShowShortcuts = useCallback(() => setShortcutsOpen(true), [setShortcutsOpen]);
+  const onCancelScriptRefresh = useCallback(() => setConfirmScriptRefresh(false), [setConfirmScriptRefresh]);
   const [sidebarWidth, setSidebarWidth] = useState(() => {
     const stored = parseInt(localStorage.getItem(LS_SIDEBAR_WIDTH) ?? '', 10);
     return Number.isFinite(stored) ? Math.max(180, Math.min(600, stored)) : 360;
@@ -63,6 +68,11 @@ export default function Layout({ sidebar, children, apiConnected = true, realtim
   const startX = useRef(0);
   const startWidth = useRef(0);
   const sidebarWidthRef = useRef(sidebarWidth);
+  const collapsedRef = useRef(collapsed);
+  const { editorOpen, editorSurface } = useSelectionContext();
+  /** Set when this component auto-collapsed the sidebar for the drawer, so
+   *  close can restore it — and a manual toggle in between can disclaim it. */
+  const autoCollapsedRef = useRef(false);
   const { theme, cycle } = useTheme();
   const [isFullscreen, setIsFullscreen] = useState(!!document.fullscreenElement);
 
@@ -78,12 +88,11 @@ export default function Layout({ sidebar, children, apiConnected = true, realtim
       setIsMobile(mobile);
       if (mobile) {
         setCollapsed(true);
-        if (onSidebarToggle) setTimeout(onSidebarToggle, 0);
       }
     };
     window.addEventListener('resize', handler);
     return () => window.removeEventListener('resize', handler);
-  }, [onSidebarToggle]);
+  }, []);
 
   function toggleFullscreen() {
     if (!document.fullscreenElement) {
@@ -113,20 +122,48 @@ export default function Layout({ sidebar, children, apiConnected = true, realtim
   }, [sidebarWidth]);
 
   useEffect(() => {
+    collapsedRef.current = collapsed;
+  }, [collapsed]);
+
+  // Auto-collapse the sidebar while the drawer is open to make room, but
+  // only in memory: LS_SIDEBAR_COLLAPSED is the user's stated preference and
+  // must not be overwritten by this. Restore on close only if we were the
+  // ones who collapsed it — a manual toggle in between clears the ref below.
+  //
+  // The full-screen dialog surface already covers the sidebar itself, so it
+  // never needs the extra room — `wantCollapsed` stays false for it. Reads
+  // `editorSurface`, not `appSettings.editorAsModal` directly: the surface is
+  // frozen for the lifetime of an open editor (see SelectionContext), so
+  // flipping the setting mid-session does *not* retroactively collapse or
+  // restore the sidebar — that only happens the next time the editor opens.
+  const wantCollapsed = editorOpen && editorSurface === 'drawer';
+  useEffect(() => {
+    if (wantCollapsed) {
+      if (!collapsedRef.current) {
+        autoCollapsedRef.current = true;
+        setCollapsed(true);
+      }
+    } else if (autoCollapsedRef.current) {
+      autoCollapsedRef.current = false;
+      setCollapsed(false);
+    }
+  }, [wantCollapsed]);
+
+  useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key === 'b') {
         e.preventDefault();
+        autoCollapsedRef.current = false;
         setCollapsed((c) => {
           const next = !c;
           localStorage.setItem(LS_SIDEBAR_COLLAPSED, String(next));
-          if (onSidebarToggle) setTimeout(onSidebarToggle, 210);
-          return next;
+            return next;
         });
       }
     };
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [onSidebarToggle]);
+  }, []);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -187,7 +224,7 @@ export default function Layout({ sidebar, children, apiConnected = true, realtim
     <>
     <a
       href="#main-content"
-      className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[9999] focus:px-4 focus:py-2 focus:rounded focus:bg-blue-600 focus:text-white focus:text-sm focus:font-medium focus:shadow-lg"
+      className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-9999 focus:px-4 focus:py-2 focus:rounded focus:bg-blue-600 focus:text-white focus:text-sm focus:font-medium focus:shadow-lg"
     >
       {language === 'en' ? 'Skip to main content' : 'Zum Hauptinhalt springen'}
     </a>
@@ -196,7 +233,7 @@ export default function Layout({ sidebar, children, apiConnected = true, realtim
       <header className="relative flex items-center justify-between px-4 py-3 bg-gray-100 border-b border-gray-200 dark:bg-gray-800 dark:border-gray-700 shrink-0">
         <div className="flex items-center gap-3">
           <button
-            onClick={() => { setCollapsed((c) => { const next = !c; localStorage.setItem(LS_SIDEBAR_COLLAPSED, String(next)); return next; }); if (onSidebarToggle) setTimeout(onSidebarToggle, 210); }}
+            onClick={() => { autoCollapsedRef.current = false; setCollapsed((c) => { const next = !c; localStorage.setItem(LS_SIDEBAR_COLLAPSED, String(next)); return next; }); }}
             className={`p-1.5 rounded-lg transition-colors ${collapsed ? 'text-blue-600 bg-blue-500/15 hover:bg-blue-500/25 dark:text-blue-400 dark:bg-blue-500/20 dark:hover:bg-blue-500/30' : 'text-gray-500 hover:text-gray-700 hover:bg-gray-200 dark:text-gray-400 dark:hover:text-gray-200 dark:hover:bg-gray-700'}`}
             title={collapsed ? (language === 'en' ? `Expand sidebar (${isMac ? '⌘B' : 'Ctrl+B'})` : `Sidebar ausklappen (${isMac ? '⌘B' : 'Ctrl+B'})`) : (language === 'en' ? `Collapse sidebar (${isMac ? '⌘B' : 'Ctrl+B'})` : `Sidebar einklappen (${isMac ? '⌘B' : 'Ctrl+B'})`)}
             aria-label={collapsed ? (language === 'en' ? 'Expand sidebar' : 'Sidebar ausklappen') : (language === 'en' ? 'Collapse sidebar' : 'Sidebar einklappen')}
@@ -308,8 +345,8 @@ export default function Layout({ sidebar, children, apiConnected = true, realtim
           />
           <div className="hidden sm:block w-px h-4 bg-gray-300 dark:bg-gray-600" />
           <span className="hidden sm:inline text-[10px] font-mono text-gray-400 dark:text-gray-600 select-none" title="App version">v{__APP_VERSION__}</span>
-          {import.meta.env.DEV && __GIT_BRANCH__ && (
-            <span className="hidden sm:inline text-[10px] font-mono text-amber-500 dark:text-amber-400 select-none" title="Git branch">⎇ {__GIT_BRANCH__}</span>
+          {gitBranch && (
+            <span className="hidden sm:inline text-[10px] font-mono text-amber-500 dark:text-amber-400 select-none" title="Git branch">⎇ {gitBranch}</span>
           )}
           <div className="hidden sm:block w-px h-4 bg-gray-300 dark:bg-gray-600" />
           {onTogglePause && (
@@ -349,10 +386,10 @@ export default function Layout({ sidebar, children, apiConnected = true, realtim
           <button
             onClick={cycle}
             className="hidden sm:block p-1.5 rounded-lg transition-colors text-gray-500 hover:text-gray-700 hover:bg-gray-200 dark:text-gray-400 dark:hover:text-gray-200 dark:hover:bg-gray-700"
-            title={theme === 'light' ? 'Dark Mode' : theme === 'dark' ? 'Abyss Mode' : theme === 'abyss' ? 'Catppuccin Frappé Mode' : theme === 'catppuccin-frappe' ? 'Catppuccin Macchiato Mode' : theme === 'catppuccin-macchiato' ? 'Catppuccin Mocha Mode' : 'Light Mode'}
-            aria-label={theme === 'light' ? 'Dark Mode' : theme === 'dark' ? 'Abyss Mode' : theme === 'abyss' ? 'Catppuccin Frappé Mode' : theme === 'catppuccin-frappe' ? 'Catppuccin Macchiato Mode' : theme === 'catppuccin-macchiato' ? 'Catppuccin Mocha Mode' : 'Light Mode'}
+            title={theme === 'light' ? 'Dark Mode' : theme === 'dark' ? 'Abyss Mode' : theme === 'abyss' ? 'Abyss Pro Mode' : theme === 'abyss-pro' ? 'Catppuccin Frappé Mode' : theme === 'catppuccin-frappe' ? 'Catppuccin Macchiato Mode' : theme === 'catppuccin-macchiato' ? 'Catppuccin Mocha Mode' : 'Light Mode'}
+            aria-label={theme === 'light' ? 'Dark Mode' : theme === 'dark' ? 'Abyss Mode' : theme === 'abyss' ? 'Abyss Pro Mode' : theme === 'abyss-pro' ? 'Catppuccin Frappé Mode' : theme === 'catppuccin-frappe' ? 'Catppuccin Macchiato Mode' : theme === 'catppuccin-macchiato' ? 'Catppuccin Mocha Mode' : 'Light Mode'}
           >
-            {theme === 'light' ? <Moon size={16} /> : theme === 'dark' ? <Eclipse size={16} /> : theme === 'abyss' ? <Flower2 size={16} /> : theme === 'catppuccin-frappe' ? <Flower2 size={16} /> : theme === 'catppuccin-macchiato' ? <Flower2 size={16} /> : <Sun size={16} />}
+            {theme === 'light' ? <Moon size={16} /> : theme === 'dark' ? <Eclipse size={16} /> : theme === 'abyss' ? <Waves size={16} /> : theme === 'abyss-pro' ? <Flower2 size={16} /> : theme === 'catppuccin-frappe' ? <Flower2 size={16} /> : theme === 'catppuccin-macchiato' ? <Flower2 size={16} /> : <Sun size={16} />}
           </button>
           <div className="hidden sm:block w-px h-4 bg-gray-300 dark:bg-gray-600" />
           <button
@@ -407,7 +444,7 @@ export default function Layout({ sidebar, children, apiConnected = true, realtim
         {isMobile && !collapsed && (
           <div
             className="fixed inset-0 z-30 bg-black/40"
-            onClick={() => { setCollapsed(true); if (onSidebarToggle) setTimeout(onSidebarToggle, 210); }}
+            onClick={() => setCollapsed(true)}
           />
         )}
 
@@ -441,7 +478,7 @@ export default function Layout({ sidebar, children, apiConnected = true, realtim
       </div>
     </div>
     {paused && (
-      <div className="pointer-events-none fixed inset-0 z-[9998] ring-4 ring-inset ring-amber-500/70 dark:ring-amber-400/60" aria-hidden="true" />
+      <div className="pointer-events-none fixed inset-0 z-9998 ring-4 ring-inset ring-amber-500/70 dark:ring-amber-400/60" aria-hidden="true" />
     )}
     {confirmScriptRefresh && (
       <Modal
@@ -484,7 +521,7 @@ export default function Layout({ sidebar, children, apiConnected = true, realtim
       </Modal>
     )}
     {(browserOffline || !apiConnected) && createPortal(
-      <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 backdrop-blur-sm">
+      <div className="fixed inset-0 z-9999 flex items-center justify-center bg-black/60 backdrop-blur-sm">
         <div className="flex flex-col items-center gap-4 px-8 py-7 rounded-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 shadow-2xl max-w-sm w-full mx-4 text-center">
           {browserOffline
             ? <WifiOff size={36} className="text-gray-400 dark:text-gray-500" />

@@ -5,7 +5,6 @@ import { X, History, Trash2, Plus, Link2, FileEdit, Download, ChevronDown, Chevr
 import NewDatapointModal from './NewDatapointModal';
 import ImportDatapointsModal from './ImportDatapointsModal';
 import OptimizeModal from './OptimizeModal';
-const ObjectEditModal = lazy(() => import('./ObjectEditModal'));
 import CreateAliasModal from './CreateAliasModal';
 import CopyDatapointModal from './CopyDatapointModal';
 import RenameDatapointModal from './RenameDatapointModal';
@@ -49,7 +48,7 @@ export interface StateListModalsProps {
   scriptsFetching: boolean;
   includeScripts?: boolean;
   batchProgress: BatchProgress | null | undefined;
-  onOpenInOtherPanel?: (id: string) => void;
+  onOpenInOtherPanel?: (pattern: string) => void;
 
   // Modal open state
   newDatapointOpen: boolean;
@@ -69,8 +68,6 @@ export interface StateListModalsProps {
   copySourceId: string | null;
   renameId: string | null;
   moveId: string | null;
-  editObjId: string | null;
-  editObjInitialTab: 'details' | 'json' | 'alias' | 'custom';
   ctxMenu: { x: number; y: number; id: string } | null;
   sepCtxMenu: { x: number; y: number; prefix: string } | null;
   showStats: boolean;
@@ -83,6 +80,7 @@ export interface StateListModalsProps {
   onCloseOptimize: () => void;
   onOpenEditFromOptimize: (id: string) => void;
   onCloseHistory: () => void;
+  onOpenCustomFromHistory: (id: string) => void;
   onCloseValueEdit: () => void;
   onConfirmDeleteId: (permanent: boolean) => void;
   onCancelDeleteId: () => void;
@@ -98,11 +96,15 @@ export interface StateListModalsProps {
   onRenamed: (newId: string) => void;
   onCloseMove: () => void;
   onMoved: (newId: string) => void;
-  onCloseEditObj: () => void;
-  onOpenHistoryFromEdit: () => void;
   onCloseStats: () => void;
   onCloseCtxMenu: () => void;
   onCloseSepCtxMenu: () => void;
+
+  /** True while the drawer owns editing, i.e. while the row's own inline cells
+   *  are locked. The two enum entries below open exactly those cells, so they
+   *  render disabled instead of queueing an edit that can only surface once the
+   *  drawer closes (B-30). */
+  editLocked?: boolean;
 
   // Context menu callbacks
   onCtxSetFilter: (id: string) => void;
@@ -123,6 +125,7 @@ export interface StateListModalsProps {
   onSepSetFilter: (prefix: string) => void;
   onSepToggleCollapse: (prefix: string, isCollapsed: boolean) => void;
   onSepSelectAll: (prefix: string, groupIds: string[], allChecked: boolean) => void;
+  onSepCopySource: (prefix: string) => void;
   onSepAutoAlias: (prefix: string) => void;
   onSepOptimize: (prefix: string) => void;
   onSepDelete: (prefix: string) => void;
@@ -133,7 +136,7 @@ export interface StateListModalsProps {
   onStatsScriptUsedIdsChange: (ids: Set<string>) => void;
   onStatsRequestRefreshScripts: () => void;
 
-  showToast: (msg: string, type?: ToastType) => void;
+  showToast: (msg: string, type: ToastType) => void;
 }
 
 export default function StateListModals({
@@ -146,21 +149,21 @@ export default function StateListModals({
   optimizeOpen, optimizePath, historyModalId, historyInitialExtra,
   deletingId, deletingGroupPrefix, valueEditId, confirmResetLs,
   multiDeleteOpen, aliasSourceId, copySourceId, renameId, moveId,
-  editObjId, editObjInitialTab, ctxMenu, sepCtxMenu, showStats,
+  ctxMenu, sepCtxMenu, showStats,
   onCloseNewDatapoint, onNewAliasCreated, onCloseNewAlias,
   onCloseImport, onCloseOptimize, onOpenEditFromOptimize,
-  onCloseHistory, onCloseValueEdit,
+  onCloseHistory, onOpenCustomFromHistory, onCloseValueEdit,
   onConfirmDeleteId, onCancelDeleteId,
   onConfirmResetLs, onCancelResetLs,
   onCloseMultiDelete, onDeleteOne, onDeleteAll,
   onCloseAliasSource, onAliasSourceCreated,
   onCloseCopySource, onCloseRename, onRenamed, onCloseMove, onMoved,
-  onCloseEditObj, onOpenHistoryFromEdit,
   onCloseStats, onCloseCtxMenu, onCloseSepCtxMenu,
+  editLocked = false,
   onCtxSetFilter, onCtxOptimize, onCtxEditRoom, onCtxEditFunction,
   onCtxEditObject, onCtxCopySource, onCtxRename, onCtxMove,
   onCtxCreateAlias, onCtxAliasReplace, onCtxExportJson, onCtxDelete, onCtxShowHistory,
-  onSepSetFilter, onSepToggleCollapse, onSepSelectAll,
+  onSepSetFilter, onSepToggleCollapse, onSepSelectAll, onSepCopySource,
   onSepAutoAlias, onSepOptimize, onSepDelete,
   onStatsSelectNamespace, onStatsIncludeScriptsChange,
   onStatsScriptUsedIdsChange, onStatsRequestRefreshScripts,
@@ -226,6 +229,7 @@ export default function StateListModals({
             language={language}
             initialExtraSeries={historyInitialExtra.length > 0 ? historyInitialExtra : undefined}
             onClose={onCloseHistory}
+            onOpenCustom={onOpenCustomFromHistory}
           />
         </Suspense>
       )}
@@ -291,7 +295,7 @@ export default function StateListModals({
       {copySourceId && (
         <CopyDatapointModal
           sourceId={copySourceId}
-          sourceObj={objects[copySourceId]}
+          sourceObj={objects[copySourceId] ?? allObjects[copySourceId]}
           existingIds={existingIds}
           language={language}
           onClose={onCloseCopySource}
@@ -319,19 +323,6 @@ export default function StateListModals({
           onMoved={(newId) => { onCloseMove(); onMoved(newId); }}
         />
       )}
-      {editObjId && objects[editObjId] && (
-        <Suspense fallback={null}>
-          <ObjectEditModal
-            id={editObjId}
-            obj={objects[editObjId]}
-            language={language}
-            initialTab={editObjInitialTab}
-            onClose={onCloseEditObj}
-            onOpenHistory={hasHistory(objects[editObjId]) ? onOpenHistoryFromEdit : undefined}
-          />
-        </Suspense>
-      )}
-
       {ctxMenu && (() => {
         const { x, y, id: ctxId } = ctxMenu;
         const ctxState = states[ctxId];
@@ -351,11 +342,18 @@ export default function StateListModals({
         }
         items.push({ icon: <Search size={13} />, label: isEn ? 'Set as filter' : 'Als Filter setzen', onClick: () => onCtxSetFilter(ctxId) });
         items.push({ icon: <BarChart2 size={13} />, label: isEn ? 'Set as filter & Optimize…' : 'Als Filter setzen & Optimieren…', onClick: () => onCtxOptimize(ctxId) });
-        items.push({ icon: <Plus size={13} />, label: isEn ? 'Edit room' : 'Raum bearbeiten', onClick: () => onCtxEditRoom(ctxId) });
-        items.push({ icon: <Zap size={13} />, label: isEn ? 'Edit function' : 'Funktion bearbeiten', onClick: () => onCtxEditFunction(ctxId) });
+        // Both open the row's inline dropdown, which the drawer locks — offering
+        // them anyway queued an edit that popped open the moment the drawer
+        // closed (B-30). The batch bar still reaches room and function.
+        const lockedHint = editLocked
+          ? (isEn ? 'Not available while the object editor is open' : 'Nicht verfügbar, solange der Objekt-Editor offen ist')
+          : undefined;
+        items.push({ icon: <Plus size={13} />, label: isEn ? 'Edit room' : 'Raum bearbeiten', onClick: () => onCtxEditRoom(ctxId), disabled: editLocked, title: lockedHint });
+        items.push({ icon: <Zap size={13} />, label: isEn ? 'Edit function' : 'Funktion bearbeiten', onClick: () => onCtxEditFunction(ctxId), disabled: editLocked, title: lockedHint });
         items.push({ icon: <FileEdit size={13} />, label: isEn ? 'Edit object' : 'Objekt bearbeiten', onClick: () => onCtxEditObject(ctxId) });
         if (onOpenInOtherPanel) {
-          items.push({ icon: <Columns2 size={13} />, label: isEn ? 'Open in other panel' : 'Im anderen Panel öffnen', onClick: () => { onOpenInOtherPanel(ctxId); onCloseCtxMenu(); } });
+          const parentPattern = ctxId.split('.').slice(0, -1).join('.') + '.*';
+          items.push({ icon: <Columns2 size={13} />, label: isEn ? 'Open in other panel' : 'Im anderen Panel öffnen', onClick: () => { onOpenInOtherPanel(parentPattern); onCloseCtxMenu(); } });
         }
         items.push({ separator: true } as const);
         items.push({ icon: <Copy size={13} />, label: isEn ? 'Copy datapoint' : 'Datenpunkt kopieren', onClick: () => onCtxCopySource(ctxId) });
@@ -398,7 +396,7 @@ export default function StateListModals({
         const allChecked = groupIds.length > 0 && groupIds.every((id) => checkedIds.has(id));
         const sepItems: ContextMenuEntry[] = [];
         if (prefix) {
-          sepItems.push({ icon: <Copy size={13} />, label: isEn ? 'Copy path' : 'Pfad kopieren', onClick: () => copyToClipboard(prefix).then(() => showToast(prefix, 'success')).catch(() => showToast(isEn ? 'Copy failed' : 'Kopieren fehlgeschlagen')) });
+          sepItems.push({ icon: <Copy size={13} />, label: isEn ? 'Copy path' : 'Pfad kopieren', onClick: () => copyToClipboard(prefix).then(() => showToast(prefix, 'success')).catch(() => showToast(isEn ? 'Copy failed' : 'Kopieren fehlgeschlagen', 'error')) });
           sepItems.push({ icon: <Search size={13} />, label: isEn ? 'Set as filter' : 'Als Filter setzen', onClick: () => onSepSetFilter(prefix) });
           sepItems.push({ separator: true } as const);
         }
@@ -416,7 +414,17 @@ export default function StateListModals({
         });
         if (prefix) {
           sepItems.push({ separator: true } as const);
+          sepItems.push({ icon: <Copy size={13} />, label: isEn ? 'Copy datapoint…' : 'Datenpunkt kopieren…', onClick: () => onSepCopySource(prefix) });
           sepItems.push({ icon: <Link2 size={13} />, label: isEn ? 'Auto-create aliases…' : 'Aliases auto-erstellen…', onClick: () => onSepAutoAlias(prefix) });
+          if (prefix.startsWith('alias.')) {
+            const rawTarget = allObjects[prefix]?.common?.alias?.id;
+            const initialStr = typeof rawTarget === 'string' ? rawTarget : (rawTarget?.read ?? rawTarget?.write ?? '');
+            sepItems.push({ icon: <Link2 size={13} />, label: isEn ? 'Find & Replace in targets…' : 'Ziele suchen & ersetzen…', onClick: () => { onCtxAliasReplace(initialStr); onCloseSepCtxMenu(); } });
+          }
+          if (onOpenInOtherPanel) {
+            const groupPattern = prefix + '.*';
+            sepItems.push({ icon: <Columns2 size={13} />, label: isEn ? 'Open in other panel' : 'Im anderen Panel öffnen', onClick: () => { onOpenInOtherPanel(groupPattern); onCloseSepCtxMenu(); } });
+          }
         }
         sepItems.push({ separator: true } as const);
         sepItems.push({
@@ -451,7 +459,7 @@ export default function StateListModals({
         />
       )}
       {batchProgress && createPortal(
-        <div className="fixed inset-0 z-[9998] flex items-center justify-center bg-black/40 backdrop-blur-sm">
+        <div className="fixed inset-0 z-9998 flex items-center justify-center bg-black/40 backdrop-blur-sm">
           <div className="bg-white dark:bg-gray-900 rounded-xl shadow-2xl border border-gray-200 dark:border-gray-700 px-8 py-6 flex flex-col items-center gap-4 min-w-[240px]">
             <p className="text-sm font-semibold text-gray-800 dark:text-gray-100">
               {isEn ? 'Applying changes…' : 'Änderungen werden angewendet…'}

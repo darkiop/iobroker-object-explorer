@@ -6,6 +6,11 @@ export interface ContextMenuItem {
   label: string;
   onClick: () => void;
   danger?: boolean;
+  /** Shown greyed out and inert. For actions that exist but cannot run in the
+   *  current state — better than an entry that silently does nothing. */
+  disabled?: boolean;
+  /** Native tooltip, used to say *why* a disabled entry is disabled. */
+  title?: string;
 }
 
 export type ContextMenuEntry = ContextMenuItem | { separator: true };
@@ -58,11 +63,15 @@ export default function ContextMenu({ x, y, items, onClose }: ContextMenuProps) 
         return (
           <button
             key={item.label}
+            disabled={item.disabled}
+            title={item.title}
             onClick={() => { item.onClick(); onClose(); }}
             className={`w-full flex items-center gap-2.5 px-3 py-1.5 text-left transition-colors ${
-              item.danger
-                ? 'text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/10'
-                : 'text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700'
+              item.disabled
+                ? 'text-gray-400 dark:text-gray-500 cursor-not-allowed'
+                : item.danger
+                  ? 'text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/10'
+                  : 'text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700'
             }`}
           >
             {item.icon && <span className="w-4 flex items-center justify-center shrink-0">{item.icon}</span>}

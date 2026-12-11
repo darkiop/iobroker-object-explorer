@@ -77,10 +77,10 @@ function BatchComboControl({
             e.stopPropagation();
             onChange('');
           }}
-          className={`shrink-0 text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 ${value.trim() ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
+          className={`shrink-0 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 ${value.trim() ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
           aria-label={isEn ? `Clear ${placeholder}` : `${placeholder} leeren`}
         >
-          <X size={12} />
+          <X size={14} strokeWidth={2.5} className="oe-i-lg" />
         </button>
         <button
           type="button"
@@ -88,12 +88,12 @@ function BatchComboControl({
           className="shrink-0 text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200"
           aria-label={isEn ? `Open ${placeholder}` : `${placeholder} öffnen`}
         >
-          <ChevronDown size={14} />
+          <ChevronDown size={14} className="oe-i-lg" />
         </button>
       </div>
       {open && rect && createPortal(
         <>
-          <div className="fixed inset-0 z-[9998]" onMouseDown={closeMenu} />
+          <div className="fixed inset-0 z-9998" onMouseDown={closeMenu} />
           <div
             style={{ position: 'fixed', top: rect.bottom + 2, left: rect.left, zIndex: 9999, minWidth: rect.width }}
             className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 rounded shadow-lg overflow-hidden"

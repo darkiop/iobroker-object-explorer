@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import type { SortKey } from '../components/statelist/StateListColumns';
 import { ALL_COLUMNS } from '../components/statelist/StateListColumns';
 import { DEL_COL_WIDTH } from '../components/statelist/StateListConstants';
@@ -64,10 +64,14 @@ export function useColumnResize({
     () => loadColWidths(effectiveDefaults, effectiveMin, effectiveMax)
   );
   const saveWidthsTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Read only from the mousemove handler of an in-flight drag, i.e. always
+  // after commit — so an effect is early enough, and keeps render pure.
   const effectiveMinRef = useRef(effectiveMin);
-  effectiveMinRef.current = effectiveMin;
   const effectiveMaxRef = useRef(effectiveMax);
-  effectiveMaxRef.current = effectiveMax;
+  useEffect(() => {
+    effectiveMinRef.current = effectiveMin;
+    effectiveMaxRef.current = effectiveMax;
+  }, [effectiveMin, effectiveMax]);
 
   function handleResizeStart(e: React.MouseEvent, key: SortKey) {
     const startX = e.clientX;

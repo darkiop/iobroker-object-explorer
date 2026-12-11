@@ -3,9 +3,11 @@ import { ArrowUp, ArrowDown, AlertTriangle, Zap, Pencil, Lock } from 'lucide-rea
 import type { IoBrokerState, IoBrokerObject } from '../../types/iobroker';
 import { useSetState } from '../../hooks/useStates';
 import { formatValue } from '../../utils/format';
+import { roleMatches } from '../../utils/roleMatch';
 import { getThresholdStatus } from '../statelist/StateListUtils';
 import TypeIcon from '../TypeIcon';
 import { Tooltip } from '../ui/Tooltip';
+import { lookupStateLabel } from '../../utils/commonStates';
 
 const EditableValueCell = React.memo(function EditableValueCell({
   id,
@@ -15,7 +17,9 @@ const EditableValueCell = React.memo(function EditableValueCell({
   onOpen,
   language = 'en',
   unitSuffix,
-  showTypeIcon = true,
+  showTypeInValue = true,
+  showAckInValue = true,
+  locked = false,
 }: {
   id: string;
   state: IoBrokerState | undefined;
@@ -24,7 +28,15 @@ const EditableValueCell = React.memo(function EditableValueCell({
   onOpen: (id: string) => void;
   language?: 'en' | 'de';
   unitSuffix?: string;
-  showTypeIcon?: boolean;
+  /** Show the object-type icon inside the Value cell (independent of showObjectTypeIcons). */
+  showTypeInValue?: boolean;
+  /** Show the ack indicator dot inside the Value cell (independent of the Ack column). */
+  showAckInValue?: boolean;
+  /** True while the drawer is the open editing surface — suppresses the Edit
+   *  value affordance (pencil, click-to-open). ValueEditModal is a separate
+   *  dialog rather than an inline dropdown, but is locked too for consistency:
+   *  the drawer already shows and edits this value. */
+  locked?: boolean;
 }) {
   const isEn = language === 'en';
   const setStateVal = useSetState();
@@ -36,8 +48,8 @@ const EditableValueCell = React.memo(function EditableValueCell({
   const role = obj?.common?.role ?? '';
   const isWritable = obj?.common?.write === true;
   const isReadOnly = obj?.common?.write === false;
-  const isSwitch = role === 'switch' || role.startsWith('switch.');
-  const isButton = role === 'button' || role.startsWith('button.');
+  const isSwitch = roleMatches(role, 'switch');
+  const isButton = roleMatches(role, 'button');
 
   const thresholdStatus = isNumber
     ? getThresholdStatus(val, obj?.common?.min, obj?.common?.max)
@@ -53,8 +65,8 @@ const EditableValueCell = React.memo(function EditableValueCell({
   const prev = prevValRef.current;
   if (isNumber && prev !== undefined && prev !== val) {
     trendIcon = (val as number) > (prev as number)
-      ? <ArrowUp size={10} className="text-green-500 dark:text-green-400 shrink-0" />
-      : <ArrowDown size={10} className="text-red-400 dark:text-red-400 shrink-0" />;
+      ? <ArrowUp size={10} className="oe-i-sm text-green-500 dark:text-green-400 shrink-0" />
+      : <ArrowDown size={10} className="oe-i-sm text-red-400 dark:text-red-400 shrink-0" />;
   }
   prevValRef.current = val;
 
@@ -93,31 +105,33 @@ const EditableValueCell = React.memo(function EditableValueCell({
               </button>
             </Tooltip>
           )}
-          {showTypeIcon && obj?.common?.type && (
+          {showTypeInValue && obj?.common?.type && (
             <Tooltip content={obj.common.type}>
               <span className="inline-flex shrink-0"><TypeIcon type={obj.common.type} /></span>
             </Tooltip>
           )}
           {isReadOnly && (
             <Tooltip content={isEn ? 'Read only' : 'Schreibgeschützt'}>
-              <Lock size={11} className="text-red-500 dark:text-red-400 shrink-0" />
+              <Lock size={11} className="oe-i-sm text-red-500 dark:text-red-400 shrink-0" />
             </Tooltip>
           )}
-          {state && (
+          {showAckInValue && state && (
             <Tooltip content={state.ack ? (isEn ? 'Acknowledged' : 'Bestätigt') : (isEn ? 'Not acknowledged' : 'Nicht bestätigt')}>
               <span
                 className={`inline-block w-2 h-2 rounded-full shrink-0 ${state.ack ? 'bg-green-500' : 'bg-yellow-500'}`}
               />
             </Tooltip>
           )}
-          <Tooltip content={isEn ? 'Edit value' : 'Wert bearbeiten'}>
-            <button
-              onClick={(e) => { e.stopPropagation(); onOpen(id); }}
-              className="ml-auto opacity-0 group-hover/value:opacity-100 text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300 shrink-0 transition-opacity"
-            >
-              <Pencil size={12} />
-            </button>
-          </Tooltip>
+          {!locked && (
+            <Tooltip content={isEn ? 'Edit value' : 'Wert bearbeiten'}>
+              <button
+                onClick={(e) => { e.stopPropagation(); onOpen(id); }}
+                className="ml-auto opacity-0 group-hover/value:opacity-100 text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300 shrink-0 transition-opacity"
+              >
+                <Pencil size={12} />
+              </button>
+            </Tooltip>
+          )}
         </div>
       </td>
     );
@@ -126,53 +140,54 @@ const EditableValueCell = React.memo(function EditableValueCell({
   return (
     <td
       data-col="value"
-      className="px-3 py-[var(--row-py)] text-xs text-left font-mono overflow-hidden whitespace-nowrap group/value"
-      onClick={(e) => { e.stopPropagation(); onOpen(id); }}
+      className="px-3 py-(--row-py) text-(length:--oe-fs) text-left font-mono overflow-hidden whitespace-nowrap group/value"
+      onClick={locked ? (e) => e.stopPropagation() : (e) => { e.stopPropagation(); onOpen(id); }}
     >
       <div className={`flex items-center justify-start gap-1 ${valueColor}`}>
-        {showTypeIcon && obj?.common?.type && (
+        {showTypeInValue && obj?.common?.type && (
           <Tooltip content={obj.common.type}>
             <span className="inline-flex shrink-0"><TypeIcon type={obj.common.type} /></span>
           </Tooltip>
         )}
         {isReadOnly && (
           <Tooltip content={isEn ? 'Read only' : 'Schreibgeschützt'}>
-            <Lock size={10} className="text-red-500 dark:text-red-400 shrink-0" />
+            <Lock size={10} className="oe-i-sm text-red-500 dark:text-red-400 shrink-0" />
           </Tooltip>
         )}
         {trendIcon}
-        {thresholdStatus === 'exceeded' && <AlertTriangle size={10} aria-label={isEn ? 'Value exceeded limit' : 'Grenzwert überschritten'} />}
-        {thresholdStatus === 'warn' && <AlertTriangle size={10} aria-label={isEn ? 'Value near limit' : 'Wert nahe am Grenzwert'} />}
+        {thresholdStatus === 'exceeded' && <AlertTriangle size={10} className="oe-i-sm" aria-label={isEn ? 'Value exceeded limit' : 'Grenzwert überschritten'} />}
+        {thresholdStatus === 'warn' && <AlertTriangle size={10} className="oe-i-sm" aria-label={isEn ? 'Value near limit' : 'Wert nahe am Grenzwert'} />}
         {state ? (() => {
           const v = formatValue(val);
-          if (role === 'url' && typeof val === 'string') {
+          if (roleMatches(role, 'url') && typeof val === 'string') {
             let safeHref: string | null = null;
             try { const u = new URL(val); if (u.protocol === 'https:' || u.protocol === 'http:') safeHref = val; } catch { /* invalid URL */ }
             if (safeHref) return <Tooltip content={v}><a href={safeHref} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} className="text-blue-500 hover:text-blue-600 dark:text-blue-400 dark:hover:text-blue-300 underline truncate max-w-[120px] block">{v}</a></Tooltip>;
           }
-          const statesMap = obj?.common?.states;
-          const stateLabel = statesMap && val !== null && val !== undefined ? statesMap[String(val)] : undefined;
+          const stateLabel = lookupStateLabel(obj?.common?.states, val);
           const display = stateLabel
             ? `${stateLabel} (${v})`
             : unitSuffix ? `${v} ${unitSuffix}` : v;
           const truncated = display.length > 20 ? display.slice(0, 20) + '…' : display;
           return <Tooltip content={display}><span>{truncated}</span></Tooltip>;
         })() : <span className="text-gray-300 dark:text-gray-600">…</span>}
-        {state && (
+        {showAckInValue && state && (
           <Tooltip content={state.ack ? (isEn ? 'Acknowledged' : 'Bestätigt') : (isEn ? 'Not acknowledged' : 'Nicht bestätigt')}>
             <span
               className={`inline-block w-2 h-2 rounded-full shrink-0 ${state.ack ? 'bg-green-500' : 'bg-yellow-500'}`}
             />
           </Tooltip>
         )}
-        <Tooltip content={isEn ? 'Edit value' : 'Wert bearbeiten'}>
-          <button
-            onClick={(e) => { e.stopPropagation(); onOpen(id); }}
-            className="ml-auto opacity-0 group-hover/value:opacity-100 text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300 shrink-0 transition-opacity"
-          >
-            <Pencil size={12} />
-          </button>
-        </Tooltip>
+        {!locked && (
+          <Tooltip content={isEn ? 'Edit value' : 'Wert bearbeiten'}>
+            <button
+              onClick={(e) => { e.stopPropagation(); onOpen(id); }}
+              className="ml-auto opacity-0 group-hover/value:opacity-100 text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300 shrink-0 transition-opacity"
+            >
+              <Pencil size={12} />
+            </button>
+          </Tooltip>
+        )}
       </div>
     </td>
   );

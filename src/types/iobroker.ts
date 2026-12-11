@@ -20,7 +20,9 @@ export interface IoBrokerObjectCommon {
   min?: number;
   max?: number;
   step?: number;
-  states?: Record<string, string>;
+  // ioBroker also accepts `["off","on"]` (the index is the value) and
+  // `"0:off;1:on"`. Read it through utils/commonStates.ts, never by indexing.
+  states?: Record<string, string> | string[] | string;
   custom?: Record<string, { enabled?: boolean; [key: string]: unknown }>;
   desc?: string | Record<string, string>;
   members?: string[];

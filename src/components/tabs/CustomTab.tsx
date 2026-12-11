@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Check, ChevronDown, RefreshCw } from 'lucide-react';
 import type { IoBrokerObjectCommon } from '../../types/iobroker';
 
@@ -67,7 +67,8 @@ function getAdapterLabel(adapterName: string): string {
 
 function CustomNumberInput({ value, onChange }: { value: number; onChange: (v: unknown) => void }) {
   const [draft, setDraft] = useState(String(value));
-  useEffect(() => { setDraft(String(value)); }, [value]);
+  const [seenValue, setSeenValue] = useState(value);
+  if (value !== seenValue) { setSeenValue(value); setDraft(String(value)); }
   function commit() {
     const n = Number(draft);
     if (!isNaN(n)) onChange(n);
@@ -95,7 +96,9 @@ function CustomSettingRow({ fieldKey, value, onChange }: { fieldKey: string; val
         <span className={labelCls}>{fieldKey}</span>
         <label className="inline-flex items-center gap-2 cursor-pointer select-none">
           <input type="checkbox" checked={value} onChange={(e) => onChange(e.target.checked)} className="sr-only peer" />
-          <span className={`w-4 h-4 rounded border flex items-center justify-center transition-colors ${value ? 'bg-blue-600 border-blue-600' : 'bg-white border-gray-300 dark:bg-gray-700 dark:border-gray-600'}`}>
+          {/* `peer-focus` is not decoration: the real input is `sr-only`, which
+              takes the browser's own focus ring with it (B-48). */}
+          <span className={`w-4 h-4 rounded border flex items-center justify-center transition-colors peer-focus:ring-1 peer-focus:ring-blue-400 dark:peer-focus:ring-blue-500 ${value ? 'bg-blue-600 border-blue-600' : 'bg-white border-gray-300 dark:bg-gray-700 dark:border-gray-600'}`}>
             {value && <Check size={11} className="text-white" strokeWidth={3} />}
           </span>
         </label>
@@ -221,7 +224,7 @@ export default function CustomTab({
                           }}
                           className="sr-only"
                         />
-                        <span className={`w-3 h-3 rounded-full border-2 flex-shrink-0 ${active ? 'bg-blue-500 border-blue-500' : 'border-gray-300 dark:border-gray-600'}`} />
+                        <span className={`w-3 h-3 rounded-full border-2 shrink-0 ${active ? 'bg-blue-500 border-blue-500' : 'border-gray-300 dark:border-gray-600'}`} />
                         <span className="font-mono">{instanceId}</span>
                         <span className="opacity-60">{getAdapterLabel(adapterName)}</span>
                       </label>

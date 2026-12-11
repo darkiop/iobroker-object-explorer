@@ -1,5 +1,5 @@
 import {
-  createContext, useCallback, useContext, useMemo, useRef, useState,
+  createContext, useCallback, useContext, useEffect, useMemo, useRef, useState,
   type ReactNode,
 } from 'react';
 import type { LucideIcon } from 'lucide-react';
@@ -51,8 +51,14 @@ export const CommandRegistryContext = createContext<{
 export function CommandProvider({ children }: { children: ReactNode }) {
   const [registry, setRegistry] = useState<Record<string, Command[]>>({});
   const [focusedPanel, setFocusedPanel] = useState<1 | 2>(1);
+  // `findCommand` and `dispatch` are stable callbacks that must see the current
+  // registry without re-creating on every registration. Writing the ref in an
+  // effect rather than during render keeps that indirection but leaves render
+  // pure; both readers run from event handlers, i.e. after commit.
   const registryRef = useRef(registry);
-  registryRef.current = registry;
+  useEffect(() => {
+    registryRef.current = registry;
+  }, [registry]);
 
   const register = useCallback((key: string, cmds: Command[]) => {
     setRegistry((prev) => ({ ...prev, [key]: cmds }));

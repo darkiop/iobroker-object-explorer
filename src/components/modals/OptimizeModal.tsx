@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo } from 'react';
 import { X, BarChart2, Play, ChevronDown, CheckCircle2, Pencil, ChevronRight, Check as CheckIcon } from 'lucide-react';
 import type { IoBrokerObject, IoBrokerObjectCommon } from '../../types/iobroker';
 import { useExtendObject, useUpdateRoomMembershipBatch, useUpdateFunctionMembershipBatch, useUpdateRoomMembership, useUpdateFunctionMembership, useAllRoles, useAllUnits } from '../../hooks/useStates';
@@ -193,17 +193,21 @@ export default function OptimizeModal({ onClose, language, allObjects, roomMap, 
 
   function handleAnalyze() { runAnalyze(pathInput, activeChecks); }
 
-  // Auto-run on open if path provided
-  useEffect(() => {
+  // Auto-run on open if a path was provided. `runAnalyze` is a pure scan over
+  // `allObjects` plus three setStates on this component's own state, so it is
+  // safe to run during render; the flag makes it happen exactly once.
+  const [autoRan, setAutoRan] = useState(false);
+  if (!autoRan) {
+    setAutoRan(true);
     if (startPath !== 'alias.0.*' || initialPath) runAnalyze(startPath, activeChecks);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }
 
   // Re-run on chip change if already analyzed
-  useEffect(() => {
+  const [seenChecks, setSeenChecks] = useState(activeChecks);
+  if (activeChecks !== seenChecks) {
+    setSeenChecks(activeChecks);
     if (analyzed) runAnalyze(pathInput, activeChecks);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeChecks]);
+  }
 
   const displayed = showAll ? results : results.filter(r => r.issues.length > 0);
   const problemCount = results.filter(r => r.issues.length > 0).length;
@@ -270,8 +274,8 @@ export default function OptimizeModal({ onClose, language, allObjects, roomMap, 
               />
               {pathInput && (
                 <button onClick={() => setPathInput('')}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200">
-                  <X size={12} />
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200">
+                  <X size={14} strokeWidth={2.5} />
                 </button>
               )}
               {showSuggestions && pathSuggestions.length > 0 && (
@@ -426,7 +430,7 @@ export default function OptimizeModal({ onClose, language, allObjects, roomMap, 
                             const n = new Set(prev); if (n.has(r.id)) n.delete(r.id); else n.add(r.id); return n;
                           })} />
                         </td>
-                        <td className="px-3 py-1.5 font-mono"><ColoredId id={r.id} className="!whitespace-normal !overflow-visible break-all" /></td>
+                        <td className="px-3 py-1.5 font-mono"><ColoredId id={r.id} className="whitespace-normal! overflow-visible! break-all" /></td>
                         <td className="px-3 py-1.5 text-gray-700 dark:text-gray-300 max-w-[180px] truncate" title={name}>{name || <span className="text-gray-300 dark:text-gray-600 italic">—</span>}</td>
                         <td className="px-3 py-1.5">
                           {isOk ? (
