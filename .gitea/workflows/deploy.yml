@@ -1,0 +1,30 @@
+name: Deploy to docker host
+
+on:
+  push:
+    branches: [pve-vm-docker]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Pull and rebuild on docker host
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_DIR: /home/darkiop/docker/test/iobroker-object-explorer
+          DEPLOY_BRANCH: pve-vm-docker
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh -i ~/.ssh/deploy_key \
+              -o StrictHostKeyChecking=accept-new \
+              "${DEPLOY_USER}@${DEPLOY_HOST}" \
+              "cd '${DEPLOY_DIR}' && git fetch origin '${DEPLOY_BRANCH}' && git checkout '${DEPLOY_BRANCH}' && git merge --ff-only FETCH_HEAD && docker compose up -d --build"
